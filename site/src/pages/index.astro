@@ -1,0 +1,123 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { withBase } from "../lib/base.js";
+---
+
+<BaseLayout
+  title="pm290 — talk to a Jieli Bluetooth sticker printer"
+  description="A CLI and reverse-engineered protocol for the PM290 / Labelnize / TYPONOS 48mm Bluetooth thermal sticker printer — no vendor app required."
+  current="home"
+>
+  <section class="hero">
+    <p class="badge">reverse-engineered protocol · confirmed printing</p>
+    <h1>Talk to a PM290 sticker printer without the app</h1>
+    <p class="lede">
+      A CLI and a documented protocol for the cheap Jieli-based 48&nbsp;mm Bluetooth
+      thermal sticker printers sold as <strong>PM290</strong>, <strong>Labelnize</strong>, or
+      <strong>TYPONOS</strong>. They ship an Android/iOS app and nothing else — no drivers,
+      no docs, and a USB port that answers <code>ERROR0</code> to everything. This project
+      is the working reverse-engineering notes plus a CLI and an in-browser printer.
+    </p>
+    <div class="actions">
+      <a class="btn" href={withBase("/print/")}>open the print page</a>
+      <a class="btn secondary" href={withBase("/docs/")}>read the protocol docs</a>
+    </div>
+  </section>
+
+  <h2 class="rail"><span class="rail__label">why this exists</span></h2>
+  <p>
+    These printers are a general-purpose 1-bit thermal target hiding behind a locked-down
+    consumer app. The USB CDC port is a charging stub — every ESC/POS, TSPL, and CPCL probe
+    it was sent came back <code>ERROR0</code>. The only way in is Bluetooth, and the vendor
+    app is the only thing that speaks it. This repo is what came out of pulling that apart:
+    a working command-line printer and clean-room notes on the wire protocol.
+  </p>
+
+  <div class="callout info">
+    <p>
+      <strong>Origin.</strong> This started inside
+      <a href="https://github.com/apresmoi/glyphcss" target="_blank" rel="noreferrer">glyphcss</a>
+      as "print a 3D ASCII render onto a sticker" — still the reference use case. The printer
+      turned out to be a general 1-bit thermal target, so it lives on its own. Nothing here
+      depends on glyphcss; it takes bitmaps.
+    </p>
+  </div>
+
+  <h2 class="rail"><span class="rail__label">two transports</span></h2>
+  <p>Both are implemented and confirmed printing. Pick based on host OS and content.</p>
+  <table>
+    <thead>
+      <tr>
+        <th>Path</th>
+        <th>Host</th>
+        <th>Auth</th>
+        <th>Speed</th>
+        <th>Binary safe</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>BLE GATT (<code>FF02</code>)</td>
+        <td>any CoreBluetooth / Web Bluetooth host</td>
+        <td>Jieli RcspAuth</td>
+        <td>~3&nbsp;s / label</td>
+        <td>no — NUL scrub</td>
+      </tr>
+      <tr>
+        <td>Classic SPP (RFCOMM ch&nbsp;1)</td>
+        <td>Linux / BlueZ</td>
+        <td>none</td>
+        <td>0.06&nbsp;s / label</td>
+        <td>yes</td>
+      </tr>
+    </tbody>
+  </table>
+  <p>
+    Classic SPP needs no authentication — connect RFCOMM channel 1 and write TSPL. BLE needs
+    the Jieli handshake first. macOS cannot do the SPP path (<code>IOBluetooth</code> will not
+    establish the channel); Linux connects first try. The browser print page on this site uses
+    Web Bluetooth, so it always takes the BLE path.
+  </p>
+
+  <h2 class="rail"><span class="rail__label">quick start</span></h2>
+  <pre><code>make
+./pm290 scan
+./pm290 calibrate                 # 384x240 test chart
+./pm290 print picture.png
+./pm290 print picture.png --dry   # raster only, no printing</code></pre>
+  <p>Piping ASCII art in works too:</p>
+  <pre><code>echo "hello" | ./pm290 print -</code></pre>
+
+  <div class="cards">
+    <div class="card">
+      <h3>./print</h3>
+      <p>
+        Drop an image, dither it to 384px 1-bit, connect over Web Bluetooth, and print — no
+        install. See <a href={withBase("/print/")}>the print page</a>.
+      </p>
+    </div>
+    <div class="card">
+      <h3>CLI</h3>
+      <p>
+        The full <code>pm290</code> Swift CLI: scan, auth, calibrate, print files or stdin,
+        force a transport, or dry-run to a PBM.
+      </p>
+    </div>
+    <div class="card">
+      <h3>Protocol docs</h3>
+      <p>
+        The TSPL2 subset, the BLE NUL scrub with measured ink loss, flow control, and the
+        things that will strand the printer if you send them.
+      </p>
+    </div>
+  </div>
+
+  <h2 class="rail"><span class="rail__label">credits</span></h2>
+  <p>
+    <a href="https://github.com/merlinschumacher/nelko-p21-print" target="_blank" rel="noreferrer"
+      >merlinschumacher/nelko-p21-print</a
+    >
+    and <code>nelko-p21-capture</code> — prior work on a sibling Jieli printer that confirmed
+    the TSPL2 subset and the dead USB port.
+  </p>
+</BaseLayout>

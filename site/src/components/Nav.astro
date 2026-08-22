@@ -1,0 +1,29 @@
+---
+import { withBase } from "../lib/base.js";
+
+const { current } = Astro.props;
+const home = withBase("/");
+const links = [
+  { href: home, label: "home", id: "home" },
+  { href: withBase("/docs/"), label: "docs", id: "docs" },
+  { href: withBase("/print/"), label: "print", id: "print" },
+];
+---
+
+<header class="site-header">
+  <div class="page">
+    <a class="brand" href={home}>
+      pm290<small>bluetooth thermal printer</small>
+    </a>
+    <nav class="site-nav">
+      {
+        links.map((link) => (
+          <a href={link.href} aria-current={current === link.id ? "page" : undefined}>
+            {link.label}
+          </a>
+        ))
+      }
+      <a href="https://github.com/apresmoi/pm290" target="_blank" rel="noreferrer">github</a>
+    </nav>
+  </div>
+</header>

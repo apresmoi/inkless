@@ -1,0 +1,271 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import "../styles/workbench.css";
+import { withBase } from "../lib/base.js";
+---
+
+<BaseLayout
+  title="Print — pm290"
+  description="Dither an image to 384px 1-bit and print it directly from the browser over Web Bluetooth."
+  current="print"
+>
+  <h1>Print</h1>
+  <p class="lede">
+    Pick an image, dither it to the printer's native 384-dot width, connect over Web
+    Bluetooth, and print. Everything runs client-side — nothing leaves the browser.
+  </p>
+
+  <p id="unsupported-notice" class="support-notice" hidden>
+    <strong>Web Bluetooth isn't available in this browser.</strong> It only ships in
+    Chrome, Edge, and Opera on desktop and Android — not Safari, not iOS, not Firefox. Use
+    the <code>pm290</code> CLI instead: see <a href={withBase("/docs/")}>the docs</a> or the
+    <a href="https://github.com/apresmoi/pm290" target="_blank" rel="noreferrer">repo</a>.
+  </p>
+
+  <div class="workbench">
+    <aside class="workbench__sidebar">
+      <div class="control-group">
+        <span class="control-group__label">image source</span>
+        <label class="dropzone" id="dropzone" tabindex="0">
+          <input type="file" id="file-input" accept="image/*" />
+          <span id="dropzone-label">drop an image, or click to choose one</span>
+          <span class="hint">scaled to 384px wide, any aspect ratio</span>
+        </label>
+      </div>
+
+      <div class="control-group">
+        <span class="control-group__label">dither</span>
+        <div class="radio-row">
+          <label>
+            <input type="radio" name="dither" value="threshold" checked />
+            threshold
+          </label>
+          <label>
+            <input type="radio" name="dither" value="floyd-steinberg" />
+            floyd–steinberg
+          </label>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <div class="slider-row">
+          <span class="slider-heading">
+            <span>threshold</span>
+            <span class="slider-value" id="threshold-value">128</span>
+          </span>
+          <input type="range" id="threshold-range" min="0" max="255" step="1" value="128" />
+        </div>
+      </div>
+
+      <div class="control-group">
+        <div class="slider-row">
+          <span class="slider-heading">
+            <span>density</span>
+            <span class="slider-value" id="density-value">10</span>
+          </span>
+          <input type="range" id="density-range" min="1" max="15" step="1" value="10" />
+        </div>
+        <span class="hint" style="color: var(--gc-cream-faint); font-size: 0.7rem;">
+          TSPL <code>DENSITY</code> — higher burns darker/slower
+        </span>
+      </div>
+    </aside>
+
+    <div class="workbench__stage">
+      <div class="stage-canvas-wrap" id="stage-canvas-wrap" hidden>
+        <canvas id="preview-canvas"></canvas>
+        <span class="stage-meta" id="stage-meta"></span>
+      </div>
+      <p class="stage-empty" id="stage-empty">no image loaded</p>
+    </div>
+
+    <div class="workbench__dock">
+      <div class="dock-row">
+        <div class="dock-status">
+          <span class="badge" id="status-badge">not connected</span>
+        </div>
+        <div class="dock-actions">
+          <button class="btn secondary" id="connect-btn" type="button">connect</button>
+          <button class="btn accent" id="print-btn" type="button" disabled>print</button>
+        </div>
+      </div>
+      <div class="log" id="log"></div>
+    </div>
+  </div>
+
+  <script>
+    import {
+      loadImageBitmap,
+      drawScaledToWidth,
+      getGrayscale,
+      ditherBits,
+      renderBitsPreview,
+      packRowsMsb,
+      PRINT_WIDTH,
+    } from "../lib/raster.js";
+    import { invertBits, buildJob } from "../lib/tspl.js";
+    import { Printer, isWebBluetoothSupported } from "../lib/printer.js";
+
+    const dropzone = document.getElementById("dropzone");
+    const dropzoneLabel = document.getElementById("dropzone-label");
+    const fileInput = document.getElementById("file-input");
+    const ditherRadios = document.querySelectorAll('input[name="dither"]');
+    const thresholdRange = document.getElementById("threshold-range");
+    const thresholdValue = document.getElementById("threshold-value");
+    const densityRange = document.getElementById("density-range");
+    const densityValue = document.getElementById("density-value");
+    const stageEmpty = document.getElementById("stage-empty");
+    const stageCanvasWrap = document.getElementById("stage-canvas-wrap");
+    const previewCanvas = document.getElementById("preview-canvas");
+    const stageMeta = document.getElementById("stage-meta");
+    const connectBtn = document.getElementById("connect-btn");
+    const printBtn = document.getElementById("print-btn");
+    const statusBadge = document.getElementById("status-badge");
+    const logEl = document.getElementById("log");
+    const unsupportedNotice = document.getElementById("unsupported-notice");
+
+    const sourceCanvas = document.createElement("canvas");
+    const printer = new Printer();
+
+    let gray = null;
+    let width = 0;
+    let height = 0;
+    let currentBits = null;
+
+    function log(message, kind = "") {
+      const line = document.createElement("span");
+      line.className = "line";
+      if (kind) line.dataset.kind = kind;
+      line.textContent = message;
+      logEl.appendChild(line);
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function setStatus(text, kind = "") {
+      statusBadge.textContent = text;
+      statusBadge.className = "badge" + (kind ? ` ${kind}` : "");
+    }
+
+    function currentDitherMethod() {
+      return document.querySelector('input[name="dither"]:checked').value;
+    }
+
+    function updatePrintAvailability() {
+      printBtn.disabled = !(currentBits && printer.connected);
+    }
+
+    function redither() {
+      if (!gray) return;
+      const level = Number(thresholdRange.value);
+      currentBits = ditherBits(gray, width, height, currentDitherMethod(), level);
+      renderBitsPreview(currentBits, width, height, previewCanvas);
+      stageMeta.textContent = `${width} x ${height} dots — ${(height / 8).toFixed(1)} mm on 48mm stock`;
+      updatePrintAvailability();
+    }
+
+    async function handleFile(file) {
+      if (!file || !file.type.startsWith("image/")) {
+        log(`not an image: ${file?.name ?? "unknown"}`, "error");
+        return;
+      }
+      try {
+        dropzoneLabel.textContent = `loading ${file.name}…`;
+        const bitmap = await loadImageBitmap(file);
+        const dims = drawScaledToWidth(bitmap, sourceCanvas, PRINT_WIDTH);
+        width = dims.width;
+        height = dims.height;
+        gray = getGrayscale(sourceCanvas);
+        stageEmpty.hidden = true;
+        stageCanvasWrap.hidden = false;
+        dropzoneLabel.textContent = file.name;
+        redither();
+        log(`loaded ${file.name} — ${width}x${height}`, "ok");
+      } catch (err) {
+        log(`failed to load image: ${err.message}`, "error");
+        dropzoneLabel.textContent = "drop an image, or click to choose one";
+      }
+    }
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    dropzone.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        fileInput.click();
+      }
+    });
+    fileInput.addEventListener("change", () => {
+      if (fileInput.files?.[0]) handleFile(fileInput.files[0]);
+    });
+
+    ["dragenter", "dragover"].forEach((eventName) => {
+      dropzone.addEventListener(eventName, (event) => {
+        event.preventDefault();
+        dropzone.classList.add("dragover");
+      });
+    });
+    ["dragleave", "drop"].forEach((eventName) => {
+      dropzone.addEventListener(eventName, (event) => {
+        event.preventDefault();
+        dropzone.classList.remove("dragover");
+      });
+    });
+    dropzone.addEventListener("drop", (event) => {
+      const file = event.dataTransfer?.files?.[0];
+      if (file) handleFile(file);
+    });
+
+    ditherRadios.forEach((radio) => radio.addEventListener("change", redither));
+    thresholdRange.addEventListener("input", () => {
+      thresholdValue.textContent = thresholdRange.value;
+      redither();
+    });
+    densityRange.addEventListener("input", () => {
+      densityValue.textContent = densityRange.value;
+    });
+
+    connectBtn.addEventListener("click", async () => {
+      connectBtn.disabled = true;
+      setStatus("connecting…", "warn");
+      try {
+        await printer.connect((msg) => log(msg));
+        setStatus("connected", "ok");
+        connectBtn.textContent = "reconnect";
+      } catch (err) {
+        setStatus("not connected", "error");
+        log(`connect failed: ${err.message}`, "error");
+      } finally {
+        connectBtn.disabled = false;
+        updatePrintAvailability();
+      }
+    });
+
+    printBtn.addEventListener("click", async () => {
+      if (!currentBits) return;
+      printBtn.disabled = true;
+      try {
+        const packed = packRowsMsb(currentBits, width, height);
+        const inverted = invertBits(packed);
+        const job = buildJob({
+          heightDots: height,
+          packedBytes: inverted,
+          density: Number(densityRange.value),
+          sanitize: true,
+        });
+        const ok = await printer.print(job, (msg) => log(msg));
+        setStatus(ok ? "printed" : "connected", ok ? "ok" : "warn");
+      } catch (err) {
+        log(`print failed: ${err.message}`, "error");
+        setStatus("connected", "warn");
+      } finally {
+        updatePrintAvailability();
+      }
+    });
+
+    if (!isWebBluetoothSupported()) {
+      unsupportedNotice.hidden = false;
+      connectBtn.disabled = true;
+      connectBtn.title = "Web Bluetooth is not available in this browser";
+      log("Web Bluetooth not supported in this browser — CLI fallback is in the docs", "error");
+    }
+  </script>
+</BaseLayout>

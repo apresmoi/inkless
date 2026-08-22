@@ -1,0 +1,202 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+
+<BaseLayout
+  title="Protocol docs — pm290"
+  description="TSPL protocol reference for the PM290 / Labelnize / TYPONOS Bluetooth thermal sticker printer: job format, BLE handshake, the NUL scrub, flow control, and gotchas."
+  current="docs"
+>
+  <h1>Protocol reference</h1>
+  <p class="lede">
+    The printer speaks a TSPL2 subset over two transports. This page documents the wire
+    format as reverse-engineered and confirmed printing — see <code>RESEARCH.md</code> in
+    the repo for the full lab notebook.
+  </p>
+
+  <h2 class="rail"><span class="rail__label">transports</span></h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Path</th>
+        <th>Host</th>
+        <th>Speed</th>
+        <th>Binary safe</th>
+        <th>Use for</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>BLE <code>FF02</code></td>
+        <td>macOS, Web Bluetooth, anything with CoreBluetooth</td>
+        <td>~3&nbsp;s</td>
+        <td>no (NUL scrub)</td>
+        <td>line art, dithered images</td>
+      </tr>
+      <tr>
+        <td>Classic SPP</td>
+        <td>Linux/BlueZ (RFCOMM ch&nbsp;1)</td>
+        <td>0.06&nbsp;s</td>
+        <td>yes</td>
+        <td>solid fills, anything</td>
+      </tr>
+    </tbody>
+  </table>
+  <p>
+    BLE needs Jieli RcspAuth on <code>AE01</code> first. <strong>Classic SPP needs no auth
+    at all</strong> — connect RFCOMM channel 1 and send TSPL. macOS cannot do SPP:
+    <code>IOBluetooth openRFCOMM</code> errors and <code>/dev/cu.PM290</code> opens but never
+    links. That is a macOS Bluetooth stack limitation, not the printer.
+  </p>
+
+  <h2 class="rail"><span class="rail__label">GATT layout (BLE)</span></h2>
+  <p>Advertised service: <code>0xAF30</code>. After connect:</p>
+  <table>
+    <thead>
+      <tr>
+        <th>Service</th>
+        <th>Characteristic</th>
+        <th>Properties</th>
+        <th>Role</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>AE00</code></td>
+        <td><code>AE01</code></td>
+        <td>write-without-response</td>
+        <td>RcspAuth, then RCSP</td>
+      </tr>
+      <tr>
+        <td><code>AE00</code></td>
+        <td><code>AE02</code></td>
+        <td>notify</td>
+        <td>auth / RCSP replies</td>
+      </tr>
+      <tr>
+        <td><code>FF00</code></td>
+        <td><code>FF02</code></td>
+        <td>write-without-response</td>
+        <td>TSPL query + print pipe, after auth</td>
+      </tr>
+      <tr>
+        <td><code>FF00</code></td>
+        <td><code>FF01</code></td>
+        <td>notify</td>
+        <td>status / bitmap ACK / print-complete</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2 class="rail"><span class="rail__label">BLE handshake</span></h2>
+  <p>
+    Jieli's <code>RcspAuth</code> challenge/response, on <code>AE01</code>, replies on
+    <code>AE02</code> notifications, in order:
+  </p>
+  <pre><code>host -&gt; 0x00 || 16 random bytes
+dev  -&gt; 0x01 || 16
+host -&gt; 0x02 || "pass"      (bytes 02 70 61 73 73)
+dev  -&gt; 0x00 || 16-byte challenge
+host -&gt; 0x01 || jieliAuthResponse(challenge)
+dev  -&gt; 0x02 || "pass"      = unlocked</code></pre>
+  <p>
+    The response function is not AES — it is the vendor's proprietary <code>RcspAuth</code>
+    routine (exported as <code>function_E1test</code> in the vendor's native library, which
+    turns out to wrap the Bluetooth Core Specification's legacy pairing primitives —
+    SAFER+). Once unlocked, subscribe <code>FF01</code> and write the TSPL job to
+    <code>FF02</code>.
+  </p>
+
+  <h2 class="rail"><span class="rail__label">the job</span></h2>
+  <p>
+    203&nbsp;dpi, 384 printable dots = 48 bytes per row = 48&nbsp;mm on 54&nbsp;mm stock.
+  </p>
+  <pre><code>SIZE 54.0 mm,&lt;height/8&gt; mm
+DIRECTION 0,0
+DENSITY 10
+CLS
+PRINT 1
+BITMAP 0,0,48,&lt;height&gt;,1,&lt;width_bytes * height raw bytes&gt;ALLEND</code></pre>
+  <ul>
+    <li><strong><code>PRINT 1</code> comes before <code>BITMAP</code>.</strong> <code>BITMAP</code>
+      itself starts the head; a trailing <code>PRINT</code> prints a second copy.</li>
+    <li><strong><code>SIZE</code> height must equal <code>bitmap dots / 8</code> exactly.</strong>
+      Anything taller replays the buffer and prints part of the image twice.</li>
+    <li><strong>Bit polarity is <code>0 = burn, 1 = skip</code></strong> — the same on both
+      transports. Rasters are authored 1 = black and inverted exactly once on the way out.</li>
+    <li><code>ALLEND</code> follows the bitmap bytes directly, with no separator.</li>
+  </ul>
+
+  <h2 class="rail"><span class="rail__label">the NUL scrub (BLE only)</span></h2>
+  <p>
+    The BLE characteristic <code>FF02</code> is a C-string pipe: a <code>0x00</code> byte in
+    the bitmap terminates the job. Bytes <code>00 / 0A / 0D / 1A</code> are rewritten so the
+    stream survives. That drops one dot per affected byte — the cost depends entirely on
+    content.
+  </p>
+  <table>
+    <thead>
+      <tr>
+        <th>Content</th>
+        <th>Bytes rewritten</th>
+        <th>Ink lost</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Dithered photo</td>
+        <td>424 / 17280</td>
+        <td><strong>1.5%</strong> — invisible</td>
+      </tr>
+      <tr>
+        <td>Solid-fill test chart</td>
+        <td>1540 / 11520</td>
+        <td><strong>8%</strong> — visible stripes every 8&nbsp;px</td>
+      </tr>
+    </tbody>
+  </table>
+  <p>
+    Line art and dithered images are fine over BLE. Large solid-black areas should go over
+    classic SPP, which is binary-safe. The scrub picks the bit to sacrifice from
+    <code>(row + column) % 8</code> and walks forward until the result is no longer a
+    forbidden byte — this scatters lost dots diagonally instead of into visible vertical
+    stripes, and never touches an already-safe byte.
+  </p>
+
+  <h2 class="rail"><span class="rail__label">flow control</span></h2>
+  <p>
+    BLE <code>writeWithoutResponse</code> has none — pace writes at one row (48&nbsp;bytes)
+    per ~8&nbsp;ms or only the first packet burns. Classic SPP uses RFCOMM credit-based flow
+    control, which the Linux kernel handles for you: a 17&nbsp;kB job goes out in 0.06&nbsp;s
+    with no pacing at all.
+  </p>
+
+  <h2 class="rail"><span class="rail__label">don't</span></h2>
+  <ul class="dont-list">
+    <li>Send RCSP opcode 11 (<code>switch-device</code>). It parks the printer classic-only
+      and BLE advertising stops until a power cycle.</li>
+    <li>Bother with the USB CDC port. It is a charging stub.</li>
+    <li>Send a trailing <code>PRINT</code> after <code>BITMAP</code> — it fires the head a
+      second time.</li>
+    <li>Size the label taller than the bitmap — the buffer replays and prints twice.</li>
+    <li>Write the BLE bitmap faster than ~48&nbsp;bytes / 8&nbsp;ms — only the first packet
+      will burn.</li>
+  </ul>
+
+  <h2 class="rail"><span class="rail__label">clean-room auth</span></h2>
+  <p>
+    The BLE path needs Jieli's <code>RcspAuth</code> challenge/response. The vendor ships it
+    in a native library that this repo does not redistribute — it is third-party proprietary
+    code. It also turns out not to be secret: the library contains the standard SAFER+
+    exponent and log tables, and its exported symbols are the Bluetooth Core Specification's
+    legacy pairing primitives (Vol&nbsp;2, Part&nbsp;H). A clean-room implementation from the
+    published spec is planned and will remove the dependency entirely. Until then, the BLE
+    path requires a locally supplied library; the SPP path needs nothing.
+  </p>
+
+  <h2 class="rail"><span class="rail__label">CLI reference</span></h2>
+  <pre><code>./pm290 scan | probe | auth | calibrate | print &lt;file|-&gt; | selftest
+./pm290 print img.png --ble      # force BLE
+./pm290 print img.png --dry      # raster only -&gt; /tmp/pm290/last.pbm
+./pm290 print img.png --dark     # DENSITY 15</code></pre>
+</BaseLayout>
