@@ -18,7 +18,15 @@ function classes(...values: Array<string | false | null | undefined>): string {
 }
 
 export function PrintShell({ children }: { readonly children: ReactNode }) {
-  return <div className={classes("synth-shell", "dn-root", "dn-root--pm290")}>{children}</div>;
+  // "generative" (not a made-up "pm290" modifier) — instrument-workbench.css's
+  // mobile-collapse rules for .synth-voices/.dn-floating-controls/.synth-presets
+  // are scoped to `:is(.dn-root--synth, .dn-root--generative)` (see that file,
+  // e.g. line ~496). A bespoke `dn-root--pm290` class matches NEITHER selector,
+  // so the rail and Dock never collapsed into drawers on mobile — they sat
+  // permanently open, overlapping the stage (found live). Reusing one of the
+  // two names the verbatim (byte-identical, uneditable) CSS already recognizes
+  // is the only way to get that behavior without touching the copied file.
+  return <div className={classes("synth-shell", "dn-root", "dn-root--generative")}>{children}</div>;
 }
 
 export function PrintBody({ children }: { readonly children: ReactNode }) {

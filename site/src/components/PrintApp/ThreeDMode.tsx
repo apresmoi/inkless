@@ -46,16 +46,17 @@ export function ThreeDRail({ shape, onShape }: { readonly shape: GlyphGeometryNa
 }
 
 export interface ThreeDStageProps extends ThreeDState {
-  readonly onRotX: (v: number) => void;
-  readonly onRotY: (v: number) => void;
   readonly onZoom: (v: number) => void;
   readonly containerRef: (el: HTMLDivElement | null) => void;
 }
 
 // Fits the shape's bounding SPHERE (not its current on-screen footprint, so
-// this stays valid at any rotX/rotY) into the live-stage box — computed once
-// per shape (see the effect below), then left alone: the Zoom slider/wheel
-// take over as the single source of truth afterward, exactly like rotX/rotY.
+// this stays valid at any rotX/rotY) into the ENGINE's own fixed host box
+// (.pm-engine, print-app.css — always the same size regardless of viewport,
+// now that the engine is hidden/offscreen rather than a viewport-sized
+// visible panel) — computed once per shape (see the effect below), then left
+// alone: the Zoom slider/paper-wheel take over as the single source of
+// truth afterward, exactly like rotX/rotY.
 function fitZoomForBoundingSphere(polygons: Polygon[], stageW: number, stageH: number): number {
   if (!polygons.length || stageW <= 0 || stageH <= 0) return 60;
   let radius = 0;
@@ -68,22 +69,25 @@ function fitZoomForBoundingSphere(polygons: Polygon[], stageW: number, stageH: n
   return Math.max(10, Math.min(180, avail / diameter));
 }
 
-// Camera orbits (mesh stays put) — "Mirror how GalleryWorkbench does camera
-// control" (Step 4): drag deltas feed rotX/rotY, which are the SAME state
-// the Dock's Rot X/Rot Y sliders bind to, so drag and slider never fight
-// over two sources of truth the way a GlyphOrbitControls-driven camera
-// (mutated outside React state) would.
-export function ThreeDStage({ shape, rotX, onRotX, rotY, onRotY, zoom, onZoom, renderMode, glyphPalette, containerRef }: ThreeDStageProps) {
+// The glyphcss scene is the RASTER ENGINE, not a view (user feedback: "one
+// render surface, not two" — PaperStage.tsx is now the ONLY visible
+// preview). This still mounts a real <GlyphScene>/<GlyphMesh> — the pipeline
+// reads its rendered `<pre class="glyph-output">` via useGlyphOutputSync —
+// but the host is visually offscreen (.pm-engine: position:fixed, far
+// off-canvas, NOT display:none so it still lays out and paints) and carries
+// no pointer handlers of its own. Orbit now happens on the paper (see
+// PrintApp.tsx's onPaperPointerMove), which drives the SAME rotX/rotY state
+// this component's camera reads — camera orbits, mesh stays put, "Mirror how
+// GalleryWorkbench does camera control" (Step 4).
+export function ThreeDStage({ shape, rotX, rotY, zoom, onZoom, renderMode, glyphPalette, containerRef }: ThreeDStageProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
-  const draggingRef = useRef(false);
-  const lastPtr = useRef({ x: 0, y: 0 });
   const polygons = useMemo(() => resolveGeometry(shape, { size: 1 }), [shape]);
 
   // Auto-fit zoom to the new shape's bounding sphere — mirrors WordArtStage's
   // fitWordArtZoom, but only on SHAPE change (not every render): unlike
   // word-art text, this page's Zoom is a persistent, user-adjustable Dock
   // slider (Step 4), so it must not be silently overwritten on every mesh
-  // swap or camera drag, only re-anchored when the shape itself changes.
+  // swap or paper drag, only re-anchored when the shape itself changes.
   useEffect(() => {
     const el = stageRef.current;
     if (!el) return;
@@ -97,39 +101,8 @@ export function ThreeDStage({ shape, rotX, onRotX, rotY, onRotY, zoom, onZoom, r
     containerRef(el);
   };
 
-  const onPointerDown = (e: React.PointerEvent) => {
-    draggingRef.current = true;
-    lastPtr.current = { x: e.clientX, y: e.clientY };
-    e.currentTarget.setPointerCapture(e.pointerId);
-  };
-  const onPointerMove = (e: React.PointerEvent) => {
-    if (!draggingRef.current) return;
-    const dx = e.clientX - lastPtr.current.x;
-    const dy = e.clientY - lastPtr.current.y;
-    lastPtr.current = { x: e.clientX, y: e.clientY };
-    onRotY(rotY + dx * 0.4);
-    onRotX(Math.max(-89, Math.min(89, rotX - dy * 0.4)));
-  };
-  const onPointerUp = (e: React.PointerEvent) => {
-    draggingRef.current = false;
-    e.currentTarget.releasePointerCapture(e.pointerId);
-  };
-  const onWheel = (e: React.WheelEvent) => {
-    const factor = Math.pow(0.95, e.deltaY * 0.02);
-    onZoom(Math.max(10, Math.min(180, zoom * factor)));
-  };
-
   return (
-    <div
-      className="pm-live-stage"
-      ref={setRefs}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={onPointerUp}
-      onWheel={onWheel}
-      style={{ cursor: "grab", touchAction: "none" }}
-    >
+    <div className="pm-engine" ref={setRefs} aria-hidden="true">
       <GlyphOrthographicCamera rotX={rotX} rotY={rotY} zoom={zoom}>
         <GlyphScene
           autoSize

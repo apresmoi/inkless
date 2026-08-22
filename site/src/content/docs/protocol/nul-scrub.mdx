@@ -15,7 +15,7 @@ one dot per affected byte — the cost depends entirely on content.
 
 Line art and dithered images print fine over BLE. Large solid-black areas
 should go over classic SPP instead, which is binary-safe and needs no scrub
-at all — see [Transports](/pm290/protocol/transports/).
+at all — see [Transports](/protocol/transports/).
 
 The scrub picks the bit to sacrifice from `(row + column) % 8` and walks
 forward until the result is no longer a forbidden byte value. That scatters

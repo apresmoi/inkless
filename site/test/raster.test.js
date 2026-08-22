@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   PRINT_WIDTH,
   BYTES_PER_ROW,
+  GLYPHCSS_CELL_ASPECT,
+  DEFAULT_LUMA_WEIGHTS,
   imageDataToGrayscale,
   thresholdBits,
   floydSteinbergBits,
@@ -10,6 +12,7 @@ import {
   packRowsMsb,
   invertDitherBits,
   asciiArtDimensions,
+  adjustGray,
 } from "../src/lib/raster.js";
 
 test("PRINT_WIDTH/BYTES_PER_ROW match the fixed 384-dot printhead", () => {
@@ -139,6 +142,96 @@ test("asciiArtDimensions output feeds packRowsMsb without a byte-length mismatch
     const packed = packRowsMsb(bits, width, height);
     assert.equal(packed.length, BYTES_PER_ROW * height, `cols=${cols}`);
   }
+});
+
+test("asciiArtDimensions defaults to square cells (cellAspect 1) — unchanged behavior for hand-authored ASCII", () => {
+  const art = "####\n####\n####\n####"; // 4 cols, 4 rows, square
+  const { height, cellWidth } = asciiArtDimensions(art, PRINT_WIDTH);
+  assert.equal(cellWidth, PRINT_WIDTH / 4);
+  assert.equal(height, Math.round(cellWidth * 4));
+});
+
+test("asciiArtDimensions at GLYPHCSS_CELL_ASPECT doubles height vs. square cells for the same text — the wordart thin-strip fix", () => {
+  const art = "########\n########\n########"; // 8 cols, 3 rows
+  const square = asciiArtDimensions(art, PRINT_WIDTH, 1);
+  const stretched = asciiArtDimensions(art, PRINT_WIDTH, GLYPHCSS_CELL_ASPECT);
+  assert.equal(GLYPHCSS_CELL_ASPECT, 2);
+  assert.equal(square.width, stretched.width); // width is never affected by cellAspect
+  assert.equal(stretched.height, square.height * 2);
+});
+
+test("asciiArtDimensions cellAspect stretch still lands width exactly on targetWidth, at any column count", () => {
+  for (const cols of [1, 7, 60, 137, 383]) {
+    const line = "#".repeat(cols);
+    const { width } = asciiArtDimensions(`${line}\n${line}`, PRINT_WIDTH, GLYPHCSS_CELL_ASPECT);
+    assert.equal(width, PRINT_WIDTH, `cols=${cols}`);
+  }
+});
+
+test("imageDataToGrayscale defaults to BT.601 weights (unchanged behavior)", () => {
+  const rgba = Uint8ClampedArray.from([255, 255, 255, 255, 0, 0, 0, 255]);
+  const gray = imageDataToGrayscale(rgba, 2, 1);
+  assert.ok(Math.abs(gray[0] - 255) < 1e-6);
+  assert.ok(Math.abs(gray[1] - 0) < 1e-6);
+});
+
+test("imageDataToGrayscale honors custom channel weights (tint)", () => {
+  // Pure red pixel: default BT.601 weights read it as fairly dark (~76);
+  // weighting red at 1 and green/blue at 0 must read it as fully bright.
+  const rgba = Uint8ClampedArray.from([255, 0, 0, 255]);
+  const bt601 = imageDataToGrayscale(rgba, 1, 1);
+  const redOnly = imageDataToGrayscale(rgba, 1, 1, { r: 1, g: 0, b: 0 });
+  assert.ok(Math.abs(bt601[0] - 255 * DEFAULT_LUMA_WEIGHTS.r) < 1e-3);
+  assert.equal(redOnly[0], 255);
+});
+
+test("imageDataToGrayscale clamps an overweighted channel sum to 255", () => {
+  const rgba = Uint8ClampedArray.from([200, 200, 200, 255]);
+  const gray = imageDataToGrayscale(rgba, 1, 1, { r: 1, g: 1, b: 1 }); // sums to 3, not 1
+  assert.equal(gray[0], 255);
+});
+
+test("adjustGray at every default is the identity — brightness 0, contrast 0, gamma 1, invert off", () => {
+  const gray = Float32Array.from([0, 40, 128, 200, 255]);
+  const out = adjustGray(gray, {});
+  assert.deepEqual(Array.from(out), Array.from(gray));
+  assert.deepEqual(Array.from(adjustGray(gray)), Array.from(gray)); // options entirely omitted too
+});
+
+test("adjustGray brightness shifts every pixel by a constant, clamped to 0..255", () => {
+  const gray = Float32Array.from([0, 100, 250]);
+  const out = adjustGray(gray, { brightness: 50 });
+  assert.deepEqual(Array.from(out), [50, 150, 255]); // 250+50 clamps to 255
+});
+
+test("adjustGray contrast pushes values away from the 128 midpoint without moving the midpoint itself", () => {
+  const gray = Float32Array.from([0, 64, 128, 192, 255]);
+  const out = adjustGray(gray, { contrast: 80 });
+  assert.equal(out[2], 128); // midpoint is a fixed point of the contrast formula
+  assert.ok(out[0] <= gray[0]); // pushed further toward black
+  assert.ok(out[4] >= gray[4]); // pushed further toward white (post-clamp)
+  assert.ok(out[1] < gray[1]); // below-midpoint value pushed further down
+  assert.ok(out[3] > gray[3]); // above-midpoint value pushed further up
+});
+
+test("adjustGray gamma brightens midtones for gamma > 1 and darkens them for gamma < 1, leaving 0 and 255 fixed", () => {
+  const gray = Float32Array.from([0, 128, 255]);
+  const brightened = adjustGray(gray, { gamma: 2.2 });
+  const darkened = adjustGray(gray, { gamma: 1 / 2.2 });
+  assert.equal(brightened[0], 0);
+  assert.equal(brightened[2], 255);
+  assert.ok(brightened[1] > gray[1]);
+  assert.equal(darkened[0], 0);
+  assert.equal(darkened[2], 255);
+  assert.ok(darkened[1] < gray[1]);
+});
+
+test("adjustGray invert is a photographic negative applied LAST, after brightness/contrast/gamma", () => {
+  const gray = Float32Array.from([0, 255]);
+  assert.deepEqual(Array.from(adjustGray(gray, { invert: true })), [255, 0]);
+  // Order matters: brightness +50 then invert means 0->50->205, not 0->255->205.
+  const out = adjustGray(Float32Array.from([0]), { brightness: 50, invert: true });
+  assert.equal(out[0], 205);
 });
 
 test("row/height relationship: N packed rows at the fixed width is exactly N * BYTES_PER_ROW bytes, the same height TSPL's SIZE math divides by 8", () => {

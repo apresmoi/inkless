@@ -68,38 +68,6 @@
   line-height: 1.5;
 }
 
-/* ── Image mode: compact browse fallback (drop-on-stage is primary) ─────── */
-.pm-browse {
-  display: block;
-  border: 1px dashed var(--gc-border-mid);
-  padding: 0.7rem 0.6rem;
-  text-align: center;
-  font-size: 0.76rem;
-  color: var(--gc-cream-dim);
-  cursor: pointer;
-  transition: border-color 120ms ease, background 120ms ease;
-}
-.pm-browse:hover,
-.pm-browse:focus-within {
-  border-color: var(--gc-cyan);
-  background: rgba(56, 189, 248, 0.05);
-}
-.pm-browse input[type="file"] {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  opacity: 0;
-}
-.pm-browse__label {
-  display: block;
-  color: var(--gc-cream);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* ── 3D mode: shape picker ────────────────────────────────────────────── */
 .pm-shape-list {
   display: flex;
@@ -117,29 +85,25 @@
   background: #010204;
 }
 
-/* Live glyphcss scene (3D/WordArt authoring — orbit/type feedback). Image
-   mode never renders this, so .pm-paper-wrap--full takes the whole stage. */
-.pm-live-stage {
-  flex: 1 1 auto;
-  min-height: 0;
-  position: relative;
+/* The glyphcss scene is the raster ENGINE now, not a view (user feedback:
+   "one render surface, not two" — the paper below is the only visible
+   preview). Offscreen via position:fixed + a large negative left offset —
+   deliberately NOT display:none, which would stop layout/paint and break
+   autoSize + useGlyphOutputSync's <pre> capture. A fixed CSS size (not tied
+   to viewport/stage size) keeps ThreeDStage/WordArtStage's auto-fit-zoom
+   math stable regardless of screen size. pointer-events:none because
+   orbit/drag now happens on the paper (.pm-paper-scroll.is-orbitable). */
+.pm-engine {
+  position: fixed;
+  left: -99999px;
+  top: 0;
+  width: 640px;
+  height: 420px;
   overflow: hidden;
-  background: #05070b;
-  background-image: var(--gc-scanline);
-}
-.pm-live-stage .glyph-output {
-  color: var(--gc-cream);
-}
-.pm-live-stage__empty {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0;
-  color: var(--gc-cream-faint);
-  font-size: 0.8rem;
   pointer-events: none;
+}
+.pm-engine .glyph-output {
+  color: var(--gc-cream);
 }
 
 /* Paper preview band: fixed max height under the live view (3D/WordArt), or
@@ -210,13 +174,23 @@
 
 /* The paper itself — a true 1:1-dot render of the raster the printer will
    receive. White (burned dots are black on the printed stock, and
-   renderBitsPreview paints exactly that polarity), bounded by a visible
-   border + shadow against the darker surrounding stage. */
+   renderBitsPreview paints exactly that polarity). The dashed cyan outline
+   (1px outside the white box, via the `::after` frame below) marks the
+   PAGE LIMIT explicitly — the exact 384-dot boundary and the sticker's own
+   edges are the same rectangle on this printer, so one frame reads as both
+   "the print area" and "where the sticker ends" at once. */
 .pm-paper {
   position: relative;
   background: #fff;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 16px 40px rgba(0, 0, 0, 0.55);
   line-height: 0;
+}
+.pm-paper::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border: 1px dashed rgba(56, 189, 248, 0.55);
+  pointer-events: none;
 }
 .pm-paper--empty {
   width: 220px;
@@ -240,6 +214,10 @@
   padding: 1rem;
   color: var(--gc-cream-faint);
   font-size: 0.72rem;
+  /* .pm-paper sets line-height:0 (flush canvas, no descender gap) — reset it
+     here or every line of this label collapses onto the same baseline
+     (found live: overlapping, unreadable text). */
+  line-height: normal;
 }
 .pm-paper-empty span:first-child {
   color: var(--gc-cream-dim);
@@ -248,6 +226,74 @@
 .pm-paper-empty__hint {
   max-width: 24ch;
   line-height: 1.4;
+}
+
+/* Orbit interaction moved from the (now-hidden) engine onto the paper
+   itself — Step 2: "drag on the paper orbits the 3D camera / word-art
+   mesh." grab/grabbing cursor reads as draggable; wheel is left native
+   (no preventDefault) so page scroll still works when the paper doesn't
+   fill the viewport. */
+.pm-paper-scroll.is-orbitable {
+  cursor: grab;
+  touch-action: none;
+}
+.pm-paper-scroll.is-orbitable:active {
+  cursor: grabbing;
+}
+.pm-paper-orbit-hint {
+  margin-left: auto;
+  flex: 0 0 auto;
+  font-size: 0.64rem;
+  letter-spacing: 0.03em;
+  color: var(--gc-cream-faint);
+  white-space: nowrap;
+}
+
+/* Image mode's empty-state: a large, obvious click-or-drop target filling
+   the paper frame — Step 3: choosing an image happens from the MIDDLE of
+   the stage, not a sidebar control. Sits inside .pm-paper--empty's own box. */
+.pm-paper-choose {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  text-align: center;
+  padding: 1rem;
+  cursor: pointer;
+  color: var(--gc-cream-dim);
+  /* Same .pm-paper line-height:0 reset as .pm-paper-empty above — without
+     it every span here collapses onto the same line (found live). */
+  line-height: normal;
+}
+.pm-paper-choose:hover,
+.pm-paper-choose:focus-within {
+  background: rgba(56, 189, 248, 0.06);
+}
+.pm-paper-choose input[type="file"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  opacity: 0;
+}
+.pm-paper-choose__icon {
+  font-size: 1.6rem;
+  line-height: 1;
+  color: var(--gc-cyan);
+}
+.pm-paper-choose__label {
+  color: var(--gc-cream);
+  font-size: 0.82rem;
+}
+.pm-paper-choose__hint {
+  max-width: 26ch;
+  line-height: 1.4;
+  font-size: 0.68rem;
+  color: var(--gc-cream-faint);
 }
 
 /* ── Dock: primary actions header (above the lil-gui panel) ──────────────── */
@@ -301,4 +347,63 @@
 
 @media (max-width: 56rem) {
   .pm-paper-wrap { height: min(50vh, 280px); }
+}
+
+/* ── Rail: image adjustment controls (Step 3) ────────────────────────────── */
+.pm-rail-section-label {
+  margin: 4px 0 -2px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--gc-cyan-dim);
+}
+.pm-rail-section-label::before { content: "── "; color: var(--gc-border-mid); }
+
+.pm-field--slider input[type="range"] {
+  accent-color: var(--gc-cyan);
+  width: 100%;
+}
+.pm-field-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pm-field-row b {
+  font-weight: 400;
+  color: var(--gc-cyan);
+  font-variant-numeric: tabular-nums;
+}
+
+.pm-checkbox-field {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  font-size: 0.78rem;
+  color: var(--gc-cream-dim);
+  cursor: pointer;
+}
+.pm-checkbox-field input[type="checkbox"] {
+  accent-color: var(--gc-cyan);
+}
+.pm-checkbox-field:has(input:checked) {
+  color: var(--gc-cream);
+}
+
+.pm-rotate-btn {
+  width: 100%;
+  font: inherit;
+  font-family: var(--gc-mono);
+  font-size: 0.76rem;
+  color: var(--gc-cream);
+  background: #080a0e;
+  border: 1px solid var(--gc-border);
+  padding: 6px 8px;
+  cursor: pointer;
+  text-align: left;
+}
+.pm-rotate-btn:hover {
+  border-color: var(--gc-cyan);
+  background: rgba(56, 189, 248, 0.05);
 }

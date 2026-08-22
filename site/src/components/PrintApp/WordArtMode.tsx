@@ -143,29 +143,24 @@ function fitWordArtZoom(polygons: Polygon[], stageW: number, stageH: number): nu
 export interface WordArtStageProps extends WordArtState {
   readonly font: ParsedFont | null;
   readonly text: string;
-  readonly onTurn: (v: number) => void;
-  readonly onTilt: (v: number) => void;
   readonly containerRef: (el: HTMLDivElement | null) => void;
 }
 
+// The glyphcss scene is the RASTER ENGINE, not a view (user feedback: "one
+// render surface, not two" — PaperStage.tsx is the ONLY visible preview now).
+// The host is visually offscreen (.pm-engine — position:fixed, far off-canvas,
+// NOT display:none, so it still lays out/paints and useGlyphOutputSync still
+// sees its <pre> mutate) and has no pointer handlers of its own; drag now
+// happens on the paper (PrintApp.tsx's onPaperPointerMove), which drives the
+// SAME turn/tilt state this component's <GlyphMesh rotation> reads.
+//
 // Text mesh is Z-up (world Z = letter height, world Y = letter width — see
 // AGENTS.md's @glyphcss/fonts section), so the camera needs `rotX={90}` for
 // the vertical axis to read on screen; the MESH rotates (turn/tilt) rather
 // than the camera, exactly mirroring WordArtWorkbench's own Stage.
-export function WordArtStage({ font, text, size, depth, turn, onTurn, tilt, onTilt, renderMode, glyphPalette, containerRef }: WordArtStageProps) {
+export function WordArtStage({ font, text, size, depth, turn, tilt, renderMode, glyphPalette, containerRef }: WordArtStageProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
-  const [stageSize, setStageSize] = useState({ w: 600, h: 400 });
-  const draggingRef = useRef(false);
-  const lastPtr = useRef({ x: 0, y: 0 });
-
-  useEffect(() => {
-    const el = stageRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setStageSize({ w: el.clientWidth, h: el.clientHeight }));
-    ro.observe(el);
-    setStageSize({ w: el.clientWidth, h: el.clientHeight });
-    return () => ro.disconnect();
-  }, []);
+  const [zoom, setZoom] = useState(3);
 
   const polygons = useMemo(() => {
     if (!font || !text.trim()) return [];
@@ -178,25 +173,16 @@ export function WordArtStage({ font, text, size, depth, turn, onTurn, tilt, onTi
     }));
   }, [font, text, size, depth]);
 
-  const zoom = useMemo(() => fitWordArtZoom(polygons, stageSize.w, stageSize.h), [polygons, stageSize]);
-
-  const onPointerDown = (e: React.PointerEvent) => {
-    draggingRef.current = true;
-    lastPtr.current = { x: e.clientX, y: e.clientY };
-    e.currentTarget.setPointerCapture(e.pointerId);
-  };
-  const onPointerMove = (e: React.PointerEvent) => {
-    if (!draggingRef.current) return;
-    const dx = e.clientX - lastPtr.current.x;
-    const dy = e.clientY - lastPtr.current.y;
-    lastPtr.current = { x: e.clientX, y: e.clientY };
-    onTurn(turn + dx * 0.4);
-    onTilt(Math.max(-85, Math.min(85, tilt + dy * 0.4)));
-  };
-  const onPointerUp = (e: React.PointerEvent) => {
-    draggingRef.current = false;
-    e.currentTarget.releasePointerCapture(e.pointerId);
-  };
+  // .pm-engine is a FIXED-size offscreen box (print-app.css), not a
+  // viewport-sized visible panel, so — unlike the old visible live-stage —
+  // its dimensions never change on their own; a plain measure-on-content-
+  // change effect replaces the old ResizeObserver.
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    setZoom(fitWordArtZoom(polygons, rect.width, rect.height));
+  }, [polygons]);
 
   const setRefs = (el: HTMLDivElement | null) => {
     stageRef.current = el;
@@ -204,15 +190,7 @@ export function WordArtStage({ font, text, size, depth, turn, onTurn, tilt, onTi
   };
 
   return (
-    <div
-      className="pm-live-stage"
-      ref={setRefs}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={onPointerUp}
-      style={{ cursor: "grab", touchAction: "none" }}
-    >
+    <div className="pm-engine" ref={setRefs} aria-hidden="true">
       <GlyphOrthographicCamera rotX={90} rotY={0} zoom={zoom}>
         <GlyphScene
           autoSize
@@ -225,7 +203,6 @@ export function WordArtStage({ font, text, size, depth, turn, onTurn, tilt, onTi
           {polygons.length > 0 && <GlyphMesh polygons={polygons} rotation={[0, tilt, turn]} />}
         </GlyphScene>
       </GlyphOrthographicCamera>
-      {polygons.length === 0 && <p className="pm-live-stage__empty">Type some text to compose the mesh.</p>}
     </div>
   );
 }

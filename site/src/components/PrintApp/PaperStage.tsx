@@ -21,7 +21,7 @@ const SCROLL_PADDING_PX = 40;
  * contain` — a `<canvas>` has no such CSS keyword of its own, so this is
  * computed from a ResizeObserver on the scroll container and applied as an
  * explicit pixel width/height. Unlike a plain CSS `max-width/max-height`
- * cap (shrink-only), this also scales a SMALL raster (e.g. a 16-row word-art
+ * cap (shrink-only), this also scales a SMALL raster (e.g. a short word-art
  * banner) UP to fill the available preview area — without it, a short raster
  * would render as an unreadable speck even though there's ample room.
  */
@@ -49,15 +49,37 @@ function useFitScale(containerRef: React.RefObject<HTMLElement | null>, rasterW:
   return scale;
 }
 
+export interface PaperOrbitHandlers {
+  readonly onPointerDown: (e: React.PointerEvent) => void;
+  readonly onPointerMove: (e: React.PointerEvent) => void;
+  readonly onPointerUp: (e: React.PointerEvent) => void;
+  readonly onWheel?: (e: React.WheelEvent) => void;
+}
+
+export interface PaperChooseFile {
+  readonly onFile: (file: File) => void;
+  readonly label: string;
+}
+
 /**
- * The paper: a true 1:1-dot preview of the ACTUAL 1-bit raster the print
- * pipeline will send (the canvas here IS `renderBitsPreview`'s output — see
- * PrintApp.tsx's `redither` — never a CSS approximation of it), bounded and
- * set against a darker surrounding stage so the sticker edge reads. Always
- * mounted (never conditionally unmounted) so `canvasRef` is stable for
- * `redither` to draw into before any source has loaded.
+ * The paper: the ONLY visible render surface (user feedback: "one render
+ * surface, not two" — the 3D/WordArt glyphcss scenes are now hidden engines,
+ * see ThreeDMode.tsx/WordArtMode.tsx's `.pm-engine`). This canvas is a true
+ * 1:1-dot preview of the ACTUAL 1-bit raster the print pipeline will send
+ * (it IS `renderBitsPreview`'s output — see PrintApp.tsx's `redither` —
+ * never a CSS approximation of it), bounded by an explicit page-limit frame
+ * and set against a darker surrounding stage so the sticker edge always
+ * reads. Always mounted (never conditionally unmounted) so `canvasRef` is
+ * stable for `redither` to draw into before any source has loaded.
+ *
+ * `orbit`, when provided (3D/WordArt), wires pointer/wheel interaction on
+ * the preview itself — dragging THE PAPER orbits the camera/mesh, since the
+ * engine that used to carry these handlers is no longer visible or
+ * interactive. `chooseFile`, when provided (Image mode, no source yet),
+ * turns the empty-state placeholder into a real click-to-choose target —
+ * Step 3's "must happen from the middle of the stage" requirement.
  */
-export function PaperStage({ canvasRef, hasSource, width, height, zoomMode, onZoomMode, fullHeight }: {
+export function PaperStage({ canvasRef, hasSource, width, height, zoomMode, onZoomMode, fullHeight, orbit, chooseFile, sourceLabel }: {
   readonly canvasRef: Ref<HTMLCanvasElement>;
   readonly hasSource: boolean;
   readonly width: number;
@@ -66,6 +88,10 @@ export function PaperStage({ canvasRef, hasSource, width, height, zoomMode, onZo
   readonly onZoomMode: (mode: ZoomMode) => void;
   /** Image mode has no live authoring view above it — let the paper fill the stage. */
   readonly fullHeight?: boolean;
+  readonly orbit?: PaperOrbitHandlers;
+  readonly chooseFile?: PaperChooseFile;
+  /** Loaded file name (Image mode), shown in the readout alongside the raster stats. */
+  readonly sourceLabel?: string;
 }) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const fitScale = useFitScale(scrollRef, width, height || 1, zoomMode === "fit");
@@ -87,7 +113,7 @@ export function PaperStage({ canvasRef, hasSource, width, height, zoomMode, onZo
       <div className="pm-paper-toolbar">
         <div className="pm-paper-readout">
           {hasSource
-            ? <span>{width} × {height} dots · {mm} mm · {rows} rows (~{printSeconds}s, {BYTES_PER_ROW}B/row)</span>
+            ? <span>{sourceLabel ? `${sourceLabel} · ` : ""}{width} × {height} dots · {mm} mm · {rows} rows (~{printSeconds}s, {BYTES_PER_ROW}B/row)</span>
             : <span>{PRINT_WIDTH} dots wide · 203 dpi · height is free</span>}
         </div>
         <div className="gx-toggle pm-zoom-toggle">
@@ -103,18 +129,43 @@ export function PaperStage({ canvasRef, hasSource, width, height, zoomMode, onZo
             </button>
           ))}
         </div>
+        {orbit && <span className="pm-paper-orbit-hint">drag to orbit · scroll to zoom</span>}
       </div>
-      <div className="pm-paper-scroll" ref={scrollRef}>
+      <div
+        className={`pm-paper-scroll${orbit ? " is-orbitable" : ""}`}
+        ref={scrollRef}
+        onPointerDown={orbit?.onPointerDown}
+        onPointerMove={orbit?.onPointerMove}
+        onPointerUp={orbit?.onPointerUp}
+        onPointerCancel={orbit?.onPointerUp}
+        onWheel={orbit?.onWheel}
+      >
+        {/* The page-limit frame — the exact 384-dot boundary AND the sticker's
+            own edges are the SAME rectangle on this printer (no die-cut
+            margin is modeled), so one dashed accent outline around the
+            canvas communicates both: "this is the print area, full stop." */}
         <div className={`pm-paper${hasSource ? "" : " pm-paper--empty"}`}>
           <canvas
             ref={canvasRef}
             className="pm-paper-canvas"
             style={{ ...canvasStyle, visibility: hasSource ? "visible" : "hidden" }}
           />
-          {!hasSource && (
+          {!hasSource && chooseFile && (
+            <label className="pm-paper-choose">
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => { const f = e.target.files?.[0]; if (f) chooseFile.onFile(f); e.target.value = ""; }}
+              />
+              <span className="pm-paper-choose__icon" aria-hidden="true">＋</span>
+              <span className="pm-paper-choose__label">Drop an image, or click to choose</span>
+              <span className="pm-paper-choose__hint">{chooseFile.label}</span>
+            </label>
+          )}
+          {!hasSource && !chooseFile && (
             <div className="pm-paper-empty">
               <span>no source loaded</span>
-              <span className="pm-paper-empty__hint">drop an image, pick a shape, or type some word art</span>
+              <span className="pm-paper-empty__hint">pick a shape or type some word art</span>
             </div>
           )}
         </div>

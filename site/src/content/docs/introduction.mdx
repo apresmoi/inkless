@@ -19,11 +19,11 @@ Both Bluetooth paths are implemented and confirmed printing.
 
 | Path | Host | Auth | Speed | Binary safe |
 |---|---|---|---|---|
-| BLE GATT (`FF02`) | any CoreBluetooth / Web Bluetooth host | Jieli RcspAuth | ~3&nbsp;s / label | no — see [the NUL scrub](/pm290/protocol/nul-scrub/) |
+| BLE GATT (`FF02`) | any CoreBluetooth / Web Bluetooth host | Jieli RcspAuth | ~3&nbsp;s / label | no — see [the NUL scrub](/protocol/nul-scrub/) |
 | Classic SPP (RFCOMM ch&nbsp;1) | Linux / BlueZ | none | 0.06&nbsp;s / label | yes |
 
 Classic SPP needs no authentication at all: connect RFCOMM channel 1 and write
-TSPL. BLE needs the Jieli handshake first — see [Transports](/pm290/protocol/transports/).
+TSPL. BLE needs the Jieli handshake first — see [Transports](/protocol/transports/).
 
 macOS cannot do the SPP path — `IOBluetooth` will not establish the channel
 and `/dev/cu.PM290` opens without ever linking. That is a macOS Bluetooth
@@ -34,7 +34,7 @@ Web Bluetooth, so it always takes the BLE path.
 
 This started inside [glyphcss](https://github.com/apresmoi/glyphcss) as "print
 a 3D ASCII render onto a sticker" — still the reference use case (see the
-[gallery](/pm290/gallery/)). The printer turned out to be a general-purpose
+[gallery](/gallery/)). The printer turned out to be a general-purpose
 1-bit thermal target, so it lives on its own. Nothing here depends on
 glyphcss — it takes bitmaps.
 
