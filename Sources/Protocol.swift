@@ -339,7 +339,7 @@ enum PrintJob {
     static func tsplParts(
         widthBytes: Int, height: Int, bitmap: Data, density: Int, sanitize: Bool
     ) -> (header: Data, bitmap: Data, trailer: Data) {
-        let page = sanitize ? tsplSafeBitmap(bitmap) : bitmap
+        let page = sanitize ? tsplSafeBitmap(bitmap, bytesPerRow: widthBytes) : bitmap
         // Exact label height: a taller SIZE reprints the buffer (second half-cube).
         let heightMm = Double(height) / 8.0
         // Labelnize: PRINT starts the mechanism, BITMAP is the one image stream.
@@ -378,18 +378,40 @@ enum PrintJob {
     }
 
     /// FF02 thermal: 0-bits burn, 1-bits skip. Invert our 1=black raster, then
-    /// keep the payload free of C-string / line terminators.
-    static func tsplSafeBitmap(_ data: Data) -> Data {
-        Data(data.map { b in
+    /// keep the payload free of C-string / line terminators. A forbidden byte
+    /// gets exactly one bit set (skips one dot); which bit rotates with
+    /// row+col so a solid fill loses a scattered diagonal of dots instead of
+    /// stacking every row's loss into the same column (a visible white line
+    /// every 8px). Candidate bits are tried in that rotated order because
+    /// setting one can itself land on another forbidden byte, e.g.
+    /// 0x0A | 0x10 == 0x1A.
+    static func tsplSafeBitmap(_ data: Data, bytesPerRow: Int) -> Data {
+        var out = Data(capacity: data.count)
+        for (i, b) in data.enumerated() {
             let v = ~b
-            switch v {
-            case 0x00: return 0x01
-            case 0x0A: return 0x0B
-            case 0x0D: return 0x0E
-            case 0x1A: return 0x1B
-            default: return v
+            guard tsplForbidden(v) else {
+                out.append(v)
+                continue
             }
-        })
+            let row = i / bytesPerRow
+            let col = i % bytesPerRow
+            let start = (row + col) % 8
+            var fixed = v
+            for offset in 0..<8 {
+                let bit = (start + offset) % 8
+                let candidate = v | (1 << bit)
+                if !tsplForbidden(candidate) {
+                    fixed = candidate
+                    break
+                }
+            }
+            out.append(fixed)
+        }
+        return out
+    }
+
+    private static func tsplForbidden(_ b: UInt8) -> Bool {
+        b == 0x00 || b == 0x0A || b == 0x0D || b == 0x1A
     }
 
     static func rawGSv0(bytesPerRow: Int, height: Int, bitmap: Data) -> [Data] {
