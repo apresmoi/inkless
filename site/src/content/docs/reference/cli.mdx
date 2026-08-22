@@ -1,0 +1,55 @@
+---
+title: CLI
+description: The pm290 Swift CLI — every command and flag.
+---
+
+```
+./pm290 scan | probe | auth | calibrate | print <file|-> | selftest
+```
+
+| Command | Effect |
+|---|---|
+| `scan` | List nearby printers advertising `0xAF30`. |
+| `probe` | Connect and dump GATT services/characteristics without printing. |
+| `auth` | Run the Jieli RcspAuth handshake and report unlock status. |
+| `calibrate` | Print a 384×240 test chart. |
+| `print <file\|->` | Print an image file, an ASCII-art text file, or stdin (`-`). |
+| `selftest` | Round-trip the auth vectors and raster pipeline without hardware. |
+
+## Flags
+
+| Flag | Effect |
+|---|---|
+| `--ble` | Force the BLE transport (skip classic SPP even on Linux). |
+| `--dry` | Rasterise only, write `/tmp/pm290/last.pbm`, print nothing. |
+| `--dark` | `DENSITY 15` instead of the default 10. |
+
+```sh
+./pm290 print img.png --ble
+./pm290 print img.png --dry
+./pm290 print img.png --dark
+```
+
+**Always `--dry` first** when generating art programmatically — it costs
+nothing and shows the raster before it becomes a sticker.
+
+## Designing art that prints well
+
+- Printable area is **384 dots wide** (48&nbsp;mm at 203&nbsp;dpi). Height is
+  free.
+- Feed it high-contrast, near-1-bit art. Photographs need dithering — the CLI
+  applies Floyd–Steinberg to images automatically.
+- Thin light-grey detail disappears. Line art, silhouettes, bold type, and
+  ASCII art all reproduce well.
+- A label is small — target something readable at roughly 5&nbsp;cm wide.
+
+## Failure modes
+
+| Symptom | Cause |
+|---|---|
+| Nothing prints, no error | Printer asleep or held by another device (a phone running the vendor app blocks the host, and vice versa) |
+| Only the first centimetre prints | Writes were not paced — see [Transports](/pm290/protocol/transports/#flow-control) |
+| Image prints twice | `SIZE` height didn't match the bitmap — see [The TSPL job](/pm290/protocol/tspl-job/) |
+| Vertical white stripes in solid black | Expected on BLE — use SPP for solid fills, see [The NUL scrub](/pm290/protocol/nul-scrub/) |
+
+If the CLI reports `6300`, the printer accepted and completed the job.

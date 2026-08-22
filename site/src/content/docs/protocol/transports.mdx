@@ -1,0 +1,68 @@
+---
+title: Transports
+description: BLE GATT vs. classic SPP — GATT layout, the Jieli RcspAuth handshake, and flow control.
+---
+
+Two paths in, both confirmed printing. Pick based on host OS and content.
+
+| Path | Host | Auth | Speed | Binary safe |
+|---|---|---|---|---|
+| BLE GATT (`FF02`) | any CoreBluetooth / Web Bluetooth host | Jieli RcspAuth | ~3&nbsp;s / label | no — [NUL scrub](/pm290/protocol/nul-scrub/) |
+| Classic SPP (RFCOMM ch&nbsp;1) | Linux / BlueZ | none | 0.06&nbsp;s / label | yes |
+
+BLE needs the Jieli handshake first. **Classic SPP needs no authentication at
+all** — connect RFCOMM channel 1 and write TSPL directly. macOS cannot do the
+SPP path: `IOBluetooth openRFCOMM` errors and `/dev/cu.PM290` opens but never
+links. That's a macOS Bluetooth stack limitation, not the printer — Linux
+connects first try. The browser print app on this site always takes the BLE
+path (Web Bluetooth has no classic-SPP equivalent).
+
+## GATT layout (BLE)
+
+Advertised service: `0xAF30`. After connect:
+
+| Service | Characteristic | Properties | Role |
+|---|---|---|---|
+| `AE00` | `AE01` | write-without-response | RcspAuth, then RCSP |
+| `AE00` | `AE02` | notify | auth / RCSP replies |
+| `FF00` | `FF02` | write-without-response | TSPL query + print pipe, after auth |
+| `FF00` | `FF01` | notify | status / bitmap ACK / print-complete |
+
+## BLE handshake
+
+Jieli's `RcspAuth` challenge/response, on `AE01`, replies on `AE02`
+notifications, in order:
+
+```
+host -> 0x00 || 16 random bytes
+dev  -> 0x01 || 16
+host -> 0x02 || "pass"      (bytes 02 70 61 73 73)
+dev  -> 0x00 || 16-byte challenge
+host -> 0x01 || jieliAuthResponse(challenge)
+dev  -> 0x02 || "pass"      = unlocked
+```
+
+The response function is not AES — it's the vendor's proprietary `RcspAuth`
+routine (exported as `function_E1test` in the vendor's native library), which
+turns out to wrap the Bluetooth Core Specification's legacy pairing
+primitives — SAFER+ (Vol&nbsp;2, Part&nbsp;H). The call is plain `E1(K, RAND,
+BD_ADDR) -> SRES || ACO` with a key and BD_ADDR baked into the vendor library.
+Once unlocked, subscribe `FF01` and write the TSPL job to `FF02`.
+
+`site/src/lib/jl-auth.js` reimplements it from the public specification in
+dependency-free JavaScript — no vendor binary. It's verified against 24
+committed vectors and reproduces the vendor library's output on freshly
+generated inputs.
+
+## Flow control
+
+BLE `writeWithoutResponse` has none — pace writes at one row (48&nbsp;bytes)
+per ~8&nbsp;ms, or only the first packet burns. Classic SPP uses RFCOMM
+credit-based flow control, which the Linux kernel handles for you: a
+17&nbsp;kB job goes out in 0.06&nbsp;s with no pacing at all.
+
+## Clean-room auth
+
+The Swift CLI's BLE path still shells out to the vendor library for its own
+handshake — porting the same SAFER+ routine into Swift would remove that last
+dependency. The SPP path never needed authentication at all.

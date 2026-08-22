@@ -1,0 +1,64 @@
+---
+title: Agent skill
+description: The pm290 skill for coding agents — printing an image or ASCII art to physical stock.
+---
+
+pm290 ships a [Claude Code skill](https://github.com/apresmoi/pm290/blob/main/skill/pm290/SKILL.md)
+so a coding agent can print directly. Output is **1-bit** — every dot is
+burned or not. There is no grey, no colour, and no undo: printing consumes
+physical paper, so an agent should confirm with the user before printing
+something they didn't explicitly ask for.
+
+## Before printing
+
+1. The printer must be **on and within Bluetooth range** of the machine
+   running the CLI. If it isn't, say so rather than retrying.
+2. Nothing else may hold the connection — a phone running the vendor app
+   blocks the host, and vice versa.
+3. Check the CLI is built: `make` in the repo root.
+
+## Print
+
+```sh
+./pm290 print picture.png          # image file
+./pm290 print art.txt              # ASCII art
+echo "hello" | ./pm290 print -     # stdin
+```
+
+Useful flags:
+
+| Flag | Effect |
+|---|---|
+| `--dry` | Rasterise only, write `/tmp/pm290/last.pbm`, print nothing |
+| `--ble` | Force the BLE transport |
+| `--dark` | `DENSITY 15` instead of the default 10 |
+
+**Always `--dry` first** when generating art programmatically. It costs
+nothing and shows the raster before it becomes a sticker.
+
+## Choosing a transport
+
+| | BLE | Classic SPP |
+|---|---|---|
+| Hosts | any CoreBluetooth machine, incl. macOS | Linux / BlueZ only |
+| Auth | Jieli handshake | none |
+| Speed | ~3&nbsp;s | 0.06&nbsp;s |
+| Solid black areas | drops ~8% of ink | exact |
+
+macOS **cannot** use SPP — that's a macOS Bluetooth stack limitation. For
+line art and dithered photos the two transports are visually identical, so
+BLE is fine. Route large solid-black artwork over SPP if a Linux host is
+available.
+
+## Failure modes
+
+| Symptom | Cause |
+|---|---|
+| Nothing prints, no error | Printer asleep or held by another device |
+| Only the first centimetre prints | Writes weren't paced — a CLI bug, not a user error |
+| Image prints twice | `SIZE` height didn't match the bitmap |
+| Vertical white stripes in solid black | Expected on BLE — use SPP for solid fills |
+
+If the CLI reports `6300`, the printer accepted and completed the job. See
+the [CLI reference](/pm290/reference/cli/) for the rest of the commands, or
+the [protocol section](/pm290/protocol/tspl-job/) for the wire format itself.

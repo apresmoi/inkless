@@ -1,0 +1,38 @@
+---
+title: The TSPL job
+description: The TSPL2 subset the printer accepts, byte for byte, and the ways to get it wrong.
+---
+
+The printer speaks a **TSPL2** subset. 203&nbsp;dpi, 384 printable dots = 48
+bytes per row = 48&nbsp;mm on 54&nbsp;mm stock.
+
+```
+SIZE 54.0 mm,<height/8> mm
+DIRECTION 0,0
+DENSITY 10
+CLS
+PRINT 1
+BITMAP 0,0,48,<height>,1,<width_bytes * height raw bytes>ALLEND
+```
+
+Hard-won details:
+
+- **`PRINT 1` comes before `BITMAP`, once.** `BITMAP` itself starts the print
+  head; a trailing `PRINT` fires it a second time.
+- **`SIZE` height must equal `bitmap dots / 8` exactly.** Anything taller and
+  the buffer replays, printing part of the image twice.
+- **Bit polarity is `0 = burn, 1 = skip`** — the same convention on both BLE
+  and classic SPP. There is no per-transport difference. Rasters are authored
+  1&nbsp;=&nbsp;black and inverted exactly once on the way out.
+- `ALLEND` follows the bitmap bytes directly, with no separator.
+- `GAP 0 mm,0 mm` and a trailing `\r\n` before `ALLEND` are both tolerated but
+  not what the vendor app sends — omit them.
+
+## Don't
+
+- Send RCSP opcode 11 (`switch-device`). It parks the printer classic-only and
+  BLE advertising stops until a power cycle.
+- Bother with the USB CDC port. It answers `ERROR0` to everything — it's a
+  charging stub.
+- Send a trailing `PRINT` after `BITMAP` — it fires the head a second time.
+- Size the label taller than the bitmap — the buffer replays and prints twice.

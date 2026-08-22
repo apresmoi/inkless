@@ -1,0 +1,26 @@
+---
+title: The NUL scrub
+description: Why BLE rewrites four byte values in the bitmap, and how much ink it costs.
+---
+
+The BLE characteristic `FF02` is a C-string pipe: a `0x00` byte anywhere in
+the bitmap terminates the job early. Bytes `0x00 / 0x0A / 0x0D / 0x1A` are
+rewritten (`00 → 01`, etc.) so the stream survives the pipe intact. That drops
+one dot per affected byte — the cost depends entirely on content.
+
+| Content | Bytes rewritten | Ink lost |
+|---|---|---|
+| Dithered photo | 424 / 17280 | **1.5%** — invisible |
+| Solid-fill test chart | 1540 / 11520 | **8%** — visible stripes every 8&nbsp;px |
+
+Line art and dithered images print fine over BLE. Large solid-black areas
+should go over classic SPP instead, which is binary-safe and needs no scrub
+at all — see [Transports](/pm290/protocol/transports/).
+
+The scrub picks the bit to sacrifice from `(row + column) % 8` and walks
+forward until the result is no longer a forbidden byte value. That scatters
+lost dots diagonally instead of into visible vertical stripes, and it never
+touches an already-safe byte.
+
+This only applies to BLE. Classic SPP is a raw RFCOMM byte stream with no
+terminator convention, so the same bitmap goes out untouched.

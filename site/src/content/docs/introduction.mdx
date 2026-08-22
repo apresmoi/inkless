@@ -1,0 +1,45 @@
+---
+title: Introduction
+description: What pm290 is, why it exists, and the two Bluetooth paths into the printer.
+---
+
+**pm290** talks to a PM290 / Labelnize / TYPONOS mini Bluetooth thermal sticker
+printer without the vendor app — from a laptop, from a script, or from a
+coding agent.
+
+These are cheap 48&nbsp;mm Jieli-based label printers sold under a dozen
+brands. They ship an Android/iOS app and nothing else: no drivers, no
+documented protocol, and a USB port that answers `ERROR0` to everything. This
+project is a working CLI and an in-browser printer, plus the
+reverse-engineering notes behind both.
+
+Both Bluetooth paths are implemented and confirmed printing.
+
+## Status
+
+| Path | Host | Auth | Speed | Binary safe |
+|---|---|---|---|---|
+| BLE GATT (`FF02`) | any CoreBluetooth / Web Bluetooth host | Jieli RcspAuth | ~3&nbsp;s / label | no — see [the NUL scrub](/pm290/protocol/nul-scrub/) |
+| Classic SPP (RFCOMM ch&nbsp;1) | Linux / BlueZ | none | 0.06&nbsp;s / label | yes |
+
+Classic SPP needs no authentication at all: connect RFCOMM channel 1 and write
+TSPL. BLE needs the Jieli handshake first — see [Transports](/pm290/protocol/transports/).
+
+macOS cannot do the SPP path — `IOBluetooth` will not establish the channel
+and `/dev/cu.PM290` opens without ever linking. That is a macOS Bluetooth
+stack limitation, not the printer. The browser print app on this site uses
+Web Bluetooth, so it always takes the BLE path.
+
+## Origin
+
+This started inside [glyphcss](https://github.com/apresmoi/glyphcss) as "print
+a 3D ASCII render onto a sticker" — still the reference use case (see the
+[gallery](/pm290/gallery/)). The printer turned out to be a general-purpose
+1-bit thermal target, so it lives on its own. Nothing here depends on
+glyphcss — it takes bitmaps.
+
+## Credits
+
+[`merlinschumacher/nelko-p21-print`](https://github.com/merlinschumacher/nelko-p21-print)
+and `nelko-p21-capture` — prior work on a sibling Jieli printer that confirmed
+the TSPL2 subset and the dead USB port.

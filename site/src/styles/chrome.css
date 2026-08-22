@@ -1,0 +1,90 @@
+/* Site-wide button/badge chrome for the hand-rolled (non-Starlight) pages —
+   the print app and the gallery. Docs pages get their look entirely from the
+   verbatim custom.css; this file only exists because those two pages render
+   outside Starlight's content panel and need the same terminal-button look
+   custom.css's markdown buttons never had to define. Uses the SAME --gc-*
+   tokens custom.css defines (imported ahead of this file wherever it's used)
+   rather than re-declaring them. --gc-red has no equivalent in custom.css's
+   token set (it never needed an error color), so it's a literal here instead
+   of adding a token to the copied file. */
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  font-family: var(--gc-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.03em;
+  padding: 0.3em 0.65em;
+  border: 1px solid var(--gc-border);
+  background: rgba(255, 232, 184, 0.04);
+  color: var(--gc-cream-dim);
+}
+
+.badge.ok {
+  color: #4ade80;
+  border-color: rgba(74, 222, 128, 0.35);
+  background: rgba(74, 222, 128, 0.06);
+}
+
+.badge.error {
+  color: #f87171;
+  border-color: rgba(248, 113, 113, 0.35);
+  background: rgba(248, 113, 113, 0.06);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  font: inherit;
+  font-family: var(--gc-mono);
+  font-weight: 600;
+  font-size: 0.82rem;
+  letter-spacing: 0.02em;
+  padding: 0.6em 1.1em;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.1);
+  color: var(--gc-cream);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.btn::before { content: "[ "; color: var(--gc-cyan); }
+.btn::after { content: " ]"; color: var(--gc-cyan); }
+
+.btn:hover:not(:disabled) {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.7);
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.btn.secondary {
+  background: transparent;
+  border-color: var(--gc-border);
+}
+.btn.secondary::before,
+.btn.secondary::after {
+  color: var(--gc-cream-faint);
+}
+.btn.secondary:hover:not(:disabled) {
+  border-color: var(--gc-border-mid);
+  background: rgba(255, 232, 184, 0.04);
+}
+
+.btn.accent {
+  border-color: rgba(249, 115, 22, 0.5);
+  background: rgba(249, 115, 22, 0.1);
+}
+.btn.accent::before,
+.btn.accent::after {
+  color: var(--gc-orange);
+}
+.btn.accent:hover:not(:disabled) {
+  background: rgba(249, 115, 22, 0.2);
+  border-color: rgba(249, 115, 22, 0.75);
+}

@@ -106,6 +106,32 @@ export function renderBitsPreview(bits, width, height, canvas) {
   ctx.putImageData(img, 0, 0);
 }
 
+// Renders monospace ASCII art onto a canvas as black-on-white glyphs, scaled
+// so its widest line fills `targetWidth` — the same shape a loaded image
+// leaves behind (canvas ready for getGrayscale), so a gallery preset and a
+// dropped photo share one dither/print pipeline downstream.
+export function renderAsciiArt(art, canvas, targetWidth = PRINT_WIDTH) {
+  const lines = art.replace(/\s+$/, "").split("\n");
+  const cols = Math.max(1, ...lines.map((line) => line.length));
+  const cellWidth = Math.max(1, Math.floor(targetWidth / cols));
+  const width = cellWidth * cols;
+  const height = cellWidth * lines.length;
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = "#fff";
+  ctx.font = `${cellWidth}px ui-monospace, "JetBrains Mono", "SF Mono", Menlo, monospace`;
+  ctx.textBaseline = "top";
+  lines.forEach((line, row) => {
+    for (let col = 0; col < line.length; col++) {
+      if (line[col] !== " ") ctx.fillText(line[col], col * cellWidth, row * cellWidth);
+    }
+  });
+  return { width, height };
+}
+
 // Packs a 1-bit bit array (row-major, 1 = black) into MSB-first bytes,
 // bytesPerRow = ceil(width / 8) — 48 at the fixed 384px print width.
 export function packRowsMsb(bits, width, height) {

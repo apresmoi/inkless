@@ -1,0 +1,232 @@
+---
+// Ready-to-print glyph art — same DocsHeader shell as index.astro, but a
+// normal scrolling page (a card grid, not a fixed-viewport app) since that's
+// what actually fits a handful of preset stickers. Follows the reference
+// gallery's visual language (dark cards, cyan/orange terminal accents, one
+// action row per tile) without porting its full 3D mesh workbench, which
+// pm290 has no use for — these are pregenerated, static ASCII files.
+import DocsHeader from "../components/DocsHeader.astro";
+import BaseHead from "../components/BaseHead.astro";
+import { withBase } from "../lib/base.js";
+import "../styles/glyph-demo.css";
+import "../styles/chrome.css";
+
+const stickerModules = import.meta.glob("../data/stickers/*.txt", {
+  eager: true,
+  query: "?raw",
+  import: "default",
+}) as Record<string, string>;
+
+const LABELS: Record<string, string> = {
+  cube: "Cube",
+  "cube-wire": "Cube (wireframe)",
+  icosahedron: "Icosahedron",
+  "icosa-ink": "Icosahedron (ink)",
+  sphere: "Sphere",
+  cone: "Cone",
+  torus: "Torus",
+};
+const ORDER = ["cube", "cube-wire", "icosahedron", "icosa-ink", "sphere", "cone", "torus"];
+
+const stickers = ORDER.map((slug) => {
+  const entry = Object.entries(stickerModules).find(([path]) => path.endsWith(`/${slug}.txt`));
+  if (!entry) throw new Error(`gallery: missing sticker art for "${slug}"`);
+  return { slug, label: LABELS[slug] ?? slug, art: entry[1].replace(/\s+$/, "") };
+});
+
+const title = "Gallery — ready-to-print glyph art | pm290";
+const description = "Pregenerated ASCII glyph art, ready to print straight to a PM290 thermal sticker printer or load into the app to dither and tune first.";
+---
+<html lang="en">
+  <head>
+    <BaseHead title={title} description={description} path="/gallery/" />
+  </head>
+  <body>
+    <div class="page">
+      <DocsHeader />
+      <main class="gallery-page">
+        <h1>Gallery</h1>
+        <p class="gallery-lede">
+          Pregenerated glyph art, already sized to the printer's 384-dot width. <strong>Print</strong>
+          sends it straight through the same raster/TSPL pipeline as the app; <strong>Load into app</strong>
+          opens it on the print stage first so you can re-dither or adjust density.
+        </p>
+        <div class="gallery-status" id="gallery-status">
+          <span class="badge" id="gallery-badge">not connected</span>
+        </div>
+        <div class="gallery-grid">
+          {stickers.map((sticker) => (
+            <article class="gallery-card" data-slug={sticker.slug}>
+              <pre class="gallery-card__art">{sticker.art}</pre>
+              <div class="gallery-card__foot">
+                <span class="gallery-card__label">{sticker.label}</span>
+                <div class="gallery-card__actions">
+                  <button type="button" class="btn secondary gallery-card__load" data-slug={sticker.slug}>load into app</button>
+                  <button type="button" class="btn accent gallery-card__print" data-slug={sticker.slug}>print</button>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+        <p id="unsupported-notice" class="app-support-notice" hidden>
+          <strong>Web Bluetooth isn't available in this browser.</strong> Printing directly from
+          this page needs Chrome, Edge, or Opera. You can still use <a href={withBase("/reference/cli/")}>the CLI</a>.
+        </p>
+      </main>
+    </div>
+  </body>
+  <style>
+    :global(:root) { --sl-nav-height: 72px; }
+    @media (max-width: 38rem) {
+      :global(:root) { --sl-nav-height: 90px; }
+    }
+    :global(html, body) {
+      margin: 0;
+      background: #07090d;
+      color: rgba(255, 232, 184, 0.94);
+      font-family: ui-monospace, "JetBrains Mono", "SF Mono", "Menlo", monospace;
+    }
+    .gallery-page {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: calc(var(--sl-nav-height, 72px) + 2rem) 1.5rem 3rem;
+    }
+    .gallery-page h1 {
+      font-size: 1.5rem;
+      letter-spacing: 0.02em;
+    }
+    .gallery-page h1::before { content: "[ "; color: var(--gc-orange); }
+    .gallery-page h1::after { content: " ]"; color: var(--gc-orange); }
+    .gallery-lede {
+      color: var(--gc-cream-dim);
+      font-size: 0.85rem;
+      line-height: 1.6;
+      max-width: 60ch;
+    }
+    .gallery-status {
+      margin: 1rem 0 1.5rem;
+    }
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 1rem;
+    }
+    .gallery-card {
+      border: 1px solid var(--gc-border);
+      background: var(--gc-bg-panel);
+      display: flex;
+      flex-direction: column;
+    }
+    .gallery-card__art {
+      margin: 0;
+      padding: 0.9rem;
+      background: var(--gc-bg-dark);
+      background-image: var(--gc-scanline);
+      color: var(--gc-cream);
+      font-size: 5px;
+      line-height: 5px;
+      overflow: hidden;
+      white-space: pre;
+      flex: 1;
+      min-height: 170px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+    .gallery-card__foot {
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+      padding: 0.7rem 0.8rem;
+      border-top: 1px solid var(--gc-border);
+    }
+    .gallery-card__label {
+      font-size: 0.78rem;
+      color: var(--gc-cream);
+      letter-spacing: 0.02em;
+    }
+    .gallery-card__actions {
+      display: flex;
+      gap: 0.5rem;
+    }
+    .gallery-card__actions .btn {
+      flex: 1;
+      justify-content: center;
+      padding: 0.45em 0.6em;
+      font-size: 0.7rem;
+    }
+    .app-support-notice {
+      margin-top: 1.5rem;
+      padding: 0.8rem 1rem;
+      border: 1px solid rgba(249, 115, 22, 0.35);
+      background: rgba(249, 115, 22, 0.06);
+      font-size: 0.8rem;
+      color: var(--gc-cream-dim);
+    }
+    .app-support-notice strong { color: var(--gc-cream); }
+    .app-support-notice a { color: var(--gc-cyan); }
+  </style>
+
+  <script>
+    import { renderAsciiArt, getGrayscale, ditherBits, packRowsMsb, PRINT_WIDTH } from "../lib/raster.js";
+    import { invertBits, buildJob } from "../lib/tspl.js";
+    import { Printer, isWebBluetoothSupported } from "../lib/printer.js";
+    import { queuePresetForApp } from "../lib/preset-transfer.js";
+    import { withBase } from "../lib/base.js";
+
+    const printer = new Printer();
+    const badge = document.getElementById("gallery-badge");
+    const scratch = document.createElement("canvas");
+
+    function setBadge(text, kind = "") {
+      badge.textContent = text;
+      badge.className = "badge" + (kind ? ` ${kind}` : "");
+    }
+
+    document.querySelectorAll(".gallery-card__load").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const card = btn.closest(".gallery-card");
+        const art = card?.querySelector(".gallery-card__art")?.textContent ?? "";
+        queuePresetForApp(art);
+        window.location.href = withBase("/");
+      });
+    });
+
+    document.querySelectorAll(".gallery-card__print").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const card = btn.closest(".gallery-card");
+        const art = card?.querySelector(".gallery-card__art")?.textContent ?? "";
+        if (!art) return;
+        btn.disabled = true;
+        try {
+          if (!printer.connected) {
+            setBadge("connecting…");
+            await printer.connect((msg) => setBadge(msg));
+          }
+          const { width, height } = renderAsciiArt(art, scratch, PRINT_WIDTH);
+          const gray = getGrayscale(scratch);
+          const bits = ditherBits(gray, width, height, "threshold", 128);
+          const packed = packRowsMsb(bits, width, height);
+          const inverted = invertBits(packed);
+          const job = buildJob({ heightDots: height, packedBytes: inverted, density: 10, sanitize: true });
+          const ok = await printer.print(job, (msg) => setBadge(msg));
+          setBadge(ok ? "printed" : "connected", ok ? "ok" : "");
+        } catch (err) {
+          setBadge("error", "error");
+          console.error(err);
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    });
+
+    if (!isWebBluetoothSupported()) {
+      document.getElementById("unsupported-notice").hidden = false;
+      document.querySelectorAll(".gallery-card__print").forEach((btn) => {
+        btn.disabled = true;
+        btn.title = "Web Bluetooth is not available in this browser";
+      });
+    }
+  </script>
+</html>

@@ -1,0 +1,26 @@
+---
+// Shared <head> for the hand-rolled Astro pages (the print app, gallery) —
+// mirrors glyphcss's BaseHead.astro, trimmed of the Analytics/OG-image
+// machinery pm290 doesn't have (no scripts/generate-og.mjs here).
+import { withBase } from "../lib/base.js";
+
+interface Props {
+  title: string;
+  description: string;
+  path: string;
+}
+
+const { title, description, path } = Astro.props;
+const canonical = new URL(withBase(path), Astro.site).toString();
+---
+
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>{title}</title>
+<meta name="description" content={description} />
+<link rel="canonical" href={canonical} />
+<meta property="og:title" content={title} />
+<meta property="og:description" content={description} />
+<meta property="og:url" content={canonical} />
+<meta property="og:type" content="website" />
+<link rel="icon" href={withBase("/favicon.svg")} type="image/svg+xml" />

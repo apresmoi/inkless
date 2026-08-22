@@ -1,0 +1,52 @@
+---
+title: Quickstart
+description: Print your first label — from the browser or from the CLI.
+---
+
+import { Tabs, TabItem } from "@astrojs/starlight/components";
+
+## From the browser
+
+No install. Open [the print app](/pm290/), drop in an image, and hit connect
+— it dithers to the printer's native 384-dot width and prints over Web
+Bluetooth, entirely client-side. Requires Chrome, Edge, or Opera (desktop or
+Android) — Web Bluetooth doesn't ship in Safari or Firefox.
+
+## From the CLI
+
+<Tabs>
+  <TabItem label="Build">
+
+```sh
+git clone https://github.com/apresmoi/pm290
+cd pm290
+make
+```
+
+  </TabItem>
+  <TabItem label="Scan + calibrate">
+
+```sh
+./pm290 scan
+./pm290 calibrate                 # 384x240 test chart
+```
+
+  </TabItem>
+  <TabItem label="Print">
+
+```sh
+./pm290 print picture.png
+./pm290 print picture.png --dry   # raster only, no printing
+```
+
+  </TabItem>
+</Tabs>
+
+Piping ASCII art in works too:
+
+```sh
+echo "hello" | ./pm290 print -
+```
+
+See the [CLI reference](/pm290/reference/cli/) for every flag, and
+[Transports](/pm290/protocol/transports/) for choosing BLE vs. classic SPP.
