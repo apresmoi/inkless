@@ -1,0 +1,101 @@
+{
+ "note": "Jieli RcspAuth E1 (SAFER+). in/out are 16-byte hex. Generated from the vendor library; the JS port must reproduce every pair.",
+ "vectors": [
+  {
+   "in": "00000000000000000000000000000000",
+   "out": "9e43df377b3a46ce751634667e215de5"
+  },
+  {
+   "in": "ffffffffffffffffffffffffffffffff",
+   "out": "924603eee2dca10ebc4849ad5644faf7"
+  },
+  {
+   "in": "000102030405060708090a0b0c0d0e0f",
+   "out": "e5807e887bde07630b4d0e715b3e8991"
+  },
+  {
+   "in": "fffefdfcfbfaf9f8f7f6f5f4f3f2f1f0",
+   "out": "461f5ff33baa2fd2b3382438a4810c2a"
+  },
+  {
+   "in": "80000000000000000000000000000000",
+   "out": "7656bbf0475bbcc9dd8e62693cb4bbd5"
+  },
+  {
+   "in": "00000000000000000000000000000001",
+   "out": "7ebb0043bebe77446fa96a27ad9550c7"
+  },
+  {
+   "in": "364149480089ae7524fd0ab6c01640af",
+   "out": "8b8ff5c4ca2939e1173b78297f4cc7ac"
+  },
+  {
+   "in": "348009c40ea7175665b79446a82d1ad9",
+   "out": "a067b62ab6438ddbb2b05fa08a6f2a62"
+  },
+  {
+   "in": "dbc7606f81ac5d3f53b4e78ab0829f25",
+   "out": "dac8473de32630812f957519d1a6f073"
+  },
+  {
+   "in": "a5e1de911b121950df8acaaa6211b277",
+   "out": "dad8eb96a923259fb923bb892835bafc"
+  },
+  {
+   "in": "be43c5dba8df88a456a93b8db0aed6d1",
+   "out": "85f43665a9a2e594b8c03ca93adf8914"
+  },
+  {
+   "in": "4e8ef141b9fa00936cea3985fe46efc8",
+   "out": "c94ca30119be3d63cef3d7a08af28cab"
+  },
+  {
+   "in": "0aff594c395b7eca5e115bf43784f49b",
+   "out": "fbdf6479e9e77507bf563d89d1d46e55"
+  },
+  {
+   "in": "62dc434350e716c90b4ff164939341e3",
+   "out": "00d5f0beba29675a21b1d10412560423"
+  },
+  {
+   "in": "8772fe3fc3730a9850fe38c96821db99",
+   "out": "af6aff6f44ce7c2ec6a565989faa4438"
+  },
+  {
+   "in": "131b500c0c935889887781d48abd892a",
+   "out": "0a5e8c7e639674fa0afd4163c014e3aa"
+  },
+  {
+   "in": "897dc840ac26e7e9282eff25860250ec",
+   "out": "9119033137eec53a95cc1fc3f116513c"
+  },
+  {
+   "in": "995f230bce85440b5f5149e09dfd2c7d",
+   "out": "9315ba3fe1607af49c9dc4b52397a332"
+  },
+  {
+   "in": "af22cd51ad170f03be4017028845cba8",
+   "out": "17bd87e6875dab0dd079b89deea6df83"
+  },
+  {
+   "in": "839f224310684d0dcb9e97b1024113c5",
+   "out": "ea10a19ac5e9c85ff5046a403296f528"
+  },
+  {
+   "in": "155f53a008036191fe30b60377d682b5",
+   "out": "d5b6ec6f5f166daf4b4b7cfe12f0738e"
+  },
+  {
+   "in": "345b7323d2b3baa11201ab74fcab9009",
+   "out": "cd487a408d54ac02536230fdff81eaf2"
+  },
+  {
+   "in": "9978474457ac05564abbe0e9ecb8e0d6",
+   "out": "dd77ee86315069312e95fa9438d25a8e"
+  },
+  {
+   "in": "f52cf9ac7976623e6d475d35b15f896e",
+   "out": "08b9ba1e89a087cb6740a9e400c211b0"
+  }
+ ]
+}
