@@ -1,233 +1,304 @@
-/* The print app shell — full-bleed under the fixed header, same fixed-inset
-   pattern as the reference site's synth/gallery pages (InstrumentShell in
-   instrument-workbench.css): rail (controls) + main (stage) side by side,
-   dock (connection state + log) full-width below. Control chrome (labels,
-   switches, range inputs) comes from glyph-demo.css's `.glyph-demo__controls`
-   — imported ahead of this file — via the `.app-rail` element carrying both
-   classes; only the sizing override below (full-height sidebar instead of a
-   docked max-height:460px column) and the printer-specific pieces
-   (dropzone, radio row, stage, dock/log) have no equivalent there. */
+/* pm290-specific styles only. Layout skeleton (rail/stage/dock/footer/mobile
+   tabs) comes entirely from instrument-workbench.css + gallery-workbench.css
+   (copied verbatim into ../../styles/, imported by PrintShell.tsx) via the
+   SAME class names the reference /synth and /wordart pages use — see
+   AGENTS.md "Step 1/2". Everything below is genuinely pm290-only: the mode
+   switcher, per-mode rail fields, the paper preview, and the Dock's primary
+   Connect/Print actions header. `--gc-*` tokens come from ../../styles/
+   custom.css (imported by BaseHead on every page). */
 
-.app-shell {
-  position: fixed;
-  inset: var(--sl-nav-height, 72px) 0 0 0;
+:root { --sl-nav-height: 72px; }
+@media (max-width: 38rem) { :root { --sl-nav-height: 90px; } }
+
+/* ── Mode switcher (rail, top) ────────────────────────────────────────── */
+.pm-mode-switch {
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 232, 184, 0.14);
+}
+.pm-mode-switch .gx-toggle-btn {
+  padding: 6px 0;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+/* ── Rail fields (shared across Image/WordArt) ───────────────────────── */
+.pm-field-group {
   display: flex;
   flex-direction: column;
-  background: #07090d;
-  color: var(--gc-cream);
+  gap: 10px;
 }
-
-.app-body {
-  flex: 1;
+.pm-field {
   display: flex;
-  min-height: 0;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--gc-cream-dim);
 }
-
-/* Override glyph-demo.css's docked-column sizing for a full-height rail. */
-.app-rail {
-  max-height: none !important;
-  height: 100%;
-  border-left: none;
-  border-right: 1px solid var(--gc-border);
-  border-radius: 0;
-  background: var(--gc-bg-panel);
-  background-image: var(--gc-scanline);
-}
-
-.app-field-label {
+.pm-field > span {
   font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--gc-cream-faint);
-  margin-top: 6px;
 }
-.app-field-label::before {
-  content: "─ ";
+.pm-field > span::before { content: "─ "; }
+.pm-textarea,
+.pm-input {
+  font: inherit;
+  font-family: var(--gc-mono);
+  font-size: 12px;
+  color: var(--gc-cream);
+  background: #080a0e;
+  border: 1px solid var(--gc-border);
+  border-radius: 0;
+  padding: 6px 8px;
+  resize: vertical;
 }
-
-.app-dropzone {
-  border: 1px dashed var(--gc-border-mid);
-  padding: 1.1rem 0.7rem;
-  text-align: center;
-  font-size: 0.78rem;
-  color: var(--gc-cream-dim);
-  cursor: pointer;
-  transition: border-color 120ms ease, background 120ms ease;
-  display: block;
-}
-.app-dropzone:hover,
-.app-dropzone:focus-visible {
+.pm-textarea:focus,
+.pm-input:focus {
+  outline: none;
   border-color: var(--gc-cyan);
   background: rgba(56, 189, 248, 0.05);
-  outline: none;
 }
-.app-dropzone.dragover {
-  border-color: var(--gc-cyan);
-  background: rgba(56, 189, 248, 0.1);
-}
-.app-dropzone input[type="file"] {
-  display: none;
-}
-.app-dropzone__label {
-  display: block;
-  color: var(--gc-cream);
-}
-.app-dropzone__hint {
-  display: block;
-  margin-top: 0.4em;
-  color: var(--gc-cream-faint);
-  font-size: 0.7rem;
-}
-
-.app-radio-row {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-}
-.app-radio-row label {
-  display: flex;
-  align-items: center;
-  gap: 0.55em;
-  font-size: 0.8rem;
-  color: var(--gc-cream-dim);
-  cursor: pointer;
-}
-.app-radio-row input[type="radio"] {
-  accent-color: var(--gc-cyan);
-}
-.app-radio-row label:has(input:checked) {
-  color: var(--gc-cream);
-}
-
-.app-hint {
+.pm-hint {
+  margin: 0;
   color: var(--gc-cream-faint);
   font-size: 0.68rem;
   line-height: 1.5;
 }
 
-.app-main {
-  flex: 1;
-  min-width: 0;
-  position: relative;
-  display: flex;
-  flex-direction: column;
+/* ── Image mode: compact browse fallback (drop-on-stage is primary) ─────── */
+.pm-browse {
+  display: block;
+  border: 1px dashed var(--gc-border-mid);
+  padding: 0.7rem 0.6rem;
+  text-align: center;
+  font-size: 0.76rem;
+  color: var(--gc-cream-dim);
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+.pm-browse:hover,
+.pm-browse:focus-within {
+  border-color: var(--gc-cyan);
+  background: rgba(56, 189, 248, 0.05);
+}
+.pm-browse input[type="file"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  opacity: 0;
+}
+.pm-browse__label {
+  display: block;
+  color: var(--gc-cream);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.app-stage {
-  flex: 1;
+/* ── 3D mode: shape picker ────────────────────────────────────────────── */
+.pm-shape-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* ── Stage: darker surrounding + live view + paper preview ──────────────── */
+.pm-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: #010204;
+}
+
+/* Live glyphcss scene (3D/WordArt authoring — orbit/type feedback). Image
+   mode never renders this, so .pm-paper-wrap--full takes the whole stage. */
+.pm-live-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  background: #05070b;
+  background-image: var(--gc-scanline);
+}
+.pm-live-stage .glyph-output {
+  color: var(--gc-cream);
+}
+.pm-live-stage__empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  color: var(--gc-cream-faint);
+  font-size: 0.8rem;
+  pointer-events: none;
+}
+
+/* Paper preview band: fixed max height under the live view (3D/WordArt), or
+   the whole stage in Image mode (fullHeight). Surrounding background here is
+   darker than .pm-paper itself so the sticker's edge unambiguously reads —
+   Step 3's non-negotiable. */
+.pm-paper-wrap {
+  flex: 0 0 auto;
+  height: min(42vh, 340px);
+  min-height: 160px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-top: 1px solid rgba(255, 232, 184, 0.14);
+  background: #000;
+}
+.pm-paper-wrap--full {
+  flex: 1 1 auto;
+  height: auto;
+  border-top: none;
+}
+
+.pm-paper-toolbar {
+  flex: 0 0 auto;
+  /* Left-anchored, not space-between: the floating right-side Dock
+     (.dn-floating-controls, gallery-workbench.css, z-index 20) can grow tall
+     enough on a short viewport to geometrically overlap this row's right
+     edge — keeping every clickable control on the left keeps it out of that
+     footprint. The z-index bump below is defense-in-depth for the same
+     reason, not the primary fix. */
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 14px;
+  padding: 6px 10px;
+  border-bottom: 1px solid rgba(255, 232, 184, 0.1);
+  background: rgba(3, 5, 10, 0.6);
+  position: relative;
+  z-index: 21;
+}
+.pm-paper-readout {
+  font-size: 0.68rem;
+  color: var(--gc-cream-dim);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pm-zoom-toggle {
+  flex: 0 0 auto;
+  width: auto;
+}
+.pm-zoom-toggle .gx-toggle-btn {
+  flex: 0 0 auto;
+  padding: 3px 10px;
+  font-size: 10px;
+}
+
+.pm-paper-scroll {
+  flex: 1 1 auto;
   min-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--gc-bg-dark);
-  background-image: var(--gc-scanline);
-  padding: 1.5rem;
   overflow: auto;
+  padding: 1.25rem;
 }
 
-.app-stage__canvas-wrap {
+/* The paper itself — a true 1:1-dot render of the raster the printer will
+   receive. White (burned dots are black on the printed stock, and
+   renderBitsPreview paints exactly that polarity), bounded by a visible
+   border + shadow against the darker surrounding stage. */
+.pm-paper {
+  position: relative;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 16px 40px rgba(0, 0, 0, 0.55);
+  line-height: 0;
+}
+.pm-paper--empty {
+  width: 220px;
+  height: 140px;
+  background: #16181d;
+  box-shadow: 0 0 0 1px rgba(255, 232, 184, 0.14);
+}
+.pm-paper-canvas {
+  display: block;
+  image-rendering: pixelated;
+}
+.pm-paper-empty {
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.6rem;
-}
-.app-stage__canvas-wrap canvas {
-  image-rendering: pixelated;
-  border: 1px solid var(--gc-border-mid);
-  background: #000;
-  max-width: 100%;
-  max-height: 60vh;
-  height: auto;
-}
-.app-stage__meta {
+  justify-content: center;
+  gap: 0.4em;
+  text-align: center;
+  padding: 1rem;
+  color: var(--gc-cream-faint);
   font-size: 0.72rem;
-  color: var(--gc-cream-faint);
 }
-.app-stage__empty {
-  color: var(--gc-cream-faint);
-  font-size: 0.85rem;
-}
-
-.app-support-notice {
-  margin: 0;
-  padding: 0.8rem 1.5rem;
-  border-top: 1px solid rgba(249, 115, 22, 0.35);
-  background: rgba(249, 115, 22, 0.06);
+.pm-paper-empty span:first-child {
+  color: var(--gc-cream-dim);
   font-size: 0.8rem;
-  color: var(--gc-cream-dim);
 }
-.app-support-notice strong {
-  color: var(--gc-cream);
-}
-.app-support-notice a {
-  color: var(--gc-cyan);
+.pm-paper-empty__hint {
+  max-width: 24ch;
+  line-height: 1.4;
 }
 
-.app-dock {
-  flex: 0 0 auto;
-  border-top: 1px solid var(--gc-border);
-  background: var(--gc-bg-panel);
-  padding: 0.7rem 1.2rem;
+/* ── Dock: primary actions header (above the lil-gui panel) ──────────────── */
+.pm-dock-actions {
   display: flex;
   align-items: center;
-  gap: 1.2rem;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 10px 8px;
 }
-
-.app-dock__status {
+.pm-dock-actions .badge {
   flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
 }
-
-.app-log {
-  flex: 1;
-  min-width: 0;
+.pm-dock-actions__buttons {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+.pm-dock-actions__buttons .btn {
+  padding: 0.42em 0.85em;
   font-size: 0.72rem;
-  color: var(--gc-cream-dim);
-  background: var(--gc-bg-dark);
-  border: 1px solid var(--gc-border);
-  padding: 0.35rem 0.7rem;
-  max-height: 4.6em;
+}
+
+/* ── Dock: job log (below the lil-gui panel) ─────────────────────────────── */
+.pm-log {
+  margin-top: 4px;
+  max-height: 6.5em;
   overflow-y: auto;
-  white-space: pre-wrap;
+  padding: 6px 10px;
+  font-size: 0.68rem;
+  color: var(--gc-cream-dim);
+  background: #03050a;
+  border-top: 1px solid rgba(255, 232, 184, 0.1);
 }
-.app-log__line {
-  display: block;
-}
-.app-log__line::before {
-  content: "> ";
-  color: var(--gc-cyan-dim);
-}
-.app-log__line[data-kind="error"] {
-  color: #f87171;
-}
-.app-log__line[data-kind="error"]::before {
-  color: #f87171;
-}
-.app-log__line[data-kind="ok"] {
-  color: #4ade80;
-}
-.app-log__line[data-kind="ok"]::before {
-  color: #4ade80;
+.pm-log:empty { display: none; }
+.pm-log__line { display: block; }
+.pm-log__line::before { content: "> "; color: var(--gc-cyan-dim); }
+.pm-log__line[data-kind="error"] { color: #f87171; }
+.pm-log__line[data-kind="error"]::before { color: #f87171; }
+.pm-log__line[data-kind="ok"] { color: #4ade80; }
+.pm-log__line[data-kind="ok"]::before { color: #4ade80; }
+
+/* ── Footer gallery tiles ─────────────────────────────────────────────── */
+.pm-tile-ascii {
+  margin: 0;
+  font-size: 4px;
+  line-height: 4px;
+  white-space: pre;
+  color: inherit;
 }
 
 @media (max-width: 56rem) {
-  .app-body {
-    flex-direction: column;
-  }
-  .app-rail {
-    flex: 0 0 auto;
-    width: auto;
-    max-width: none !important;
-    border-right: none;
-    border-bottom: 1px solid var(--gc-border);
-  }
-  .app-dock {
-    flex-wrap: wrap;
-  }
-  .app-log {
-    flex-basis: 100%;
-  }
+  .pm-paper-wrap { height: min(50vh, 280px); }
 }

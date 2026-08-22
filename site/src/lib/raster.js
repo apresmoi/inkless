@@ -88,6 +88,17 @@ export function ditherBits(gray, width, height, method = "threshold", level = 12
     : thresholdBits(gray, width, height, level);
 }
 
+// Flips a dithered 1-bit array (1 = black), independent of tspl.js's
+// invertBits — that one flips PACKED bytes at print time to match the
+// printer's burn/skip polarity; this one flips the per-pixel PREVIEW/PRINT
+// SOURCE so a design meant to read as light-on-dark still burns the dots
+// the user actually wants, before either packing or polarity ever enter it.
+export function invertDitherBits(bits) {
+  const out = new Uint8Array(bits.length);
+  for (let i = 0; i < bits.length; i++) out[i] = bits[i] ? 0 : 1;
+  return out;
+}
+
 // Renders the 1-bit result back onto a canvas for the preview stage —
 // black-on-white, independent of the printer's own burn/skip polarity.
 export function renderBitsPreview(bits, width, height, canvas) {
@@ -106,16 +117,34 @@ export function renderBitsPreview(bits, width, height, canvas) {
   ctx.putImageData(img, 0, 0);
 }
 
-// Renders monospace ASCII art onto a canvas as black-on-white glyphs, scaled
-// so its widest line fills `targetWidth` — the same shape a loaded image
-// leaves behind (canvas ready for getGrayscale), so a gallery preset and a
-// dropped photo share one dither/print pipeline downstream.
-export function renderAsciiArt(art, canvas, targetWidth = PRINT_WIDTH) {
+// Pure geometry for renderAsciiArt, split out so it's unit-testable without a
+// canvas: `width` must land EXACTLY on `targetWidth` (384 dots, the printhead's
+// fixed physical width), not merely close to it. An integer cell width via
+// floor(targetWidth/cols) — the previous approach — loses the remainder
+// (e.g. cols=137 -> cellWidth=2 -> width=274, not 384), and that short width
+// then flows into `packRowsMsb`/`buildJob` downstream, whose byte-length
+// check (`packedBytes.length !== bytesPerRow * heightDots`, tspl.js) assumes
+// the FIXED 48-byte/row printhead width — a live 3D/word-art scene or gallery
+// sticker whose column count doesn't divide 384 evenly would throw at print
+// time. A fractional cell width keeps the canvas exactly `targetWidth` wide
+// (canvas fillText/font-size accept fractional px fine) while still scaling
+// height proportionally.
+export function asciiArtDimensions(art, targetWidth = PRINT_WIDTH) {
   const lines = art.replace(/\s+$/, "").split("\n");
   const cols = Math.max(1, ...lines.map((line) => line.length));
-  const cellWidth = Math.max(1, Math.floor(targetWidth / cols));
-  const width = cellWidth * cols;
-  const height = cellWidth * lines.length;
+  const cellWidth = targetWidth / cols;
+  const width = targetWidth;
+  const height = Math.max(1, Math.round(cellWidth * lines.length));
+  return { lines, cols, cellWidth, width, height };
+}
+
+// Renders monospace ASCII art onto a canvas as black-on-white glyphs, scaled
+// so its widest line exactly fills `targetWidth` — the same shape a loaded
+// image leaves behind (canvas ready for getGrayscale), so a gallery preset,
+// a live 3D/word-art scene, and a dropped photo all share one dither/print
+// pipeline downstream, always at the printer's fixed dot width.
+export function renderAsciiArt(art, canvas, targetWidth = PRINT_WIDTH) {
+  const { lines, cellWidth, width, height } = asciiArtDimensions(art, targetWidth);
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d");

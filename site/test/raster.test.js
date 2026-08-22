@@ -8,6 +8,8 @@ import {
   floydSteinbergBits,
   ditherBits,
   packRowsMsb,
+  invertDitherBits,
+  asciiArtDimensions,
 } from "../src/lib/raster.js";
 
 test("PRINT_WIDTH/BYTES_PER_ROW match the fixed 384-dot printhead", () => {
@@ -93,6 +95,50 @@ test("ditherBits dispatches on method name and defaults to threshold", () => {
   assert.deepEqual(Array.from(viaThreshold), Array.from(viaDefault));
   assert.deepEqual(Array.from(viaThreshold), [1, 0]);
   assert.deepEqual(Array.from(viaFs), [1, 0]);
+});
+
+test("invertDitherBits flips every pixel and is its own inverse", () => {
+  const bits = Uint8Array.from([1, 0, 1, 1, 0, 0]);
+  const inverted = invertDitherBits(bits);
+  assert.deepEqual(Array.from(inverted), [0, 1, 0, 0, 1, 1]);
+  assert.deepEqual(Array.from(invertDitherBits(inverted)), Array.from(bits));
+});
+
+test("invertDitherBits never touches the input array", () => {
+  const bits = Uint8Array.from([1, 0, 1]);
+  const copy = Uint8Array.from(bits);
+  invertDitherBits(bits);
+  assert.deepEqual(Array.from(bits), Array.from(copy));
+});
+
+test("asciiArtDimensions.width is always exactly targetWidth, regardless of column count", () => {
+  // Column counts chosen so PRINT_WIDTH doesn't divide evenly — the case
+  // where the old floor(targetWidth/cols)*cols formula fell short of 384,
+  // which then made packRowsMsb/buildJob's byte-length check throw at print
+  // time for any ASCII art with an "unlucky" width (see raster.js's doc).
+  for (const cols of [1, 3, 7, 60, 137, 200, 383, 384, 385]) {
+    const line = "#".repeat(cols);
+    const { width } = asciiArtDimensions(`${line}\n${line}`, PRINT_WIDTH);
+    assert.equal(width, PRINT_WIDTH, `cols=${cols}`);
+  }
+});
+
+test("asciiArtDimensions scales height proportionally to the (fractional) cell width", () => {
+  const art = "####\n####\n####"; // 4 cols, 3 rows
+  const { width, height, cellWidth } = asciiArtDimensions(art, PRINT_WIDTH);
+  assert.equal(width, PRINT_WIDTH);
+  assert.equal(cellWidth, PRINT_WIDTH / 4);
+  assert.equal(height, Math.round(cellWidth * 3));
+});
+
+test("asciiArtDimensions output feeds packRowsMsb without a byte-length mismatch, at any column count", () => {
+  for (const cols of [1, 5, 60, 137, 383]) {
+    const line = "#".repeat(cols);
+    const { width, height } = asciiArtDimensions(`${line}\n${line}\n${line}`, PRINT_WIDTH);
+    const bits = new Uint8Array(width * height);
+    const packed = packRowsMsb(bits, width, height);
+    assert.equal(packed.length, BYTES_PER_ROW * height, `cols=${cols}`);
+  }
 });
 
 test("row/height relationship: N packed rows at the fixed width is exactly N * BYTES_PER_ROW bytes, the same height TSPL's SIZE math divides by 8", () => {

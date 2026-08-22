@@ -11,12 +11,19 @@
   "dependencies": {
     "@astrojs/react": "^5.0.2",
     "@astrojs/starlight": "^0.38.2",
+    "@glyphcss/core": "^0.1.2",
+    "@glyphcss/fonts": "^0.1.2",
+    "@glyphcss/react": "^0.1.2",
     "astro": "^6.0.8",
+    "glyphcss": "^0.1.2",
+    "lil-gui": "^0.20.0",
     "react": "^19.2.4",
     "react-dom": "^19.2.4"
   },
   "devDependencies": {
+    "@astrojs/check": "^0.9.10",
     "@types/react": "^19.2.14",
-    "@types/react-dom": "^19.2.3"
+    "@types/react-dom": "^19.2.3",
+    "typescript": "^6.0.3"
   }
 }

@@ -13,7 +13,7 @@ export const SERVICE_FF00 = 0xff00;
 export const CHAR_FF01 = 0xff01;
 export const CHAR_FF02 = 0xff02;
 
-const ROW_PACE_MS = 8; // faster and only the first packet prints (see docs)
+export const ROW_PACE_MS = 8; // faster and only the first packet prints (see docs)
 const PASS = new TextEncoder().encode("pass");
 
 export function isWebBluetoothSupported() {
@@ -123,6 +123,7 @@ export class Printer {
     return !!this.server && this.server.connected;
   }
 
+  /** @param {(msg: string) => void} [onStatus] */
   async connect(onStatus = () => {}) {
     if (!isWebBluetoothSupported()) {
       throw new Error("Web Bluetooth is not available in this browser");
@@ -189,6 +190,7 @@ export class Printer {
     }
   }
 
+  /** @param {(msg: string) => void} [onStatus] */
   async print(job, onStatus = () => {}) {
     if (!this.connected || !this.ff02) throw new Error("printer: not connected");
     const { header, payload, trailer } = job;
