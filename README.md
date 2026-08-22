@@ -100,11 +100,17 @@ third-party proprietary code.
 It also turns out not to be secret: the library contains the standard **SAFER+**
 exponent and log tables, and its exported symbols are `function_E1test` and
 `function_E21` — the Bluetooth Core Specification's legacy pairing primitives
-(Vol 2, Part H). A clean-room implementation from the published spec is planned
-and will remove the dependency entirely.
+(Vol 2, Part H). The call is plain `E1(K, RAND, BD_ADDR) -> SRES || ACO` with a
+key and BD_ADDR baked into the vendor library.
 
-Until then the BLE path requires a locally supplied library; the SPP path needs
-nothing.
+`site/src/lib/jl-auth.js` reimplements it from the specification in
+dependency-free JavaScript. It is verified against 24 committed vectors
+(`test/e1-vectors.json`, `node --test test/e1.test.mjs`) and reproduces the
+vendor library's output on freshly generated inputs as well.
+
+The Swift CLI still shells out to the vendor library for its own BLE handshake;
+porting the same routine into Swift would remove that last dependency. The SPP
+path never needed authentication at all.
 
 ## Origin
 
