@@ -3,9 +3,12 @@ BIN := $(APP)/Contents/MacOS/Pm290Print
 SRCS := $(wildcard Sources/*.swift)
 SDK := $(shell xcrun --show-sdk-path)
 
-.PHONY: all clean
+.PHONY: all check clean
 
 all: $(BIN) pm290
+
+check: pm290
+	./pm290 selftest --dry
 
 $(BIN): $(SRCS) Info.plist
 	mkdir -p $(APP)/Contents/MacOS

@@ -41,6 +41,7 @@ enum Pm290 {
         case "spp":
             try await cmdSpp(args: args)
         case "selftest":
+            try selfTestSanitizer()
             try await cmdPrint(input: nil, selftest: true, args: args)
         case "calibrate":
             try await cmdPrint(input: nil, selftest: false, args: args + ["--calibrate"])
@@ -184,6 +185,71 @@ enum Pm290 {
             persist(hit: hit, pick: pick)
         }
         ble.disconnect()
+    }
+
+    /// Regression coverage for `PrintJob.tsplSafeBitmap` without a SwiftPM
+    /// test target: `make check` runs `./pm290 selftest --dry`, which hits
+    /// this before any BLE/serial I/O and throws (non-zero exit) on the
+    /// first violated invariant.
+    static func selfTestSanitizer() throws {
+        let forbidden: Set<UInt8> = [0x00, 0x0A, 0x0D, 0x1A]
+        let bytesPerRow = 48
+        let height = 240
+
+        // Solid black source (1=black convention): every byte inverts to
+        // 0x00, the original bug repro where every row dropped the same
+        // bit-0 column and stacked into a visible vertical white line.
+        var blackBitmap = Data(count: bytesPerRow * height)
+        for i in 0..<blackBitmap.count { blackBitmap[i] = 0xFF }
+
+        let safe = PrintJob.tsplSafeBitmap(blackBitmap, bytesPerRow: bytesPerRow)
+        guard safe.count == blackBitmap.count else {
+            throw PrinterError("selftest: sanitiser changed byte count")
+        }
+
+        var droppedBitByCol: [Int: Set<UInt8>] = [:]
+        for row in 0..<height {
+            for col in 0..<bytesPerRow {
+                let out = safe[row * bytesPerRow + col]
+                if forbidden.contains(out) {
+                    throw PrinterError(
+                        "selftest: sanitiser produced forbidden byte \(String(format: "0x%02X", out)) at row=\(row) col=\(col)"
+                    )
+                }
+                // Source byte inverts to 0x00, so `out` itself is the diff.
+                if out == 0 || (out & (out &- 1)) != 0 {
+                    throw PrinterError(
+                        "selftest: sanitiser did not set exactly one bit at row=\(row) col=\(col) (out=\(String(format: "0x%02X", out)))"
+                    )
+                }
+                droppedBitByCol[col, default: []].insert(UInt8(out.trailingZeroBitCount))
+            }
+        }
+        guard droppedBitByCol.values.allSatisfy({ $0.count > 1 }) else {
+            throw PrinterError("selftest: sanitiser's dropped bit is fixed for some column across rows — dots would realign into a visible line")
+        }
+
+        // A byte that inverts to an already-safe value must pass through
+        // bit-identical.
+        let untouched = PrintJob.tsplSafeBitmap(Data([0x00]), bytesPerRow: 1)
+        guard untouched == Data([0xFF]) else {
+            throw PrinterError("selftest: sanitiser altered an already-safe byte")
+        }
+
+        // Regression: the naive bit for row=4,col=0 (start bit 4) lands on
+        // 0x0A | 0x10 == 0x1A, itself forbidden. Force that exact position
+        // and confirm the walk steps past it instead of emitting it.
+        var trapBitmap = blackBitmap
+        trapBitmap[4 * bytesPerRow] = ~UInt8(0x0A)
+        let trapOut = PrintJob.tsplSafeBitmap(trapBitmap, bytesPerRow: bytesPerRow)[4 * bytesPerRow]
+        guard trapOut != 0x1A, !forbidden.contains(trapOut) else {
+            throw PrinterError("selftest: sanitiser hit the 0x0A|0x10==0x1A trap (out=\(String(format: "0x%02X", trapOut)))")
+        }
+        guard trapOut == 0x2A else {
+            throw PrinterError("selftest: sanitiser trap byte resolved unexpectedly (out=\(String(format: "0x%02X", trapOut)), want 0x2A)")
+        }
+
+        print("selftest: sanitiser ok — \(safe.count) bytes checked, 0 forbidden, dropped bit scatters across all \(droppedBitByCol.count) columns")
     }
 
     static func cmdPrint(input: String?, selftest: Bool, args: [String]) async throws {
