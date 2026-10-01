@@ -23,18 +23,20 @@ enum Pm290 {
         switch command {
         case "spp":
             try validateOptions(
-                args, valueOptions: ["--address", "--name"], booleanOptions: []
+                args, valueOptions: ["--address", "--name", "--printer"], booleanOptions: []
             )
             if positional(args) != nil {
                 throw PrinterError("spp does not take a positional argument")
             }
+            let model = try printerModel(args)
             try await SPP.send(job: nil, address: flagValue(args, "--address"),
-                               name: flagValue(args, "--name") ?? "PM290")
-            print("spp: CONFIG response confirmed; no print sent")
+                               name: flagValue(args, "--name") ?? model.defaultName,
+                               profile: model.profile)
+            print("spp: \(model.handshake) confirmed; no print sent")
         case "print":
             try validateOptions(
                 args,
-                valueOptions: ["--address", "--name", "--width", "--export-job"],
+                valueOptions: ["--address", "--name", "--width", "--export-job", "--printer"],
                 booleanOptions: ["--dark", "--light", "--invert", "--dry"]
             )
             guard let input = positional(args) else {
@@ -52,13 +54,16 @@ enum Pm290 {
     static func printUsage() {
         print(
             """
-            pm290 — PM290 sticker printer over Classic Bluetooth SPP
+            pm290 — PM290 and HP6-C label printers over Classic Bluetooth SPP
 
-            ./pm290 spp [--address XX:XX:XX:XX:XX:XX] [--name PM290]
+            ./pm290 spp [--printer pm290|hp6] [--address XX:XX:XX:XX:XX:XX] [--name PM290]
             ./pm290 print <file.png|file.txt|-|text> [--dark|--light] [--width 384] [--invert]
+            ./pm290 print <file.png|file.txt|-|text> --printer hp6 [--dark|--light] [--invert]
             ./pm290 print <file.png|file.txt|-|text> --dry
             ./pm290 print <file.png|file.txt|-|text> --export-job <output.bin>
 
+            --printer hp6 prints the 36x12 mm HP6-C label; artwork is fitted and
+            turned a quarter turn, so --width does not apply.
             --dry writes a PBM preview without connecting.
             --export-job writes the complete SPP job without connecting.
             Printing requires the printer paired in Mac Bluetooth settings.
@@ -68,7 +73,30 @@ enum Pm290 {
         )
     }
 
+    /// Printer selection. PM290 stays the default so existing commands and the
+    /// skill keep working unchanged.
+    enum Model: String {
+        case pm290
+        case hp6
+
+        var defaultName: String { self == .hp6 ? "HP6-C" : "PM290" }
+        var profile: String { rawValue }
+        var handshake: String { self == .hp6 ? "serial-number reply" : "CONFIG response" }
+    }
+
+    static func printerModel(_ args: [String]) throws -> Model {
+        guard let raw = flagValue(args, "--printer") else { return .pm290 }
+        guard let model = Model(rawValue: raw.lowercased()) else {
+            throw PrinterError("--printer takes pm290 or hp6")
+        }
+        return model
+    }
+
     static func cmdPrint(input: String, args: [String]) async throws {
+        if try printerModel(args) == .hp6 {
+            try await cmdPrintHp6(input: input, args: args)
+            return
+        }
         let width: Int
         if let value = flagValue(args, "--width") {
             guard let parsed = Int(value), (1...384).contains(parsed) else {
@@ -121,8 +149,56 @@ enum Pm290 {
         print("done — SPP print completion confirmed")
     }
 
+    /// HP6-C prints a fixed 36 x 12 mm landscape label, so artwork is fitted to
+    /// the label instead of taking a free pixel width like the PM290's roll.
+    static func cmdPrintHp6(input: String, args: [String]) async throws {
+        if flagValue(args, "--width") != nil {
+            throw PrinterError("--width is PM290 only; the HP6-C label is a fixed size")
+        }
+        let invert = args.contains("--invert")
+        let probe = try Raster.fromInput(input, width: Hp6.widthDots, invert: invert)
+        let width = Hp6.fitWidth(
+            aspectRatio: Double(probe.bytesPerRow * 8) / Double(max(1, probe.height)))
+        let landscape = try Raster.fromInput(input, width: width, invert: invert)
+        let ink = Raster.blackCount(landscape)
+        print("raster \(landscape.bytesPerRow * 8)x\(landscape.height)  black=\(ink)")
+        let rasterOutput = ProcessInfo.processInfo.environment["PM290_PBM_OUTPUT"]
+            ?? "/tmp/pm290/last.pbm"
+        try Raster.writePBM(landscape, to: rasterOutput)
+        if ink < 80 {
+            throw PrinterError("raster is almost empty (\(ink) black pixels) — not sending")
+        }
+
+        let rows = try Hp6.rasterRows(
+            landscape: landscape.data, bytesPerRow: landscape.bytesPerRow,
+            height: landscape.height
+        )
+        let density = Hp6.density(dark: args.contains("--dark"), light: args.contains("--light"))
+        let job = Hp6.job(raster: rows, density: density)
+
+        if let exportPath = flagValue(args, "--export-job") {
+            let destination = URL(fileURLWithPath: exportPath)
+            try FileManager.default.createDirectory(
+                at: destination.deletingLastPathComponent(), withIntermediateDirectories: true
+            )
+            try job.write(to: destination, options: .atomic)
+            print("exported \(job.count) Classic SPP bytes to \(destination.path); no Bluetooth")
+            return
+        }
+        if args.contains("--dry") {
+            print("dry run — wrote \(rasterOutput)")
+            return
+        }
+
+        print("hp6 label \(Hp6.defaultRows)x\(Hp6.widthDots)  \(job.count)b  density=\(density)")
+        try await SPP.send(job: job, address: flagValue(args, "--address"),
+                           name: flagValue(args, "--name") ?? Model.hp6.defaultName,
+                           profile: Model.hp6.profile)
+        print("done — SPP print completion confirmed")
+    }
+
     static func positional(_ args: [String]) -> String? {
-        let valueFlags = Set(["--address", "--name", "--width", "--export-job"])
+        let valueFlags = Set(["--address", "--name", "--width", "--export-job", "--printer"])
         var skipNext = false
         for argument in args.dropFirst() {
             if skipNext {

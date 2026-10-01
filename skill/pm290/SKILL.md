@@ -1,11 +1,12 @@
 ---
 name: pm290
-description: Prepare and print images or text on a PM290 / Labelnize / TYPONOS thermal sticker printer using the macOS Classic Bluetooth SPP CLI. Use for requested physical labels, stickers, or glyphcss renders.
+description: Prepare and print images or text on a PM290 / Labelnize / TYPONOS thermal sticker printer or an HP6-C label maker using the macOS Classic Bluetooth SPP CLI. Use for requested physical labels, stickers, or glyphcss renders.
 ---
 
 # Print a sticker
 
-Output is one bit per dot, 384 dots wide. Printing consumes physical stock;
+Output is one bit per dot: 384 dots wide on the PM290, or a fixed 288 x 96 dot
+(36 x 12 mm) landscape label on the HP6-C. Printing consumes physical stock;
 print within the user's authorization and do not retry failed jobs automatically.
 
 ## Prepare and print
@@ -37,6 +38,10 @@ write fails the command before it connects.
 - `--invert` reverses black and white.
 - `--width <dots>` changes raster width, padded to a byte boundary, up to 384.
 - `--name <text>` / `--address <MAC>` selects a paired printer.
+- `--printer hp6` targets the HP6-C: artwork is fitted to the label and turned a
+  quarter turn, `--width` is rejected, and density levels are 5 / 9 / 13.
+  Select it by `--address`; it forgets its link key whenever the phone app
+  re-pairs, and macOS re-pairs it on connect.
 
 Images use Floyd–Steinberg dithering. High-contrast line art, silhouettes, and
 bold type work well. Render glyphcss or WordArt to a bitmap before sending;
@@ -47,8 +52,10 @@ the CLI has no dependency on either editor.
 Use the maintained Classic SPP sender. BLE experiments caused horizontal
 wrapping and were removed. SPP is binary-safe and requires no vendor auth.
 
-The native helper verifies CONFIG, sends every job byte in paced MTU-capped
-writes, and waits for a fresh standalone `6300` completion. It never retries
+The native helper verifies the printer answered first — `CONFIG` on the PM290,
+the serial-number reply on the HP6-C — sends every job byte in paced MTU-capped
+writes, and waits for completion: a fresh standalone `6300`, or an HP6-C status
+frame reporting printing followed by one reporting idle. It never retries
 or switches transport automatically. A failed print may have consumed stock;
 inspect the label before considering another attempt.
 

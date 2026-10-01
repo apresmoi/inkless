@@ -26,6 +26,26 @@ failed; the earlier blanket claim that macOS cannot do SPP was wrong.
 Bluetooth settings, close the phone app, and allow the helper's Bluetooth
 permission. Rebuilding its ad-hoc signature may prompt again.
 
+## HP6-C (second printer)
+
+A 12 mm label maker on the same Classic SPP transport, different protocol.
+Frames are `64 cmd seq len16le payload 00 00 00 00 9b`; replies add a checksum
+and a `34 12` magic before the terminator. A job is speed `0a 19`, density
+`09 <5|9|13>`, start `03 02 20 03`, `02 0b 00`, the raster in `00` frames of
+288 bytes, then end `03 01 20 03`.
+
+- The raster is 96 dots (12 bytes) per row, **1 = burn** — no inversion, unlike
+  TSPL — and the label reads a quarter turn from the row order.
+- 288 rows = 36 mm. Longer rasters print past the label's end; the printer adds
+  its own ~2 mm margin at each end and ~1 mm along each edge.
+- Select it by `--address`: it forgets its link key when the phone app
+  re-pairs, so macOS reports it unpaired while it still answers.
+- The helper opens the baseband connection before RFCOMM for this printer;
+  without it the channel open fails and the SDP query hangs.
+- Handshake is the serial query `12` and its `f2` reply. A print is complete
+  when a status frame (`ff`) reports printing and a later one reports idle
+  (payload byte 3, bit `0x08`).
+
 ## Polarity
 
 TSPL is **0 = burn, 1 = skip**. Rasters are authored 1 = black
@@ -56,6 +76,8 @@ BITMAP 0,0,48,<height>,1,<data>ALLEND
 make
 ./pm290 help
 ./pm290 spp                    # Classic CONFIG query, no print
+./pm290 spp --printer hp6 --address <MAC>   # HP6-C serial query, no print
+./pm290 print img.png --printer hp6         # 36x12 mm label
 ./pm290 print img.png --dry      # raster only -> /tmp/pm290/last.pbm
 ./pm290 print img.png --dark     # DENSITY 15
 ./pm290 print img.png --export-job /tmp/pm290/job.bin  # SPP bytes; no connection

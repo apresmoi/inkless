@@ -26,6 +26,9 @@ private enum SwiftRegression {
                 print("swift capture parity: ok (2 app jobs; no Bluetooth)")
                 return
             }
+            try testHp6JobShape()
+            try testHp6RasterRotation()
+            try testHp6CLIExport()
             try testTSPLPolarityAndSize()
             try testPBMWriteCreatesParent()
             try testSPPResultValidation()
@@ -109,6 +112,115 @@ private enum SwiftRegression {
                     "failed export was reported as successful")
     }
 
+    /// Frame layout and job order, decoded back out of the bytes the printer
+    /// would receive. Captured vendor jobs decode the same way; see
+    /// `test/fixtures/hp6c` once a capture is in the tree.
+    private static func testHp6JobShape() throws {
+        let rows = Data(repeating: 0x5A, count: Hp6.rowBytes * Hp6.defaultRows)
+        let job = Hp6.job(raster: rows, density: 13, firstSequence: 5)
+        var frames: [(command: UInt8, sequence: UInt8, payload: Data)] = []
+        var offset = 0
+        while offset < job.count {
+            try require(job.count - offset >= 10, "HP6 job ends mid-frame")
+            try require(job[job.startIndex + offset] == 0x64, "HP6 frame lost its 0x64 start")
+            let length = Int(job[job.startIndex + offset + 3]) | Int(job[job.startIndex + offset + 4]) << 8
+            let end = offset + 10 + length
+            try require(end <= job.count, "HP6 frame length runs past the job")
+            try require(job[job.startIndex + end - 1] == 0x9B, "HP6 frame lost its 0x9b terminator")
+            frames.append((job[job.startIndex + offset + 1], job[job.startIndex + offset + 2],
+                           job.subdata(in: (offset + 5)..<(end - 5))))
+            offset = end
+        }
+        try require(frames.map(\.command) == [0x0A, 0x09, 0x03, 0x02] + Array(repeating: 0x00, count: 12) + [0x03],
+                    "HP6 job command order changed")
+        try require(frames[1].payload == Data([13]), "HP6 density byte is not the one asked for")
+        try require(frames[2].payload == Data([0x02, 0x20, 0x03]), "HP6 start command changed")
+        try require(frames.last?.payload == Data([0x01, 0x20, 0x03]), "HP6 end command changed")
+        try require(frames.map(\.sequence) == Array(5..<(5 + UInt8(frames.count))),
+                    "HP6 sequence numbers are not consecutive")
+        let sent = frames.filter { $0.command == 0x00 }.map(\.payload).reduce(Data(), +)
+        try require(sent == rows, "HP6 raster did not survive chunking")
+        try require(Hp6.density(dark: true, light: false) == 13
+                    && Hp6.density(dark: false, light: true) == 5
+                    && Hp6.density(dark: false, light: false) == 9, "HP6 density levels changed")
+    }
+
+    /// The quarter turn: a dot at the artwork's top-left must land at the start
+    /// of the tape's last row, and nothing else may be inked.
+    private static func testHp6RasterRotation() throws {
+        var landscape = Data(count: 36 * Hp6.widthDots)
+        landscape[0] = 0x80
+        let rows = try Hp6.rasterRows(
+            landscape: landscape, bytesPerRow: 36, height: Hp6.widthDots)
+        try require(rows.count == Hp6.rowBytes * Hp6.defaultRows, "HP6 raster is the wrong size")
+        let inked = rows.enumerated().filter { $0.element != 0 }
+        try require(inked.count == 1 && inked[0].offset == (Hp6.defaultRows - 1) * Hp6.rowBytes
+                    && inked[0].element == 0x80, "HP6 quarter turn moved the dot elsewhere")
+
+        // Artwork that does not fill the label is centred, not stretched.
+        var small = Data(count: 1 * 8)
+        small[0] = 0x80
+        let centred = try Hp6.rasterRows(landscape: small, bytesPerRow: 1, height: 8)
+        let centredInk = centred.enumerated().filter { $0.element != 0 }
+        try require(centredInk.count == 1, "centred artwork inked more than one dot")
+        let row = centredInk[0].offset / Hp6.rowBytes
+        let column = (centredInk[0].offset % Hp6.rowBytes) * 8 + centredInk[0].element.leadingZeroBitCount
+        try require(row == Hp6.defaultRows - 1 - (Hp6.defaultRows - 8) / 2
+                    && column == (Hp6.widthDots - 8) / 2, "centred artwork landed off-centre")
+
+        for bad in [(bytesPerRow: 40, height: 8), (bytesPerRow: 4, height: 200)] {
+            do {
+                _ = try Hp6.rasterRows(
+                    landscape: Data(count: bad.bytesPerRow * bad.height),
+                    bytesPerRow: bad.bytesPerRow, height: bad.height)
+                throw TestFailure("HP6 accepted artwork larger than the label")
+            } catch is PrinterError {}
+        }
+    }
+
+    /// `--printer hp6 --export-job` writes a complete framed job, fits the
+    /// artwork to the label, and never touches Bluetooth.
+    private static func testHp6CLIExport() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("hp6-export-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let fixture = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent("test/fixtures/labelnize/card.png").path
+        let destination = root.appendingPathComponent("label.bin")
+        let result = try runCLI(
+            ["print", fixture, "--printer", "hp6", "--export-job", destination.path],
+            environment: ["PM290_PBM_OUTPUT": root.appendingPathComponent("last.pbm").path],
+            timeout: 10
+        )
+        try require(result.status == 0, "HP6 export failed: \(result.output)")
+        let job = try Data(contentsOf: destination)
+        try require(job.count > Hp6.rowBytes * Hp6.defaultRows,
+                    "HP6 export is too small to hold a label")
+        try require(job.first == 0x64 && job.last == 0x9B, "HP6 export is not framed")
+
+        // --width belongs to the PM290's roll and must not silently do nothing.
+        let rejected = try runCLI(
+            ["print", fixture, "--printer", "hp6", "--width", "288",
+             "--export-job", root.appendingPathComponent("rejected.bin").path],
+            environment: ["PM290_PBM_OUTPUT": root.appendingPathComponent("rejected.pbm").path],
+            timeout: 10
+        )
+        try require(rejected.status != 0 && rejected.output.contains("--width"),
+                    "HP6 accepted --width instead of rejecting it")
+        try require(!FileManager.default.fileExists(
+            atPath: root.appendingPathComponent("rejected.bin").path),
+                    "rejected HP6 run still wrote a job")
+
+        let unknown = try runCLI(
+            ["print", fixture, "--printer", "hp7", "--dry"],
+            environment: ["PM290_PBM_OUTPUT": root.appendingPathComponent("unknown.pbm").path],
+            timeout: 10
+        )
+        try require(unknown.status != 0 && unknown.output.contains("--printer"),
+                    "unknown --printer value was not rejected")
+    }
+
     private static func testPBMWriteCreatesParent() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("pm290-swift-\(UUID().uuidString)")
@@ -125,7 +237,7 @@ private enum SwiftRegression {
                                   address: nil, name: "PM290", parentPID: getpid(),
                                   jobPath: "/unused/job.bin", jobBytes: 4,
                                   jobSHA256: SPP.digest(Data([0, 10, 13, 26])),
-                                  resultPath: "/unused/result.json")
+                                  resultPath: "/unused/result.json", profile: "pm290")
         let good = SPP.Result(version: 1, id: request.id, status: "complete",
                               jobSHA256: request.jobSHA256, jobBytes: 4, bytesWritten: 4,
                               configVerified: true, completion: true, error: nil)

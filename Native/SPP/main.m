@@ -105,6 +105,88 @@ static BOOL PrintCanComplete(NSUInteger bytesWritten, NSUInteger expectedBytes,
     return bytesWritten == expectedBytes && parser.sawCompletion;
 }
 
+/// HP6-C replies in `64 cmd seq len16le payload chk16 34 12 9b` frames. The
+/// parser keeps only what a frame needs: the serial-number reply (`f2`) is the
+/// handshake, and a print is finished once a status frame (`ff`) has reported
+/// printing and a later one reports idle again. Status byte 3 carries the
+/// printing bit; the rest of that payload is battery and paper state we ignore.
+#define HP6_FRAME_OVERHEAD 10
+#define HP6_MAX_FRAME 600
+
+typedef struct {
+    BOOL sawSerial;
+    BOOL sawPrinting;
+    BOOL sawCompletion;
+    uint8_t pending[HP6_MAX_FRAME];
+    NSUInteger pendingLength;
+} Hp6Parser;
+
+static void Hp6ParserConsume(Hp6Parser *parser, NSUInteger count) {
+    NSCAssert(count <= parser->pendingLength, @"invalid HP6 parser consume");
+    parser->pendingLength -= count;
+    if (parser->pendingLength) {
+        memmove(parser->pending, parser->pending + count, parser->pendingLength);
+    }
+}
+
+static void Hp6ParserParse(Hp6Parser *parser) {
+    while (parser->pendingLength) {
+        if (parser->pending[0] != 0x64) {
+            Hp6ParserConsume(parser, 1);
+            continue;
+        }
+        if (parser->pendingLength < 5) return;
+        NSUInteger payload = (NSUInteger)parser->pending[3] | ((NSUInteger)parser->pending[4] << 8);
+        NSUInteger total = payload + HP6_FRAME_OVERHEAD;
+        if (total > HP6_MAX_FRAME) {
+            // Not a frame we can hold: resynchronise on the next 0x64.
+            Hp6ParserConsume(parser, 1);
+            continue;
+        }
+        if (parser->pendingLength < total) return;
+        if (parser->pending[total - 1] != 0x9B) {
+            Hp6ParserConsume(parser, 1);
+            continue;
+        }
+        uint8_t command = parser->pending[1];
+        if (command == 0xF2) parser->sawSerial = YES;
+        if (command == 0xFF && payload >= 3) {
+            BOOL printing = (parser->pending[7] & 0x08) != 0;
+            if (printing) {
+                parser->sawPrinting = YES;
+            } else if (parser->sawPrinting) {
+                parser->sawCompletion = YES;
+            }
+        }
+        Hp6ParserConsume(parser, total);
+    }
+}
+
+static void Hp6ParserArm(Hp6Parser *parser) {
+    BOOL serial = parser->sawSerial;
+    memset(parser, 0, sizeof(*parser));
+    parser->sawSerial = serial;
+}
+
+static void Hp6ParserFeed(Hp6Parser *parser, const uint8_t *bytes, NSUInteger length) {
+    for (NSUInteger i = 0; i < length; i++) {
+        if (parser->pendingLength == sizeof(parser->pending)) {
+            // Keep the newest bytes so a resynchronising stream still parses.
+            Hp6ParserConsume(parser, 1);
+        }
+        parser->pending[parser->pendingLength++] = bytes[i];
+        Hp6ParserParse(parser);
+    }
+}
+
+/// `64 12 seq 00 00` + trailer: the serial-number query the vendor app sends
+/// first. Reusing it as our handshake keeps the helper's "the printer answered
+/// before any job bytes went out" guarantee identical for both printers.
+static NSData *Hp6SerialQuery(void) {
+    const uint8_t query[] = {0x64, 0x12, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x9B};
+    return [NSData dataWithBytes:query length:sizeof(query)];
+}
+
 static BOOL HasCompleteConfigResponse(NSMutableData *data) {
     static const uint8_t prefix[] = {'C', 'O', 'N', 'F', 'I', 'G', ' '};
     static const NSUInteger responseLength = 19;
@@ -189,6 +271,12 @@ static BOOL ValidateRequest(NSDictionary *raw, NSString *requestPath,
         *message = @"name must be a non-empty string";
         return NO;
     }
+    NSString *profile = raw[@"profile"] ?: @"pm290";
+    if (![profile isKindOfClass:NSString.class] ||
+        (![profile isEqualToString:@"pm290"] && ![profile isEqualToString:@"hp6"])) {
+        *message = @"profile must be pm290 or hp6";
+        return NO;
+    }
     id address = raw[@"address"];
     if (address && (![address isKindOfClass:NSString.class] || [address length] == 0)) {
         *message = @"address must be a non-empty string";
@@ -201,6 +289,7 @@ static BOOL ValidateRequest(NSDictionary *raw, NSString *requestPath,
 
     NSMutableDictionary *request = [raw mutableCopy];
     request[@"name"] = name;
+    request[@"profile"] = profile;
     if ([action isEqualToString:@"probe"]) {
         if ([raw[@"jobBytes"] unsignedLongLongValue] != 0 ||
             ![raw[@"jobSHA256"] isKindOfClass:NSString.class] || [raw[@"jobSHA256"] length] != 0 ||
@@ -274,6 +363,7 @@ static void WriteEarlyError(NSDictionary *raw, NSString *message) {
 }
 
 @interface SPPController : NSObject <IOBluetoothRFCOMMChannelDelegate>
+@property(nonatomic, assign) Hp6Parser hp6Parser;
 @property(nonatomic, strong) NSDictionary *request;
 @property(nonatomic, strong) NSData *job;
 @property(nonatomic, copy) NSString *requestPath;
@@ -390,12 +480,23 @@ static SPPController *gController;
     [self finishWithStatus:@"error" completion:NO error:message exitCode:1];
 }
 
+- (BOOL)isHp6 {
+    return [self.request[@"profile"] isEqualToString:@"hp6"];
+}
+
 - (IOBluetoothDevice *)selectDevice:(NSString **)message {
     NSString *address = self.request[@"address"];
     if (address.length) {
         NSString *dashed = [address stringByReplacingOccurrencesOfString:@":" withString:@"-"];
         IOBluetoothDevice *device = [IOBluetoothDevice deviceWithAddressString:dashed];
-        if (!device || !device.isPaired) {
+        if (!device) {
+            *message = @"requested Bluetooth address is not a device";
+            return nil;
+        }
+        // HP6-C drops its link key whenever the phone app re-pairs, so macOS
+        // reports it unpaired while it is still reachable; connecting by
+        // address re-pairs it. The PM290 keeps its key and must stay paired.
+        if (!device.isPaired && !self.isHp6) {
             *message = @"requested Bluetooth device is not paired";
             return nil;
         }
@@ -429,6 +530,17 @@ static SPPController *gController;
     if (!self.device) {
         [self fail:selectionError];
         return;
+    }
+
+    if (self.isHp6 && !self.device.isConnected) {
+        // HP6-C refuses the RFCOMM open (and its SDP query hangs) unless the
+        // baseband connection is already up. The PM290 needs no such nudge.
+        IOReturn connected = [self.device openConnection];
+        if (connected != kIOReturnSuccess) {
+            [self fail:[NSString stringWithFormat:@"could not open the Bluetooth connection (0x%08x)",
+                        connected]];
+            return;
+        }
     }
 
     BluetoothRFCOMMChannelID channelID = 1;
@@ -468,9 +580,21 @@ static SPPController *gController;
     [self.configBytes setLength:0];
     [self performSelector:@selector(configTimedOut) withObject:nil afterDelay:SPPConfigTimeout];
     __weak SPPController *weakSelf = self;
+    NSData *hp6Query = self.isHp6 ? Hp6SerialQuery() : nil;
     dispatch_async(self.writeQueue, ^{
         SPPController *controller = weakSelf;
         if (!controller) return;
+        if (hp6Query) {
+            IOReturn hp6Result = [controller.channel writeSync:(void *)hp6Query.bytes
+                                                        length:(UInt16)hp6Query.length];
+            if (hp6Result != kIOReturnSuccess) {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    [controller fail:[NSString stringWithFormat:@"serial query write failed (0x%08x)",
+                                      hp6Result]];
+                });
+            }
+            return;
+        }
         const char query[] = "CONFIG?\r\n";
         IOReturn result = [controller.channel writeSync:(void *)query length:(UInt16)(sizeof(query) - 1)];
         if (result != kIOReturnSuccess) {
@@ -482,12 +606,14 @@ static SPPController *gController;
 }
 
 - (void)configTimedOut {
-    if (self.phase == SPPPhaseAwaitingConfig) [self fail:@"CONFIG response timed out"];
+    if (self.phase != SPPPhaseAwaitingConfig) return;
+    [self fail:self.isHp6 ? @"serial-number reply timed out" : @"CONFIG response timed out"];
 }
 
 - (void)completionTimedOut {
     if (self.phase == SPPPhaseWriting || self.phase == SPPPhaseAwaitingCompletion) {
-        [self fail:@"print completion 6300 timed out"];
+        [self fail:self.isHp6 ? @"printer never reported printing then idle"
+                              : @"print completion 6300 timed out"];
     }
 }
 
@@ -506,9 +632,15 @@ static SPPController *gController;
     self.phase = SPPPhaseWriting;
     self.bytesWritten = 0;
     self.writingFinished = NO;
-    StatusParser parser = self.statusParser;
-    StatusParserArm(&parser);
-    self.statusParser = parser;
+    if (self.isHp6) {
+        Hp6Parser hp6 = self.hp6Parser;
+        Hp6ParserArm(&hp6);
+        self.hp6Parser = hp6;
+    } else {
+        StatusParser parser = self.statusParser;
+        StatusParserArm(&parser);
+        self.statusParser = parser;
+    }
     [self performSelector:@selector(completionTimedOut) withObject:nil afterDelay:SPPCompletionTimeout];
 
     __weak SPPController *weakSelf = self;
@@ -560,13 +692,29 @@ static SPPController *gController;
 }
 
 - (void)maybeFinishPrint {
-    if (!self.writingFinished ||
-        !PrintCanComplete(self.bytesWritten, self.job.length, self.statusParser)) return;
+    if (!self.writingFinished) return;
+    BOOL complete = self.isHp6
+        ? (self.bytesWritten == self.job.length && self.hp6Parser.sawCompletion)
+        : PrintCanComplete(self.bytesWritten, self.job.length, self.statusParser);
+    if (!complete) return;
     [self finishWithStatus:@"complete" completion:YES error:nil exitCode:0];
 }
 
 - (void)consumeData:(NSData *)data {
     if (self.finished) return;
+    if (self.isHp6) {
+        Hp6Parser parser = self.hp6Parser;
+        Hp6ParserFeed(&parser, data.bytes, data.length);
+        self.hp6Parser = parser;
+        if (self.phase == SPPPhaseAwaitingConfig && parser.sawSerial) {
+            [self receivedConfig];
+            return;
+        }
+        if (self.phase == SPPPhaseWriting || self.phase == SPPPhaseAwaitingCompletion) {
+            [self maybeFinishPrint];
+        }
+        return;
+    }
     if (self.phase == SPPPhaseAwaitingConfig) {
         [self.configBytes appendData:data];
         if (self.configBytes.length > 4096) {
@@ -648,6 +796,44 @@ static BOOL RunSelfTests(void) {
                  length:sizeof(configWithEmbeddedCompletion) - 7];
     if (!HasCompleteConfigResponse(config)) return NO;
 
+    // HP6-C: handshake, split frames, and printing -> idle completion.
+    Hp6Parser hp6 = {0};
+    const uint8_t serialReply[] = {
+        0x64, 0xF2, 0x04, 0x12, 0x00, 'H', 'P', '6', '-', 'C', 'W', 'B', 'U', '2',
+        '5', '1', '0', '1', '0', '0', '8', '2', '5', 0xA3, 0x5C, 0x34, 0x12, 0x9B
+    };
+    Hp6ParserFeed(&hp6, serialReply, 6);
+    if (hp6.sawSerial) return NO;
+    Hp6ParserFeed(&hp6, serialReply + 6, sizeof(serialReply) - 6);
+    if (!hp6.sawSerial) return NO;
+    const uint8_t printingStatus[] = {
+        0x64, 0xFF, 0x31, 0x08, 0x00, 0x01, 0x08, 0x0B, 0x10, 0x09,
+        0x03, 0x19, 0x58, 0x50, 0x59, 0x34, 0x12, 0x9B
+    };
+    const uint8_t idleStatus[] = {
+        0x64, 0xFF, 0x37, 0x08, 0x00, 0x01, 0x08, 0x03, 0x10, 0x09,
+        0x03, 0x19, 0x58, 0x4B, 0x5A, 0x34, 0x12, 0x9B
+    };
+    // Printing seen before arming must not complete the job that follows.
+    Hp6ParserFeed(&hp6, printingStatus, sizeof(printingStatus));
+    Hp6ParserArm(&hp6);
+    if (!hp6.sawSerial || hp6.sawPrinting) return NO;
+    Hp6ParserFeed(&hp6, idleStatus, sizeof(idleStatus));
+    if (hp6.sawCompletion) return NO;
+    Hp6ParserFeed(&hp6, printingStatus, sizeof(printingStatus));
+    if (hp6.sawCompletion || !hp6.sawPrinting) return NO;
+    Hp6ParserFeed(&hp6, idleStatus, 9);
+    if (hp6.sawCompletion) return NO;
+    Hp6ParserFeed(&hp6, idleStatus + 9, sizeof(idleStatus) - 9);
+    if (!hp6.sawCompletion) return NO;
+    // A frame without its 0x9b terminator is resynchronised past, not accepted.
+    Hp6Parser truncated = {0};
+    uint8_t broken[sizeof(serialReply)];
+    memcpy(broken, serialReply, sizeof(serialReply));
+    broken[sizeof(broken) - 1] = 0x00;
+    Hp6ParserFeed(&truncated, broken, sizeof(broken));
+    if (truncated.sawSerial) return NO;
+
     NSString *root = [NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString];
     if (![[NSFileManager defaultManager] createDirectoryAtPath:root
                                    withIntermediateDirectories:YES attributes:nil error:nil]) return NO;
@@ -679,6 +865,16 @@ static BOOL RunSelfTests(void) {
     bad = [raw mutableCopy];
     bad[@"jobSHA256"] = [@"0" stringByPaddingToLength:64 withString:@"0" startingAtIndex:0];
     if (ValidateRequest(bad, requestPath, &validated, &validatedJob, &message)) return NO;
+    bad = [raw mutableCopy];
+    bad[@"profile"] = @"hp7";
+    if (ValidateRequest(bad, requestPath, &validated, &validatedJob, &message)) return NO;
+    bad = [raw mutableCopy];
+    bad[@"profile"] = @"hp6";
+    if (!ValidateRequest(bad, requestPath, &validated, &validatedJob, &message) ||
+        ![validated[@"profile"] isEqualToString:@"hp6"]) return NO;
+    if (!ValidateRequest(raw, requestPath, &validated, &validatedJob, &message) ||
+        ![validated[@"profile"] isEqualToString:@"pm290"]) return NO;
+
     NSDictionary *probe = @{
         @"version": @1,
         @"id": NSUUID.UUID.UUIDString,

@@ -17,6 +17,10 @@ enum SPP {
         let jobBytes: Int
         let jobSHA256: String
         let resultPath: String
+        /// Printer protocol the helper speaks: "pm290" (TSPL over CONFIG?) or
+        /// "hp6" (framed packets, serial-number handshake). Older helpers
+        /// predate the field and default to PM290.
+        let profile: String
     }
 
     struct Result: Codable {
@@ -73,7 +77,7 @@ enum SPP {
 
     static func send(
         job: Data?, address: String? = nil, name: String = "PM290",
-        configuration: Configuration = .live()
+        profile: String = "pm290", configuration: Configuration = .live()
     ) async throws {
         try Task.checkCancellation()
         if let job, job.isEmpty { throw PrinterError("SPP job is empty") }
@@ -93,7 +97,8 @@ enum SPP {
             version: 1, id: id, action: job == nil ? "probe" : "print",
             address: address, name: name, parentPID: getpid(),
             jobPath: job == nil ? nil : jobURL.path, jobBytes: job?.count ?? 0,
-            jobSHA256: job.map(digest) ?? "", resultPath: resultURL.path
+            jobSHA256: job.map(digest) ?? "", resultPath: resultURL.path,
+            profile: profile
         )
         let requestURL = directory.appendingPathComponent("request.json")
         try JSONEncoder().encode(request).write(to: requestURL, options: .atomic)

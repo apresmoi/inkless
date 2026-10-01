@@ -87,6 +87,38 @@ fixtures cover the final raster and wire encoding; they do not claim parity
 with the vendor app's photo editor, scaling, or dithering. Expected jobs must
 only be replaced from a newly captured, physically verified successful print.
 
+## HP6-C
+
+A second printer, reverse-engineered on 2026-09-17 from the vendor app
+`com.labelprinter.app` 3.27.1 (a "YK" printer SDK whose commands are built in
+`libykDataPacket.so`, so the APK gave the model and settings but not the
+bytes). The protocol came from an Android HCI snoop log of two successful app
+prints, extracted through L2CAP and RFCOMM reassembly.
+
+- Classic SPP, RFCOMM channel 1, no authentication. Negotiated MTU 255.
+- Framing, job order and raster geometry are in `AGENTS.md`.
+- The app's three density levels map to 5 / 9 / 13 (`DENSITY_5_9_13` in the
+  APK); speed is a fixed 25 for this model.
+- Replies: `f2` serial number (`HP6-CWBU2510100825` on the tested unit), `f1`
+  firmware, and an `ff` status every 5 seconds carrying the printing bit,
+  battery and paper state.
+- `02 0b 00` and `03 .. 20 03` are copied from the capture; their fields are
+  not understood. The printer accepts a zero checksum field in our frames.
+
+Operator-verified on 2026-09-17 with scratch tools: a replayed app job printed
+a label identical to the phone's, then jobs built from scratch printed a ruler,
+a glyphcss sphere, cube and duck. Label length was measured against printed
+1 mm ticks: 288 rows fills a 36 mm label, 320 rows runs off its end.
+
+macOS needs the baseband connection opened before RFCOMM; otherwise the
+channel open fails (`0xe00002bc`) and the SDP query hangs. The printer drops
+its link key whenever the phone app re-pairs.
+
+**Fixture gap.** The capture itself was lost with a cleared scratch directory
+before it reached the tree, so there is no byte-for-byte vendor-parity test for
+this printer yet, only structural tests. Replace that with a fresh capture of a
+physically verified app print.
+
 ## Historical BLE findings
 
 The printer advertised service `AF30`. The relevant discovered GATT layout

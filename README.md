@@ -1,6 +1,6 @@
 # pm290
 
-Print images, text, and glyphcss artwork on a PM290 / Labelnize / TYPONOS thermal sticker printer. The printable width is **384 dots (48 mm)** on 54 mm stock.
+Print images, text, and glyphcss artwork on a PM290 / Labelnize / TYPONOS thermal sticker printer (**384 dots, 48 mm** on 54 mm stock) or on an HP6-C label maker (**36 x 12 mm** labels on 12 mm tape).
 
 - **macOS CLI:** verified Classic Bluetooth SPP printing, matching successful phone reference labels.
 - **Website:** image editing, glyphcss shapes, WordArt, composed 3D scenes, PNG export, and a Web Serial SPP transport. Browser hardware validation is still pending.
@@ -20,6 +20,15 @@ make
 ```
 
 `print` accepts images, text files, and stdin (`-`). Use `--dry` for a PBM preview or `--export-job <path>` for the complete job; neither connects to the printer. Use `--dark` for density 15. Run `./pm290 help` for all options.
+
+### HP6-C
+
+```sh
+./pm290 spp --printer hp6 --address 03:02:F9:5E:D3:23
+./pm290 print art.png --printer hp6
+```
+
+HP6-C speaks a framed binary protocol over the same Classic SPP transport, so only `--printer hp6` changes. Artwork is fitted to the 288 x 96 dot label and turned a quarter turn, which makes `--width` a PM290-only option. This printer drops its Bluetooth link key when the phone app re-pairs, so select it by `--address`; macOS re-pairs on connect.
 
 ## Website
 
