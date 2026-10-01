@@ -1,132 +1,65 @@
 # pm290
 
-Talk to a **PM290 / Labelnize / TYPONOS** mini Bluetooth thermal sticker printer
-without the vendor app — from a laptop, from a script, or from a coding agent.
+Print images, text, and glyphcss artwork on a PM290 / Labelnize / TYPONOS thermal sticker printer. The printable width is **384 dots (48 mm)** on 54 mm stock.
 
-These are cheap 48 mm Jieli-based label printers sold under a dozen brands. They
-ship an Android/iOS app and nothing else: no drivers, no documented protocol,
-and a USB port that answers `ERROR0` to everything. This repo is a working CLI
-plus the reverse-engineering notes behind it.
+- **macOS CLI:** verified Classic Bluetooth SPP printing, matching successful phone reference labels.
+- **Website:** image editing, glyphcss shapes, WordArt, composed 3D scenes, PNG export, and a Web Serial SPP transport. Browser hardware validation is still pending.
+- **Protocol:** binary-safe TSPL, with captured app jobs checked byte for byte. No vendor app or proprietary authentication library is required.
 
-Both Bluetooth paths are implemented and confirmed printing.
+## CLI
 
-## Status
-
-| Path | Host | Auth | Speed | Binary safe |
-|---|---|---|---|---|
-| BLE GATT (`FF02`) | any CoreBluetooth host | Jieli RcspAuth | ~3 s / label | no — see NUL scrub |
-| Classic SPP (RFCOMM ch 1) | Linux / BlueZ | **none** | 0.06 s / label | yes |
-
-Classic SPP needs no authentication at all: connect RFCOMM channel 1 and write
-TSPL. BLE needs the Jieli handshake first.
-
-macOS cannot do the SPP path — `IOBluetooth` will not establish the channel and
-`/dev/cu.PM290` opens without ever linking. That is a macOS limitation; Linux
-connects first try.
-
-## Quick start
+Pair PM290 in Mac Bluetooth settings, turn it on, and close the phone's printer app. Install Apple's command-line developer tools before building. Allow the background helper's Bluetooth permission when prompted; rebuilding its signature can prompt again.
 
 ```sh
+git clone https://github.com/apresmoi/pm290.git
+cd pm290
 make
-./pm290 scan
-./pm290 calibrate                 # 384x240 test chart
-./pm290 print picture.png
-./pm290 print picture.png --dry   # raster only, no printing
+./pm290 print test/fixtures/labelnize/card.png --dry
+./pm290 spp
+./pm290 print test/fixtures/labelnize/card.png
 ```
 
-Piping ASCII art in works too:
+`print` accepts images, text files, and stdin (`-`). Use `--dry` for a PBM preview or `--export-job <path>` for the complete job; neither connects to the printer. Use `--dark` for density 15. Run `./pm290 help` for all options.
+
+## Website
 
 ```sh
-echo "hello" | ./pm290 print -
+git clone https://github.com/apresmoi/pm290.git
+cd pm290/site
+npm ci
+npm run dev
 ```
 
-## Protocol
+Open the local URL with `/pm290/` appended. Load an image or render artwork, adjust the one-bit paper preview, then save a PNG or connect and print. Browser printing requires Web Serial with Bluetooth RFCOMM support, a paired printer, and HTTPS (localhost also works). Chrome's [Serial over Bluetooth documentation](https://developer.chrome.com/blog/serial-over-bluetooth) describes device support.
 
-The printer speaks a **TSPL2** subset. 203 dpi, 384 printable dots = 48 bytes
-per row = 48 mm on 54 mm stock.
+In **Scene** mode, combine shapes, WordArt, and local OBJ, GLB, glTF, or STL models under one camera. Select each object to change its position, rotation, and scale; text also supports extrusion profiles and warps. Include companion `.bin` files when importing glTF. Drag the paper to orbit and scroll to zoom.
 
+The static site is configured for `https://apresmoi.github.io/pm290/`. The Pages workflow builds and validates the `/pm290/` artifact before uploading it. The deployment is configured locally; publishing remains a separate action. There is no server, account, or upload step in the print pipeline. Google font loading uses Fontsource's public CDN.
+
+## Verification
+
+```sh
+git clone https://github.com/apresmoi/pm290.git
+cd pm290
+make check
+cd site
+npm ci
+npm test
+npm run check
+npm run build
+npm run check:pages
 ```
-SIZE 54.0 mm,<height/8> mm
-DIRECTION 0,0
-DENSITY 10
-CLS
-PRINT 1
-BITMAP 0,0,48,<height>,1,<width_bytes * height raw bytes>ALLEND
-```
 
-Hard-won details:
+`make check` verifies the native helper, Swift transport lifecycle, raster output, and captured reference jobs without printing. `make check-parity` runs just the reference comparisons. Swift and JavaScript reproduce both captured jobs, including PNG-to-job export. This proves byte parity from the final one-bit image, not parity with the phone's editor or dithering.
 
-- **`PRINT 1` comes before `BITMAP`.** `BITMAP` itself starts the head; a
-  trailing `PRINT` prints a second copy.
-- **`SIZE` height must equal `bitmap dots / 8` exactly.** Anything taller
-  replays the buffer and prints part of the image twice.
-- **Bit polarity is `0 = burn, 1 = skip`** — the same on both transports.
-- `ALLEND` follows the bitmap bytes directly, with no separator.
+For a running development server, `npm run check:dev -- <page-url>` checks the page's client islands and their JavaScript dependencies. Restart the dev server after reinstalling dependencies; stale optimizer URLs can leave the editor blank even when the page itself returns HTTP 200.
 
-### The NUL scrub (BLE only)
+## Maintained protocol
 
-The BLE characteristic `FF02` is a C-string pipe: a `0x00` byte in the bitmap
-terminates the job. Bytes `00 / 0A / 0D / 1A` are rewritten (`00 → 01` …) so the
-stream survives. That drops one dot per affected byte, and the cost depends
-entirely on content:
+Classic SPP needs no app authentication. The native helper uses the macOS application run loop and LaunchServices; direct terminal and `/dev/cu` experiments did not work. Both senders require CONFIG, all job writes, and a fresh completion reply. Neither automatically retries a failed print.
 
-| Content | Bytes rewritten | Ink lost |
-|---|---|---|
-| Dithered photo | 424 / 17280 | **1.5 %** — invisible |
-| Solid-fill test chart | 1540 / 11520 | **8 %** — visible stripes every 8 px |
+BLE caused horizontal wrapping and altered binary data. Its experimental implementation was removed. The exact TSPL framing and retained findings are in [RESEARCH.md](RESEARCH.md); captured fixtures live under `test/fixtures/labelnize`.
 
-Line art and dithered images are fine over BLE. Large solid-black areas should
-go over classic SPP, which is binary-safe.
+## Origin and credits
 
-### Flow control
-
-BLE `writeWithoutResponse` has none — pace writes at one row (48 bytes) per
-~8 ms or only the first packet burns. Classic SPP uses RFCOMM credit-based flow
-control, which the Linux kernel handles for you: a 17 kB job goes out in 0.06 s
-with no pacing at all.
-
-### Don't
-
-- Send RCSP opcode 11 (`switch-device`). It parks the printer classic-only and
-  BLE advertising stops until a power cycle.
-- Bother with the USB CDC port. It is a charging stub.
-
-## Clean-room auth
-
-The BLE path needs Jieli's `RcspAuth` challenge/response. The vendor ships it in
-a native library, and this repo **does not redistribute that binary** — it is
-third-party proprietary code.
-
-It also turns out not to be secret: the library contains the standard **SAFER+**
-exponent and log tables, and its exported symbols are `function_E1test` and
-`function_E21` — the Bluetooth Core Specification's legacy pairing primitives
-(Vol 2, Part H). The call is plain `E1(K, RAND, BD_ADDR) -> SRES || ACO` with a
-key and BD_ADDR baked into the vendor library.
-
-`site/src/lib/jl-auth.js` reimplements it from the specification in
-dependency-free JavaScript. It is verified against 24 committed vectors
-(`test/e1-vectors.json`, `node --test test/e1.test.mjs`) and reproduces the
-vendor library's output on freshly generated inputs as well.
-
-The Swift CLI still shells out to the vendor library for its own BLE handshake;
-porting the same routine into Swift would remove that last dependency. The SPP
-path never needed authentication at all.
-
-## Origin
-
-This started inside [glyphcss](https://github.com/apresmoi/glyphcss) as "print a
-3D ASCII render onto a sticker", which is still the reference use case. The
-printer turned out to be a general-purpose 1-bit thermal target, so it lives on
-its own. Nothing here depends on glyphcss — it takes bitmaps.
-
-## Credits
-
-[`merlinschumacher/nelko-p21-print`](https://github.com/merlinschumacher/nelko-p21-print)
-and `nelko-p21-capture` — prior work on a sibling Jieli printer that confirmed
-the TSPL2 subset and the dead USB port.
-
-## Docs
-
-`AGENTS.md` — operator cheat sheet.
-`RESEARCH.md` — the full lab notebook: every path tried, what worked, and what
-was disproved.
+Born as “print a [glyphcss](https://github.com/apresmoi/glyphcss) render on a sticker.” The CLI takes bitmaps and remains independent; the website uses published glyphcss packages. [nelko-p21-print](https://github.com/merlinschumacher/nelko-p21-print) and its capture tooling provided useful prior work on a sibling printer.

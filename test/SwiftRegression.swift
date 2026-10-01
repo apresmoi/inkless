@@ -1,0 +1,371 @@
+import Foundation
+
+private struct TestFailure: Error, CustomStringConvertible {
+    let description: String
+    init(_ description: String) { self.description = description }
+}
+
+@main
+private enum SwiftRegression {
+    static func main() async {
+        if CommandLine.arguments.contains("--fake-spp-launcher") {
+            do { try await fakeSPPLauncher() }
+            catch { fputs("fake SPP launcher: \(error)\n", stderr); exit(1) }
+            return
+        }
+        do {
+            if CommandLine.arguments.contains("--spp-only") {
+                try testSPPResultValidation()
+                try await testSPPLaunchLifecycle()
+                print("swift SPP regression: ok (no Bluetooth)")
+                return
+            }
+            try testCapturedJobParity()
+            try testCLIJobExportParity()
+            if CommandLine.arguments.contains("--parity-only") {
+                print("swift capture parity: ok (2 app jobs; no Bluetooth)")
+                return
+            }
+            try testTSPLPolarityAndSize()
+            try testPBMWriteCreatesParent()
+            try testSPPResultValidation()
+            try await testSPPLaunchLifecycle()
+            try testCLIEntrypoints()
+            try testCLIRejectsInvalidOptionsBeforeSideEffects()
+            print("swift regression: ok")
+        } catch {
+            fputs("swift regression: \(error)\n", stderr)
+            exit(1)
+        }
+    }
+
+    private static func require(_ condition: @autoclosure () -> Bool, _ message: String) throws {
+        if !condition() { throw TestFailure(message) }
+    }
+
+    private static func testCapturedJobParity() throws {
+        let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent("test/fixtures/labelnize")
+        for (name, height) in [("card", 104), ("ruler", 136)] {
+            let raster = try Data(contentsOf: root.appendingPathComponent("\(name).raster.bin"))
+            let expected = try Data(contentsOf: root.appendingPathComponent("\(name).job.bin"))
+            try require(raster.count == 48 * height, "\(name): captured raster is incomplete")
+            // Use the production CLI overload and a final 1=black raster. These
+            // expected bytes came from successful app SPP traffic, not our builder.
+            let parts = PrintJob.tsplParts(
+                bytesPerRow: 48, height: height, bitmap: raster
+            )
+            let actual = parts.header + parts.bitmap + parts.trailer
+            let difference = zip(actual, expected).enumerated().first { $0.element.0 != $0.element.1 }?.offset
+                ?? min(actual.count, expected.count)
+            try require(actual == expected,
+                        "\(name): app SPP parity failed at byte \(difference); ours \(actual.count) bytes, app \(expected.count)")
+        }
+    }
+
+    private static func testTSPLPolarityAndSize() throws {
+        let source = Data([0x00, 0xFF, 0x55, 0x0A])
+        let spp = PrintJob.tsplParts(
+            widthBytes: 4, height: 101, bitmap: source, density: 10
+        )
+        try require(spp.bitmap == Data([0xFF, 0x00, 0xAA, 0xF5]), "SPP raster was not inverted exactly once")
+        let header = String(decoding: spp.header, as: UTF8.self)
+        try require(header.contains("SIZE 54.0 mm,12.625 mm\r\n"), "SIZE lost the exact eighth-mm height")
+    }
+
+    private static func testCLIJobExportParity() throws {
+        let fixtures = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent("test/fixtures/labelnize")
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("pm290-export-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        for name in ["card", "ruler"] {
+            let destination = root.appendingPathComponent("jobs/\(name).bin")
+            let result = try runCLI(
+                ["print", fixtures.appendingPathComponent("\(name).png").path,
+                 "--export-job", destination.path],
+                environment: ["PM290_PBM_OUTPUT": root.appendingPathComponent("last.pbm").path],
+                timeout: 3
+            )
+            try require(result.status == 0 && result.output.contains("no Bluetooth"),
+                        "\(name): offline CLI export failed: \(result.output)")
+            let actual = try Data(contentsOf: destination)
+            let expected = try Data(contentsOf: fixtures.appendingPathComponent("\(name).job.bin"))
+            try require(actual == expected, "\(name): PNG-to-CLI export differs from the captured app job")
+        }
+        let missing = try runCLI([
+            "print", fixtures.appendingPathComponent("card.png").path, "--export-job",
+        ])
+        try require(missing.status != 0 && missing.output.contains("needs a value"),
+                    "missing export path did not fail before any transport setup")
+        let blocker = root.appendingPathComponent("blocker")
+        try Data([0]).write(to: blocker)
+        let failure = try runCLI(
+            ["print", fixtures.appendingPathComponent("card.png").path,
+             "--export-job", blocker.appendingPathComponent("job.bin").path],
+            environment: ["PM290_PBM_OUTPUT": root.appendingPathComponent("last.pbm").path]
+        )
+        try require(failure.status != 0 && !failure.output.contains("exported"),
+                    "failed export was reported as successful")
+    }
+
+    private static func testPBMWriteCreatesParent() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("pm290-swift-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let output = root.appendingPathComponent("missing/nested/last.pbm")
+        let raster = (bytesPerRow: 1, height: 2, data: Data([0x80, 0x01]))
+        try Raster.writePBM(raster, to: output.path)
+        let actual = try Data(contentsOf: output)
+        try require(actual == Data("P4\n8 2\n".utf8) + raster.data, "PBM side effect was missing or incomplete")
+    }
+
+    private static func testSPPResultValidation() throws {
+        let request = SPP.Request(version: 1, id: UUID().uuidString, action: "print",
+                                  address: nil, name: "PM290", parentPID: getpid(),
+                                  jobPath: "/unused/job.bin", jobBytes: 4,
+                                  jobSHA256: SPP.digest(Data([0, 10, 13, 26])),
+                                  resultPath: "/unused/result.json")
+        let good = SPP.Result(version: 1, id: request.id, status: "complete",
+                              jobSHA256: request.jobSHA256, jobBytes: 4, bytesWritten: 4,
+                              configVerified: true, completion: true, error: nil)
+        try SPP.validate(good, for: request)
+        let encoded = try JSONEncoder().encode(good)
+        let fields = try JSONSerialization.jsonObject(with: encoded) as! [String: Any]
+        for (key, value) in [
+            ("id", UUID().uuidString), ("version", 2), ("jobSHA256", "wrong"),
+            ("jobBytes", 5), ("status", "error"), ("bytesWritten", 3),
+            ("configVerified", false), ("completion", false),
+        ] as [(String, Any)] {
+            var changed = fields
+            changed[key] = value
+            let bad = try JSONDecoder().decode(SPP.Result.self, from:
+                JSONSerialization.data(withJSONObject: changed))
+            do {
+                try SPP.validate(bad, for: request)
+                throw TestFailure("SPP accepted invalid \(key)")
+            } catch is PrinterError {}
+        }
+    }
+
+    /// The test binary acts as a LaunchServices stand-in in a child process.
+    /// This path never instantiates Bluetooth, even when the hardware is on.
+    private static func fakeSPPLauncher() async throws {
+        let args = CommandLine.arguments
+        guard let index = args.firstIndex(of: "--request"), index + 1 < args.count,
+              let argsIndex = args.firstIndex(of: "--args"), argsIndex > 0 else {
+            throw TestFailure("fake launcher received no request")
+        }
+        let app = URL(fileURLWithPath: args[argsIndex - 1])
+        let countURL = app.appendingPathComponent("launch-count")
+        let count = (try? String(contentsOf: countURL, encoding: .utf8)).flatMap(Int.init) ?? 0
+        try Data("\(count + 1)".utf8).write(to: countURL)
+        let requestURL = URL(fileURLWithPath: args[index + 1])
+        let requestData = try Data(contentsOf: requestURL)
+        let request = try JSONDecoder().decode(SPP.Request.self, from: requestData)
+        try requestData.write(to: app.appendingPathComponent("observed-request.json"))
+        let attrs = try FileManager.default.attributesOfItem(atPath: requestURL.deletingLastPathComponent().path)
+        try require((attrs[.posixPermissions] as? NSNumber)?.intValue == 0o700,
+                    "SPP request directory is not private")
+        if let path = request.jobPath {
+            let data = try Data(contentsOf: URL(fileURLWithPath: path))
+            try require(data.count == request.jobBytes && SPP.digest(data) == request.jobSHA256,
+                        "SPP changed the job before launching")
+            try data.write(to: app.appendingPathComponent("observed-job.bin"))
+        }
+        let mode = try String(contentsOf: app.appendingPathComponent("mode"), encoding: .utf8)
+        if mode == "missing" { return } // exit 0 is deliberately insufficient
+        if mode == "hang" { try await Task.sleep(for: .seconds(10)); return }
+        let resultURL = URL(fileURLWithPath: request.resultPath)
+        if mode == "invalid" { try Data("not JSON".utf8).write(to: resultURL); return }
+        let result = SPP.Result(version: 1, id: request.id, status: "complete",
+                                jobSHA256: request.jobSHA256, jobBytes: request.jobBytes,
+                                bytesWritten: request.jobBytes, configVerified: true,
+                                completion: request.action == "print", error: nil)
+        try JSONEncoder().encode(result).write(to: resultURL, options: .atomic)
+    }
+
+    private static func testSPPLaunchLifecycle() async throws {
+        let manager = FileManager.default
+        let root = manager.temporaryDirectory.appendingPathComponent("pm290-launch-test-\(UUID().uuidString)")
+        try manager.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? manager.removeItem(at: root) }
+        let app = root.appendingPathComponent("Fake.app")
+        try manager.createDirectory(at: app, withIntermediateDirectories: false)
+        let launcher = root.appendingPathComponent("open")
+        let binary = URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL.path
+        let quoted = "'" + binary.replacingOccurrences(of: "'", with: "'\\''") + "'"
+        try Data("#!/bin/sh\nexec \(quoted) --fake-spp-launcher \"$@\"\n".utf8).write(to: launcher)
+        try manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: launcher.path)
+        var configuration = SPP.Configuration(appURL: app, launcherURL: launcher,
+                                               temporaryRoot: root, timeout: 3)
+        let job = try Data(contentsOf: URL(fileURLWithPath: "test/fixtures/labelnize/card.job.bin"))
+        for mode in ["success", "missing", "invalid", "hang"] {
+            try Data(mode.utf8).write(to: app.appendingPathComponent("mode"))
+            configuration.timeout = mode == "hang" ? 0.2 : 3
+            do {
+                try await SPP.send(job: job, configuration: configuration)
+                try require(mode == "success", "SPP accepted launcher mode \(mode)")
+            } catch let error as PrinterError {
+                try require(mode != "success", "SPP valid result failed: \(error)")
+                let expected = ["missing": "without a result", "invalid": "invalid result", "hang": "timed out"]
+                try require(error.description.contains(expected[mode] ?? "unexpected"),
+                            "SPP failed for wrong reason in \(mode): \(error)")
+            }
+            let observed = try Data(contentsOf: app.appendingPathComponent("observed-job.bin"))
+            try require(observed == job, "SPP launch altered the captured binary job")
+            let leftovers = try manager.contentsOfDirectory(atPath: root.path).filter { $0.hasPrefix("pm290-spp-") }
+            try require(leftovers.isEmpty, "SPP leaked request directory after \(mode)")
+        }
+        try Data("success".utf8).write(to: app.appendingPathComponent("mode"))
+        configuration.timeout = 3
+        try await SPP.send(job: nil, configuration: configuration)
+        let probe = try JSONDecoder().decode(SPP.Request.self, from: Data(contentsOf: app.appendingPathComponent("observed-request.json")))
+        try require(probe.action == "probe" && probe.jobPath == nil && probe.jobBytes == 0 && probe.jobSHA256.isEmpty,
+                    "SPP probe launched with print content")
+        let launches = try String(contentsOf: app.appendingPathComponent("launch-count"), encoding: .utf8)
+        try require(launches == "5", "SPP retried a launch automatically")
+        let cancelledConfiguration = configuration
+        let cancelled = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            try await SPP.send(job: job, configuration: cancelledConfiguration)
+        }
+        do {
+            try await cancelled.value
+            throw TestFailure("SPP accepted a cancelled request")
+        } catch is CancellationError {}
+        let afterCancel = try String(contentsOf: app.appendingPathComponent("launch-count"), encoding: .utf8)
+        try require(afterCancel == launches, "cancelled SPP request launched a helper")
+        var missingHelper = configuration
+        missingHelper.appURL = root.appendingPathComponent("missing.app")
+        do {
+            try await SPP.send(job: job, configuration: missingHelper)
+            throw TestFailure("SPP launched without its helper app")
+        } catch let error as PrinterError {
+            try require(error.description.contains("helper is missing"), "missing helper failed for wrong reason")
+        }
+        let afterMissing = try String(contentsOf: app.appendingPathComponent("launch-count"), encoding: .utf8)
+        try require(afterMissing == launches, "SPP launched with a missing helper")
+    }
+
+    private static func runCLI(
+        _ arguments: [String], environment: [String: String] = [:], timeout: TimeInterval = 1
+    ) throws -> (status: Int32, output: String, elapsed: TimeInterval) {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent("pm290")
+        process.arguments = arguments
+        process.environment = ProcessInfo.processInfo.environment.merging(environment) { _, new in new }
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = pipe
+        let started = Date()
+        try process.run()
+        let deadline = started.addingTimeInterval(timeout)
+        while process.isRunning && Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.01)
+        }
+        if process.isRunning {
+            process.terminate()
+            process.waitUntilExit()
+            throw TestFailure("CLI did not finish within \(timeout)s: \(arguments.joined(separator: " "))")
+        }
+        let output = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        return (process.terminationStatus, output, Date().timeIntervalSince(started))
+    }
+
+    private static func testCLIEntrypoints() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("pm290-cli-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let good = root.appendingPathComponent("new/last.pbm")
+        let fixture = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent("test/fixtures/labelnize/card.png").path
+        let dry = try runCLI(
+            ["print", fixture, "--dry"], environment: ["PM290_PBM_OUTPUT": good.path]
+        )
+        try require(dry.status == 0 && FileManager.default.fileExists(atPath: good.path),
+                    "dry-run CLI did not create its PBM side effect")
+
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let blocker = root.appendingPathComponent("not-a-directory")
+        try Data([0x00]).write(to: blocker)
+        let bad = try runCLI(
+            ["print", fixture, "--dry"],
+            environment: ["PM290_PBM_OUTPUT": blocker.appendingPathComponent("last.pbm").path]
+        )
+        try require(bad.status != 0 && !bad.output.contains("dry run — wrote"),
+                    "dry-run CLI swallowed its PBM write failure")
+    }
+
+    private static func testCLIRejectsInvalidOptionsBeforeSideEffects() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("pm290-invalid-options-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let fixture = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent("test/fixtures/labelnize/card.png").path
+
+        for value in ["nan", "inf", "0", "-1", "385"] {
+            let preview = root.appendingPathComponent("width-\(value).pbm")
+            let job = root.appendingPathComponent("width-\(value).bin")
+            let result = try runCLI(
+                ["print", fixture, "--width", value, "--export-job", job.path],
+                environment: ["PM290_PBM_OUTPUT": preview.path]
+            )
+            try require(result.status != 0 && result.output.contains("--width"),
+                        "invalid width \(value) did not fail clearly")
+            try require(!FileManager.default.fileExists(atPath: preview.path) &&
+                        !FileManager.default.fileExists(atPath: job.path) &&
+                        !result.output.contains("raster "),
+                        "invalid width \(value) produced output before validation")
+        }
+
+        let missingPreview = root.appendingPathComponent("missing-width.pbm")
+        let missingWidth = try runCLI(
+            ["print", fixture, "--width"],
+            environment: ["PM290_PBM_OUTPUT": missingPreview.path]
+        )
+        try require(missingWidth.status != 0 && missingWidth.output.contains("--width needs a value") &&
+                    !FileManager.default.fileExists(atPath: missingPreview.path) &&
+                    !missingWidth.output.contains("raster "),
+                    "missing width reached raster or transport setup")
+
+        for (option, trailing) in [
+            ("--ble", ["--dry"]),
+            ("--dryy", ["--export-job", root.appendingPathComponent("unknown.bin").path]),
+        ] {
+            let preview = root.appendingPathComponent("unknown-\(option.dropFirst(2)).pbm")
+            let result = try runCLI(
+                ["print", fixture, option] + trailing,
+                environment: ["PM290_PBM_OUTPUT": preview.path, "PM290_HOME": root.path]
+            )
+            try require(result.status != 0 && result.output.contains("unknown option \(option)") &&
+                        !FileManager.default.fileExists(atPath: preview.path) &&
+                        !FileManager.default.fileExists(atPath: root.appendingPathComponent("unknown.bin").path) &&
+                        !result.output.contains("raster ") && !result.output.contains("helper is missing"),
+                        "unknown option \(option) reached raster or transport setup")
+        }
+
+        for option in ["--address", "--name"] {
+            let preview = root.appendingPathComponent("missing-\(option.dropFirst(2)).pbm")
+            let printResult = try runCLI(
+                ["print", fixture, option],
+                environment: ["PM290_PBM_OUTPUT": preview.path, "PM290_HOME": root.path]
+            )
+            try require(printResult.status != 0 && printResult.output.contains("\(option) needs a value") &&
+                        !FileManager.default.fileExists(atPath: preview.path) &&
+                        !printResult.output.contains("raster ") &&
+                        !printResult.output.contains("helper is missing"),
+                        "missing print value for \(option) reached raster or transport setup")
+
+            let sppResult = try runCLI(
+                ["spp", option], environment: ["PM290_HOME": root.path]
+            )
+            try require(sppResult.status != 0 && sppResult.output.contains("\(option) needs a value") &&
+                        !sppResult.output.contains("helper is missing"),
+                        "missing spp value for \(option) reached helper launch")
+        }
+    }
+
+}

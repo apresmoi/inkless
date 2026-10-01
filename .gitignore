@@ -1,12 +1,11 @@
 # Build output
 .build/
-pm290
+/pm290
 
-# Runtime state (local CoreBluetooth peripheral UUID)
+# Legacy local Bluetooth state
 .state.json
 
 # Third-party binary extracted from the vendor APK — do NOT publish.
-# See README "Clean-room auth" for the replacement plan.
 libjl_ota_auth.so
 *.apk
 *.dex

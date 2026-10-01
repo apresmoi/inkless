@@ -1,0 +1,47 @@
+{
+  "origin": "Labelnize Android installed app; successful physical prints captured locally on 2026-09-10",
+  "input_convention": "raster.bin: row-major MSB-first, 1 = black; png is the same final raster",
+  "scope": "Final one-bit raster to TSPL byte stream. Does not assert parity of photo import, layout, dithering or BLE transport.",
+  "fixtures": [
+    {
+      "name": "card",
+      "width_dots": 384,
+      "height_dots": 104,
+      "density": 10,
+      "header_bytes": 83,
+      "bitmap_bytes": 4992,
+      "trailer_bytes": 10,
+      "job_bytes": 5085,
+      "job_sha256": "0a8b763f72b2af7cf41f6a7b8cdf3a76bde7a95e6fdd2183e9d782e5a2e552af",
+      "raster_sha256": "6d79ff0f6f6216bd839b7b456f66b17ac1a88d7779144a2dc933dc0a4a1f64e7",
+      "ink_bbox_exclusive": [
+        18,
+        11,
+        367,
+        92
+      ],
+      "transport": "classic-spp",
+      "operator_result": "matches app preview; no wrap"
+    },
+    {
+      "name": "ruler",
+      "width_dots": 384,
+      "height_dots": 136,
+      "density": 10,
+      "header_bytes": 83,
+      "bitmap_bytes": 6528,
+      "trailer_bytes": 10,
+      "job_bytes": 6621,
+      "job_sha256": "f588c40dc0fbd31f4b7a5518bafd7b07e59b3a9b48d5df8ad95f2f014be4e4e4",
+      "raster_sha256": "4269a541232660a68b993b99f7cccae6b3f2b081f22c4646581c3ee90bb68efb",
+      "ink_bbox_exclusive": [
+        7,
+        6,
+        378,
+        130
+      ],
+      "transport": "classic-spp",
+      "operator_result": "matches app preview; no wrap"
+    }
+  ]
+}

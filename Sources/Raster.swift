@@ -3,8 +3,6 @@ import CoreText
 import Foundation
 
 enum Raster {
-    static let defaultWidth = 384
-
     static func fromInput(_ raw: String, width: Int, invert: Bool) throws -> (bytesPerRow: Int, height: Int, data: Data) {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed == "-" {
@@ -80,14 +78,25 @@ enum Raster {
         let w = raster.bytesPerRow * 8
         var out = Data("P4\n\(w) \(raster.height)\n".utf8)
         out.append(raster.data)
-        try out.write(to: URL(fileURLWithPath: path))
+        let url = URL(fileURLWithPath: path)
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try out.write(to: url, options: .atomic)
+        let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize
+        guard size == out.count else {
+            throw PrinterError("PBM write incomplete at \(path)")
+        }
     }
 
     static func fromImage(_ image: NSImage, width: Int, invert: Bool) throws -> (bytesPerRow: Int, height: Int, data: Data) {
         guard image.size.width > 0, image.size.height > 0 else {
             throw PrinterError("empty image")
         }
-        return pack(image: image, width: width, invert: invert, dither: true)
+        let height = max(8, Int(round(image.size.height * CGFloat(width) / image.size.width)))
+        let gray = grayscale(image: image, width: width, height: height)
+        return packGray(gray, width: width, height: height, invert: invert, dither: true)
     }
 
     private static func stampGlyph(
@@ -162,111 +171,6 @@ enum Raster {
         let bits = dither
             ? floydSteinberg(gray, width: width, height: height)
             : threshold(gray, width: width, height: height)
-        var out = Data(count: bytesPerRow * height)
-        out.withUnsafeMutableBytes { buf in
-            let dst = buf.bindMemory(to: UInt8.self)
-            for y in 0..<height {
-                for x in 0..<width {
-                    let on = bits[y * width + x]
-                    let black = invert ? !on : on
-                    if black {
-                        dst[y * bytesPerRow + x / 8] |= 0x80 >> (x % 8)
-                    }
-                }
-            }
-        }
-        return (bytesPerRow, height, out)
-    }
-
-    /// Native 384-dot chart: 1/2/4/8px rules, 8px checker, filled/hollow squares, diagonals.
-    static func calibration(width: Int = 384, height: Int = 240) -> (bytesPerRow: Int, height: Int, data: Data) {
-        var gray = [Float](repeating: 255, count: width * height)
-        func ink(_ x: Int, _ y: Int) {
-            if x >= 0, y >= 0, x < width, y < height { gray[y * width + x] = 0 }
-        }
-        func hLine(y: Int, t: Int, x0: Int = 8, x1: Int? = nil) {
-            let x1 = x1 ?? (width - 9)
-            for dy in 0..<t {
-                for x in x0...x1 { ink(x, y + dy) }
-            }
-        }
-        func vLine(x: Int, t: Int, y0: Int, y1: Int) {
-            for dx in 0..<t {
-                for y in y0...y1 { ink(x + dx, y) }
-            }
-        }
-        func fillRect(x: Int, y: Int, w: Int, h: Int) {
-            for yy in y..<(y + h) {
-                for xx in x..<(x + w) { ink(xx, yy) }
-            }
-        }
-        func strokeRect(x: Int, y: Int, w: Int, h: Int, t: Int) {
-            fillRect(x: x, y: y, w: w, h: t)
-            fillRect(x: x, y: y + h - t, w: w, h: t)
-            fillRect(x: x, y: y, w: t, h: h)
-            fillRect(x: x + w - t, y: y, w: t, h: h)
-        }
-
-        fillRect(x: 0, y: 0, w: width, h: 3)
-        fillRect(x: 0, y: height - 3, w: width, h: 3)
-        vLine(x: 0, t: 3, y0: 0, y1: height - 1)
-        vLine(x: width - 3, t: 3, y0: 0, y1: height - 1)
-
-        hLine(y: 12, t: 1)
-        hLine(y: 20, t: 2)
-        hLine(y: 30, t: 4)
-        hLine(y: 42, t: 8)
-
-        let cy = 60
-        for y in 0..<64 {
-            for x in 0..<96 {
-                if ((x / 8) + (y / 8)) % 2 == 0 { ink(12 + x, cy + y) }
-            }
-        }
-        fillRect(x: 120, y: cy, w: 64, h: 64)
-        strokeRect(x: 196, y: cy, w: 64, h: 64, t: 2)
-        vLine(x: 276, t: 1, y0: cy, y1: cy + 63)
-        vLine(x: 284, t: 2, y0: cy, y1: cy + 63)
-        vLine(x: 294, t: 4, y0: cy, y1: cy + 63)
-        vLine(x: 306, t: 8, y0: cy, y1: cy + 63)
-        for x in stride(from: 320, to: width - 8, by: 8) {
-            vLine(x: x, t: 1, y0: cy, y1: cy + 63)
-        }
-
-        for i in 0..<(width - 16) {
-            ink(8 + i, 136 + i * 80 / (width - 16))
-            ink(8 + i, 136 + i * 80 / (width - 16) + 1)
-        }
-
-        for x in stride(from: 8, to: width - 8, by: 16) {
-            vLine(x: x, t: 1, y0: 220, y1: height - 8)
-        }
-
-        return packGray(gray, width: width, height: height, invert: false, dither: false)
-    }
-
-    static func testCard(width: Int) -> (bytesPerRow: Int, height: Int, data: Data) {
-        let text = """
-        glyphcss
-        PM290 CLI
-
-        384px  203dpi
-        \(Date().formatted(date: .abbreviated, time: .shortened))
-        """
-        return fromText(text, width: width, invert: false)
-    }
-
-    private static func pack(image: NSImage, width: Int, invert: Bool, dither: Bool = true) -> (bytesPerRow: Int, height: Int, data: Data) {
-        let srcW = max(image.size.width, 1)
-        let srcH = max(image.size.height, 1)
-        let height = max(8, Int(round(srcH * CGFloat(width) / srcW)))
-        let bytesPerRow = (width + 7) / 8
-
-        let gray = grayscale(image: image, width: width, height: height)
-        let bits = dither
-            ? floydSteinberg(gray, width: width, height: height)
-            : threshold(gray, width: width, height: height)
-
         var out = Data(count: bytesPerRow * height)
         out.withUnsafeMutableBytes { buf in
             let dst = buf.bindMemory(to: UInt8.self)
