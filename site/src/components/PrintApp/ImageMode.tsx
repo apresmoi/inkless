@@ -1,12 +1,4 @@
-// Image mode's rail (Step 3 rework): no file input here at all — choosing an
-// image happens from the big drop/click target in the middle of the STAGE
-// (PaperStage.tsx's empty state) or by dropping anywhere on it. This panel
-// instead holds every image-specific adjustment: brightness/contrast/gamma/
-// tint (channel weighting) applied to the grayscale BEFORE dithering, a
-// pre-dither invert (photographic negative), geometry (rotate 90°/scale),
-// and the dither method + threshold that used to live in the Dock — grouped
-// here since they're all "how this image becomes the 1-bit result" controls
-// a photo, uniquely among the three modes, actually needs tuned together.
+// Image adjustments live together in the rail; PaperStage owns file selection.
 export type DitherMethod = "threshold" | "floyd-steinberg";
 
 export interface ImageAdjustments {

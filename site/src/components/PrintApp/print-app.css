@@ -1,11 +1,5 @@
-/* pm290-specific styles only. Layout skeleton (rail/stage/dock/footer/mobile
-   tabs) comes entirely from instrument-workbench.css + gallery-workbench.css
-   (copied verbatim into ../../styles/, imported by PrintShell.tsx) via the
-   SAME class names the reference /synth and /wordart pages use — see
-   AGENTS.md "Step 1/2". Everything below is genuinely pm290-only: the mode
-   switcher, per-mode rail fields, the paper preview, and the Dock's primary
-   Connect/Print actions header. `--gc-*` tokens come from ../../styles/
-   custom.css (imported by BaseHead on every page). */
+/* pm290-specific styles. Shared workbench styles provide the rail, stage,
+   dock, footer, and mobile layout; this file owns mode controls and paper. */
 
 :root { --sl-nav-height: 72px; }
 @media (max-width: 38rem) { :root { --sl-nav-height: 90px; } }
@@ -85,9 +79,8 @@
   background: #010204;
 }
 
-/* The glyphcss scene is the raster ENGINE now, not a view (user feedback:
-   "one render surface, not two" — the paper below is the only visible
-   preview). Offscreen via position:fixed + a large negative left offset —
+/* Glyphcss scenes render offscreen; the paper below is the visible preview.
+   Offscreen via position:fixed + a large negative left offset —
    deliberately NOT display:none, which would stop layout/paint and break
    autoSize + useGlyphOutputSync's <pre> capture. A fixed CSS size (not tied
    to viewport/stage size) keeps ThreeDStage/WordArtStage's auto-fit-zoom
@@ -106,10 +99,9 @@
   color: var(--gc-cream);
 }
 
-/* Paper preview band: fixed max height under the live view (3D/WordArt), or
+/* Paper preview band: fixed max height for object modes, or
    the whole stage in Image mode (fullHeight). Surrounding background here is
-   darker than .pm-paper itself so the sticker's edge unambiguously reads —
-   Step 3's non-negotiable. */
+   darker than .pm-paper itself so the sticker's edge remains visible. */
 .pm-paper-wrap {
   flex: 0 0 auto;
   height: min(42vh, 340px);
@@ -228,9 +220,8 @@
   line-height: 1.4;
 }
 
-/* Orbit interaction moved from the (now-hidden) engine onto the paper
-   itself — Step 2: "drag on the paper orbits the 3D camera / word-art
-   mesh." grab/grabbing cursor reads as draggable; wheel is left native
+/* The paper is the object-mode orbit target. The grab cursor reads as
+   draggable; wheel is left native
    (no preventDefault) so page scroll still works when the paper doesn't
    fill the viewport. */
 .pm-paper-scroll.is-orbitable {
@@ -249,9 +240,7 @@
   white-space: nowrap;
 }
 
-/* Image mode's empty-state: a large, obvious click-or-drop target filling
-   the paper frame — Step 3: choosing an image happens from the MIDDLE of
-   the stage, not a sidebar control. Sits inside .pm-paper--empty's own box. */
+/* Image mode's empty state fills the paper frame as a click-or-drop target. */
 .pm-paper-choose {
   position: absolute;
   inset: 0;
@@ -349,7 +338,7 @@
   .pm-paper-wrap { height: min(50vh, 280px); }
 }
 
-/* ── Rail: image adjustment controls (Step 3) ────────────────────────────── */
+/* ── Rail: image adjustment controls ────────────────────────────────────── */
 .pm-rail-section-label {
   margin: 4px 0 -2px;
   font-size: 0.66rem;
@@ -407,3 +396,69 @@
   border-color: var(--gc-cyan);
   background: rgba(56, 189, 248, 0.05);
 }
+
+/* ── Scene mode: additive object composer ─────────────────────────────── */
+.pm-scene-add {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.pm-scene-add button,
+.pm-scene-object button {
+  font: inherit;
+  font-family: var(--gc-mono);
+  color: var(--gc-cream-dim);
+  background: #080a0e;
+  border: 1px solid var(--gc-border);
+  cursor: pointer;
+}
+.pm-scene-add button {
+  padding: 6px 3px;
+  font-size: 0.68rem;
+}
+.pm-scene-add button:hover,
+.pm-scene-object button:hover,
+.pm-scene-object.is-selected button {
+  color: var(--gc-cream);
+  border-color: var(--gc-cyan-dim);
+  background: rgba(56, 189, 248, 0.06);
+}
+.pm-scene-objects {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.pm-scene-object {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28px;
+  gap: 3px;
+}
+.pm-scene-object__select {
+  min-width: 0;
+  padding: 6px 8px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+}
+.pm-scene-object__select span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pm-scene-object__select small {
+  color: var(--gc-cream-faint);
+  font-size: 0.62rem;
+  text-transform: uppercase;
+}
+.pm-scene-object__remove {
+  padding: 0;
+  font-size: 1rem;
+}
+.pm-scene-status {
+  margin: -4px 0 0;
+  color: var(--gc-cream-faint);
+  font-size: 0.68rem;
+}
+.pm-scene-status.is-error { color: #f87171; }

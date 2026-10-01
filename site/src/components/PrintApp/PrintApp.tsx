@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import "./print-app.css";
 import {
   loadImageBitmap,
@@ -15,8 +15,9 @@ import {
   GLYPHCSS_CELL_ASPECT,
 } from "../../lib/raster.js";
 import { invertBits, buildJob } from "../../lib/tspl.js";
-import { Printer, isWebBluetoothSupported } from "../../lib/printer.js";
+import { Printer, isWebSerialSupported } from "../../lib/printer.js";
 import { takePendingPreset } from "../../lib/preset-transfer.js";
+import { RasterSourceState, type RasterFrame, type SourceMode } from "../../lib/source-state";
 import { PrintShell, PrintBody, PrintRail, PrintMain, PrintTray, PrintMobileTabs } from "./PrintShell";
 import { Dock } from "../Dock/Dock";
 import { useDockGui } from "../Dock/slots";
@@ -27,6 +28,22 @@ import { ImageRail, DEFAULT_IMAGE_ADJUSTMENTS, type ImageAdjustments, type Dithe
 import { ThreeDRail, ThreeDStage, ThreeDDockFolder } from "./ThreeDMode";
 import type { GlyphGeometryName } from "@glyphcss/core";
 import { WordArtRail, WordArtStage, WordArtDockFolder, useWordArtFont } from "./WordArtMode";
+import { SceneDockFolder, SceneRail, SceneStage } from "./SceneMode";
+import {
+  ROBOTO_SCENE_FONT,
+  SceneFontImporter,
+  SceneMeshImporter,
+  createSceneModel,
+  createScenePrimitive,
+  createSceneWordArt,
+  modelFormat,
+  scenePolygons,
+  sceneReducer,
+  type ScenePrimitiveObject,
+  type SceneState,
+  type SceneTransform,
+  type SceneWordArtObject,
+} from "../../lib/scene";
 import { PaperStage, type ZoomMode, type PaperOrbitHandlers } from "./PaperStage";
 import { loadStickerTiles, useShapeTiles, type StickerTile } from "./galleryTray";
 
@@ -36,12 +53,9 @@ import { loadStickerTiles, useShapeTiles, type StickerTile } from "./galleryTray
 // ENGINES, not a second view — see ThreeDMode.tsx/WordArtMode.tsx's
 // `.pm-engine`), a floating right Dock for print settings + the primary
 // Connect/Print actions, and a footer gallery of one-click presets.
-// Structure is ported from the reference site's SynthWorkbench (rail/main/
-// dock/tray via PrintShell.tsx, itself a straight port of
-// InstrumentWorkbench.tsx) — see AGENTS.md's "Step 1/2" instructions this
-// rebuild follows.
+// The shell reuses the reference workbench's rail/main/dock/tray structure.
 
-type Mode = "3d" | "image" | "wordart";
+type Mode = SourceMode;
 type LogKind = "" | "ok" | "error";
 interface LogLine { readonly id: number; readonly text: string; readonly kind: LogKind }
 
@@ -54,6 +68,7 @@ function ModeSwitch({ mode, onMode }: { readonly mode: Mode; readonly onMode: (m
     { id: "3d", label: "3D" },
     { id: "image", label: "Image" },
     { id: "wordart", label: "WordArt" },
+    { id: "scene", label: "Scene" },
   ];
   return (
     <div className="gx-toggle pm-mode-switch">
@@ -108,13 +123,16 @@ export default function PrintApp() {
   const printerRef = useRef<Printer | null>(null);
   if (!printerRef.current) printerRef.current = new Printer();
 
-  const grayRef = useRef<Float32Array | null>(null);
   const bitsRef = useRef<Uint8Array | null>(null);
   const dimsRef = useRef({ width: 0, height: 0 });
-  // The ORIGINAL decoded bitmap for Image mode — kept so every adjustment
-  // (rotate/scale/brightness/contrast/gamma/tint/invert) re-derives from the
-  // untouched source instead of compounding on an already-adjusted canvas.
-  const bitmapRef = useRef<ImageBitmap | HTMLImageElement | null>(null);
+  const sourcesRef = useRef<RasterSourceState | null>(null);
+  if (!sourcesRef.current) sourcesRef.current = new RasterSourceState("3d");
+  const imageSourceRef = useRef<
+    | { readonly kind: "bitmap"; readonly bitmap: ImageBitmap | HTMLImageElement }
+    | { readonly kind: "ascii"; readonly art: string }
+    | null
+  >(null);
+  const imageLoadGenerationRef = useRef(0);
 
   // ── Mode + source state ───────────────────────────────────────────────
   const [mode, setMode] = useState<Mode>("3d");
@@ -123,15 +141,19 @@ export default function PrintApp() {
   const [hasSource, setHasSource] = useState(false);
   const [liveStageHost, setLiveStageHost] = useState<HTMLElement | null>(null);
 
-  // ── Print settings (shared across all three modes) ──────────────────────
+  // ── Print settings shared across modes ─────────────────────────────────
   const [ditherMethod, setDitherMethod] = useState<DitherMethod>("threshold");
   const [threshold, setThreshold] = useState(128);
   const [density, setDensity] = useState(10);
   const [invert, setInvert] = useState(false);
   const [zoomMode, setZoomMode] = useState<ZoomMode>("fit");
+  const printSettingsRef = useRef({ ditherMethod, threshold, invert });
+  printSettingsRef.current = { ditherMethod, threshold, invert };
 
-  // ── Image mode adjustments (Step 3) ──────────────────────────────────────
+  // ── Image mode adjustments ───────────────────────────────────────────────
   const [imageAdjustments, setImageAdjustmentsState] = useState<ImageAdjustments>(DEFAULT_IMAGE_ADJUSTMENTS);
+  const imageAdjustmentsRef = useRef(imageAdjustments);
+  imageAdjustmentsRef.current = imageAdjustments;
   const setImageAdjustments = useCallback((partial: Partial<ImageAdjustments>) => {
     setImageAdjustmentsState((prev) => ({ ...prev, ...partial }));
   }, []);
@@ -156,10 +178,25 @@ export default function PrintApp() {
   const wordArtFont = useWordArtFont();
   const commitFamily = useCallback(() => wordArtFont.pickFamily(familyInput), [wordArtFont, familyInput]);
 
-  // ── Connection / job state (unchanged pipeline) ──────────────────────────
+  // ── Scene composition state ───────────────────────────────────────────
+  const [scene, dispatchScene] = useReducer(sceneReducer, undefined, (): SceneState => ({
+    objects: [createScenePrimitive("scene-1", "cube")],
+    selectedId: "scene-1",
+  }));
+  const sceneIdRef = useRef(1);
+  const sceneMeshImporterRef = useRef<SceneMeshImporter | null>(null);
+  const sceneFontImporterRef = useRef<SceneFontImporter | null>(null);
+  if (!sceneMeshImporterRef.current) sceneMeshImporterRef.current = new SceneMeshImporter(dispatchScene);
+  if (!sceneFontImporterRef.current) sceneFontImporterRef.current = new SceneFontImporter(dispatchScene);
+  const [sceneRotX, setSceneRotX] = useState(68);
+  const [sceneRotY, setSceneRotY] = useState(-24);
+  const [sceneZoom, setSceneZoom] = useState(3);
+  const [renderModeScene, setRenderModeScene] = useState<PmRenderMode>("solid");
+  const [glyphPaletteScene, setGlyphPaletteScene] = useState("default");
+
+  // ── Connection / job state ───────────────────────────────────────────────
   const [connected, setConnected] = useState(false);
-  const [connecting, setConnecting] = useState(false);
-  const [printing, setPrinting] = useState(false);
+  const [printerAction, setPrinterAction] = useState<"connect" | "print" | null>(null);
   const [printable, setPrintable] = useState(false);
   const [status, setStatus] = useState<{ text: string; kind: LogKind }>({ text: "not connected", kind: "" });
   const [log, setLog] = useState<LogLine[]>([]);
@@ -177,100 +214,205 @@ export default function PrintApp() {
   const appendLog = useCallback((text: string, kind: LogKind = "") => {
     setLog((prev) => [...prev, { id: logId++, text, kind }]);
   }, []);
+  useEffect(() => () => {
+    sceneMeshImporterRef.current?.dispose();
+    sceneFontImporterRef.current?.dispose();
+    void printerRef.current?.disconnect().catch(() => {});
+  }, []);
   useEffect(() => {
     if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
   }, [log]);
 
-  // ── The shared raster pipeline: gray buffer -> dither -> (invert) -> preview ──
-  const redither = useCallback((level: number, method: DitherMethod, invertOn: boolean) => {
-    const gray = grayRef.current;
+  const publishFrame = useCallback((frame: RasterFrame | null) => {
     const canvas = previewCanvasRef.current;
-    if (!gray || !canvas) return;
-    const { width, height } = dimsRef.current;
-    let bits = ditherBits(gray, width, height, method, level);
-    if (invertOn) bits = invertDitherBits(bits);
-    bitsRef.current = bits;
-    renderBitsPreview(bits, width, height, canvas);
-    setDims({ width, height });
+    if (!frame?.bits || !canvas) {
+      bitsRef.current = null;
+      dimsRef.current = { width: 0, height: 0 };
+      setDims({ width: PRINT_WIDTH, height: 0 });
+      setHasSource(false);
+      setPrintable(false);
+      return;
+    }
+    bitsRef.current = frame.bits;
+    dimsRef.current = { width: frame.width, height: frame.height };
+    renderBitsPreview(frame.bits, frame.width, frame.height, canvas);
+    setDims({ width: frame.width, height: frame.height });
     setHasSource(true);
-    setPrintable(!!bits && printerRef.current!.connected);
+    setPrintable(printerRef.current!.connected);
   }, []);
 
-  // Image mode's FULL pipeline: redraw the ORIGINAL bitmap with rotate/scale,
-  // re-derive grayscale with the current tint weights, then run brightness/
-  // contrast/gamma/invert (raster.js's adjustGray, in that fixed order) —
-  // everything before the shared dither step above. Re-run on every
-  // adjustment change (see the effect below); a no-op when no image is
-  // loaded yet.
-  const runImagePipeline = useCallback((adj: ImageAdjustments) => {
-    const bitmap = bitmapRef.current;
+  const invalidateSceneFrame = useCallback(() => {
+    sourcesRef.current!.clear("scene");
+    if (sourcesRef.current!.active === "scene") publishFrame(null);
+  }, [publishFrame]);
+
+  const nextSceneY = useCallback((halfExtent: number) => {
+    let maxY = -Infinity;
+    for (const polygon of scenePolygons(scene)) for (const vertex of polygon.vertices) maxY = Math.max(maxY, vertex[1]);
+    return Number.isFinite(maxY) ? maxY + halfExtent + 18 : 0;
+  }, [scene]);
+
+  const addScenePrimitive = useCallback(() => {
+    invalidateSceneFrame();
+    const id = `scene-${++sceneIdRef.current}`;
+    dispatchScene({ type: "add", object: createScenePrimitive(id, "cube", {
+      position: [0, nextSceneY(30), 0], rotation: [0, 0, 0], scale: [1, 1, 1],
+    }) });
+  }, [invalidateSceneFrame, nextSceneY]);
+
+  const addSceneWordArt = useCallback(() => {
+    invalidateSceneFrame();
+    const id = `scene-${++sceneIdRef.current}`;
+    const object = createSceneWordArt(id, {
+      position: [0, nextSceneY(90), 0], rotation: [0, 0, 0], scale: [1, 1, 1],
+    });
+    dispatchScene({ type: "add", object });
+    void sceneFontImporterRef.current!.load(id, object.wordArt.font);
+  }, [invalidateSceneFrame, nextSceneY]);
+
+  const addSceneModel = useCallback((files: readonly File[]) => {
+    const primary = files.find((file) => modelFormat(file.name));
+    if (!primary) {
+      appendLog("choose an OBJ, GLB, glTF, or STL model", "error");
+      return;
+    }
+    invalidateSceneFrame();
+    const id = `scene-${++sceneIdRef.current}`;
+    dispatchScene({ type: "add", object: createSceneModel(id, primary.name, {
+      position: [0, nextSceneY(30), 0], rotation: [0, 0, 0], scale: [1, 1, 1],
+    }) });
+    void sceneMeshImporterRef.current!.load(id, files).catch((error: unknown) => {
+      appendLog(`failed to load model: ${(error as Error).message}`, "error");
+    });
+  }, [appendLog, invalidateSceneFrame, nextSceneY]);
+
+  const removeSceneObject = useCallback((id: string) => {
+    const object = scene.objects.find((candidate) => candidate.id === id);
+    if (object?.kind === "model") sceneMeshImporterRef.current?.remove(id);
+    if (object?.kind === "wordart") sceneFontImporterRef.current?.remove(id);
+    invalidateSceneFrame();
+    dispatchScene({ type: "remove", id });
+  }, [invalidateSceneFrame, scene.objects]);
+
+  const updateScenePrimitive = useCallback((id: string, patch: Partial<ScenePrimitiveObject>) => {
+    invalidateSceneFrame();
+    dispatchScene({ type: "primitive", id, patch });
+  }, [invalidateSceneFrame]);
+  const updateSceneWordArt = useCallback((id: string, patch: Partial<SceneWordArtObject["wordArt"]>) => {
+    invalidateSceneFrame();
+    dispatchScene({ type: "wordart", id, patch });
+  }, [invalidateSceneFrame]);
+  const updateSceneTransform = useCallback((id: string, patch: Partial<SceneTransform>) => {
+    invalidateSceneFrame();
+    dispatchScene({ type: "transform", id, patch });
+  }, [invalidateSceneFrame]);
+  const pickSceneFont = useCallback((id: string, family: string) => {
+    const object = scene.objects.find((candidate): candidate is SceneWordArtObject => candidate.id === id && candidate.kind === "wordart");
+    if (!object) return;
+    const wanted = family.trim().toLowerCase();
+    const entry = wordArtFont.catalog.find((font) => font.family.toLowerCase() === wanted)
+      ?? (wanted === "roboto" ? ROBOTO_SCENE_FONT : null);
+    if (!entry) {
+      const error = `Unknown font: ${family.trim()}`;
+      invalidateSceneFrame();
+      sceneFontImporterRef.current!.reject(id, object.wordArt.font, error);
+      appendLog(error, "error");
+      return;
+    }
+    if (object.wordArt.font.entry.id === entry.id && object.fontStatus === "ready") return;
+    invalidateSceneFrame();
+    void sceneFontImporterRef.current!.load(id, { entry, weight: entry.weights.includes(700) ? 700 : entry.weights[0], style: "normal" });
+  }, [appendLog, invalidateSceneFrame, scene.objects, wordArtFont.catalog]);
+
+  const onSceneRenderableChange = useCallback((renderable: boolean) => {
+    if (renderable) return;
+    invalidateSceneFrame();
+  }, [invalidateSceneFrame]);
+
+  // Every producer names its mode. Late image decodes and stale engine
+  // frames may update their own saved source, but cannot replace the preview.
+  const redither = useCallback((owner: Mode, level: number, method: DitherMethod, invertOn: boolean) => {
+    const frame = sourcesRef.current!.get(owner);
+    if (!frame) return;
+    let bits = ditherBits(frame.gray, frame.width, frame.height, method, level);
+    if (invertOn) bits = invertDitherBits(bits);
+    sourcesRef.current!.setBits(owner, bits);
+    if (sourcesRef.current!.active === owner) publishFrame(sourcesRef.current!.get(owner));
+  }, [publishFrame]);
+
+  const runImagePipeline = useCallback((bitmap: ImageBitmap | HTMLImageElement, adj: ImageAdjustments) => {
     const source = sourceCanvasRef.current;
-    if (!bitmap || !source) return;
+    if (!source) return;
     const dimsResult = drawAdjustedToWidth(bitmap, source, {
       width: PRINT_WIDTH,
       rotate: adj.rotate,
       scalePercent: adj.scalePercent,
     });
-    dimsRef.current = dimsResult;
     const weights = {
       r: DEFAULT_LUMA_WEIGHTS.r * adj.tintR,
       g: DEFAULT_LUMA_WEIGHTS.g * adj.tintG,
       b: DEFAULT_LUMA_WEIGHTS.b * adj.tintB,
     };
     const rawGray = getGrayscale(source, weights);
-    grayRef.current = adjustGray(rawGray, {
+    const gray = adjustGray(rawGray, {
       brightness: adj.brightness,
       contrast: adj.contrast,
       gamma: adj.gamma,
       invert: adj.invert,
     });
-    redither(threshold, ditherMethod, invert);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [threshold, ditherMethod, invert, redither]);
+    sourcesRef.current!.setGray("image", gray, dimsResult.width, dimsResult.height);
+    const settings = printSettingsRef.current;
+    redither("image", settings.threshold, settings.ditherMethod, settings.invert);
+  }, [redither]);
 
-  // Re-run the full pipeline whenever an adjustment changes (brightness,
-  // rotate, tint, …) — a no-op via runImagePipeline's own bitmapRef guard
-  // until an image is actually loaded, including on mount at the defaults.
   useEffect(() => {
-    runImagePipeline(imageAdjustments);
+    const source = imageSourceRef.current;
+    if (sourcesRef.current!.active === "image" && source?.kind === "bitmap") {
+      runImagePipeline(source.bitmap, imageAdjustments);
+    }
   }, [imageAdjustments, runImagePipeline]);
 
-  // Entering Image mode with no image chosen yet must show the big
-  // click/drop target (Step 3), not whatever raster a DIFFERENT mode left
-  // on the paper — hasSource is shared across all three modes (it just
-  // means "the paper has real content"), so switching TO image mode has to
-  // explicitly reset it when there is no image behind it yet. Re-entering
-  // Image mode after already choosing one (bitmapRef still set) is
-  // untouched — the user's image stays exactly as they left it.
-  useEffect(() => {
-    if (mode === "image" && !bitmapRef.current) {
-      setHasSource(false);
-      setDims({ width: PRINT_WIDTH, height: 0 });
-      bitsRef.current = null;
-      setPrintable(false);
+  const selectMode = useCallback((next: Mode) => {
+    sourcesRef.current!.activate(next);
+    setMode(next);
+    const imageSource = imageSourceRef.current;
+    if (next === "image" && imageSource?.kind === "bitmap") {
+      runImagePipeline(imageSource.bitmap, imageAdjustmentsRef.current);
+      return;
     }
-  }, [mode]);
+    if (sourcesRef.current!.get(next)) {
+      const settings = printSettingsRef.current;
+      redither(next, settings.threshold, settings.ditherMethod, settings.invert);
+    } else {
+      publishFrame(null);
+    }
+  }, [publishFrame, redither, runImagePipeline]);
 
   const handleFile = useCallback(async (file: File | undefined | null) => {
     if (!file || !file.type.startsWith("image/")) {
       appendLog(`not an image: ${file?.name ?? "unknown"}`, "error");
       return;
     }
+    const generation = ++imageLoadGenerationRef.current;
+    imageSourceRef.current = null;
+    sourcesRef.current!.clear("image");
+    if (sourcesRef.current!.active === "image") publishFrame(null);
     try {
       setFileLabel(`loading ${file.name}…`);
       const bitmap = await loadImageBitmap(file);
-      bitmapRef.current = bitmap;
-      runImagePipeline(imageAdjustments);
+      if (generation !== imageLoadGenerationRef.current) return;
+      imageSourceRef.current = { kind: "bitmap", bitmap };
+      runImagePipeline(bitmap, imageAdjustmentsRef.current);
       setFileLabel(file.name);
       appendLog(`loaded ${file.name}`, "ok");
     } catch (err) {
+      if (generation !== imageLoadGenerationRef.current) return;
       appendLog(`failed to load image: ${(err as Error).message}`, "error");
       setFileLabel("no image chosen");
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [appendLog, runImagePipeline]);
+  }, [appendLog, runImagePipeline, publishFrame]);
 
-  // Feeds a rendered ASCII string (a gallery sticker, or the live 3D/WordArt
+  // Feeds a rendered ASCII string (a gallery sticker or a live object-mode
   // engine's own `<pre>`) through the SAME redither step Image mode's
   // pipeline ends with — this is what makes the paper preview the actual
   // raster pipeline output for every mode, not a second implementation of
@@ -280,105 +422,153 @@ export default function PrintApp() {
   // rendered BY glyphcss (stickers included — they were baked from the
   // same renderer), so it always applies here, never the square-cell
   // default.
-  const loadAsciiIntoStage = useCallback((art: string) => {
+  const loadAsciiIntoStage = useCallback((owner: Mode, art: string) => {
     const source = sourceCanvasRef.current;
     if (!source) return;
+    if (!art.trim()) {
+      sourcesRef.current!.clear(owner);
+      if (sourcesRef.current!.active === owner) publishFrame(null);
+      return;
+    }
     const dimsResult = renderAsciiArt(art, source, PRINT_WIDTH, GLYPHCSS_CELL_ASPECT);
-    dimsRef.current = dimsResult;
-    grayRef.current = getGrayscale(source);
-    redither(threshold, ditherMethod, invert);
-  }, [threshold, ditherMethod, invert, redither]);
+    sourcesRef.current!.setGray(owner, getGrayscale(source), dimsResult.width, dimsResult.height);
+    const settings = printSettingsRef.current;
+    redither(owner, settings.threshold, settings.ditherMethod, settings.invert);
+  }, [redither, publishFrame]);
 
-  useGlyphOutputSync(mode !== "image" ? liveStageHost : null, loadAsciiIntoStage);
+  // A Scene object revision resets the observer's text de-duplication. The
+  // rendered text may be byte-identical after deleting an occluded object,
+  // but that completed render must still repopulate the frame we invalidated.
+  const sceneRenderRevision = mode === "scene" ? scene.objects : null;
+  const syncLiveArt = useCallback(
+    (art: string) => loadAsciiIntoStage(mode, art),
+    [loadAsciiIntoStage, mode, sceneRenderRevision],
+  );
+  useGlyphOutputSync(mode !== "image" ? liveStageHost : null, syncLiveArt);
 
   // A gallery card's ASCII art can also arrive via a page navigation from
   // /gallery/ (sessionStorage handoff — lib/preset-transfer.js), same as before.
   useEffect(() => {
     const art = takePendingPreset();
     if (!art) return;
-    setMode("image");
+    imageLoadGenerationRef.current += 1;
+    imageSourceRef.current = { kind: "ascii", art };
+    selectMode("image");
     setFileLabel("loaded from gallery");
-    loadAsciiIntoStage(art);
+    loadAsciiIntoStage("image", art);
     appendLog("loaded preset from gallery", "ok");
     // Mount-only: this consumes a one-shot sessionStorage handoff.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [appendLog, loadAsciiIntoStage, selectMode]);
 
-  // Dither method / threshold changes re-dither the ALREADY-adjusted gray
-  // buffer (grayRef.current) directly — cheap, and correct for every mode:
-  // Image mode's grayRef already reflects its adjustments (set by
-  // runImagePipeline above), so redither alone is enough here, exactly like
-  // 3D/WordArt/stickers.
+  // Shared print adjustments always target the active mode's saved gray frame.
   const onDitherChange = useCallback((method: DitherMethod) => {
     setDitherMethod(method);
-    redither(threshold, method, invert);
+    redither(sourcesRef.current!.active, threshold, method, invert);
   }, [threshold, invert, redither]);
 
   const onThresholdChange = useCallback((level: number) => {
     setThreshold(level);
-    redither(level, ditherMethod, invert);
+    redither(sourcesRef.current!.active, level, ditherMethod, invert);
   }, [ditherMethod, invert, redither]);
 
   const onInvertChange = useCallback((next: boolean) => {
     setInvert(next);
-    redither(threshold, ditherMethod, next);
+    redither(sourcesRef.current!.active, threshold, ditherMethod, next);
   }, [threshold, ditherMethod, redither]);
 
   const onConnect = useCallback(async () => {
-    setConnecting(true);
+    if (printerAction !== null) return;
+    setPrinterAction("connect");
+    if (printerRef.current!.connected) {
+      try {
+        await printerRef.current!.disconnect();
+        setConnected(false);
+        setPrintable(false);
+        setStatus({ text: "not connected", kind: "" });
+        appendLog("disconnected", "ok");
+      } catch (err) {
+        appendLog(`disconnect failed: ${(err as Error).message}`, "error");
+      } finally {
+        setPrinterAction(null);
+      }
+      return;
+    }
     setStatus({ text: "connecting…", kind: "" });
     try {
-      await printerRef.current!.connect((msg: string) => appendLog(msg));
+      await printerRef.current!.connect((msg: string) => {
+        appendLog(msg);
+        if (msg === "disconnected") {
+          setConnected(false);
+          setPrintable(false);
+          setStatus({ text: "not connected", kind: "error" });
+        }
+      });
       setStatus({ text: "connected", kind: "ok" });
-      setConnected(true);
     } catch (err) {
       setStatus({ text: "not connected", kind: "error" });
       appendLog(`connect failed: ${(err as Error).message}`, "error");
     } finally {
-      setConnecting(false);
-      setPrintable(!!bitsRef.current && printerRef.current!.connected);
+      const ready = printerRef.current!.connected;
+      setConnected(ready);
+      setPrintable(!!bitsRef.current && ready);
+      setPrinterAction(null);
     }
-  }, [appendLog]);
+  }, [appendLog, printerAction]);
 
   const onPrint = useCallback(async () => {
     const bits = bitsRef.current;
-    if (!bits) return;
-    setPrinting(true);
+    if (!bits || printerAction !== null) return;
+    setPrinterAction("print");
     try {
       const { width, height } = dimsRef.current;
       const packed = packRowsMsb(bits, width, height);
       const inverted = invertBits(packed);
-      const job = buildJob({ heightDots: height, packedBytes: inverted, density, sanitize: true });
+      const job = buildJob({ heightDots: height, packedBytes: inverted, density });
       const ok = await printerRef.current!.print(job, (msg: string) => appendLog(msg));
       setStatus({ text: ok ? "printed" : "connected", kind: ok ? "ok" : "" });
     } catch (err) {
       appendLog(`print failed: ${(err as Error).message}`, "error");
-      setStatus({ text: "connected", kind: "" });
+      const ready = printerRef.current!.connected;
+      setStatus({ text: ready ? "connected" : "not connected", kind: ready ? "" : "error" });
     } finally {
-      setPrinting(false);
-      setPrintable(!!bitsRef.current && printerRef.current!.connected);
+      const ready = printerRef.current!.connected;
+      setConnected(ready);
+      setPrintable(!!bitsRef.current && ready);
+      setPrinterAction(null);
     }
-  }, [appendLog, density]);
+  }, [appendLog, density, printerAction]);
+
+  const saveImage = useCallback(() => {
+    const canvas = previewCanvasRef.current;
+    if (!canvas || !bitsRef.current) return;
+    const link = document.createElement("a");
+    link.download = "pm290-label.png";
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+  }, []);
 
   // ── Footer gallery: pregenerated stickers + 3D primitives ────────────────
   const stickerTiles = useMemo(() => loadStickerTiles(), []);
   const shapeTiles = useShapeTiles();
 
   const applySticker = useCallback((tile: StickerTile) => {
-    setMode("image");
+    imageLoadGenerationRef.current += 1;
+    imageSourceRef.current = { kind: "ascii", art: tile.art };
+    selectMode("image");
     setFileLabel(`gallery: ${tile.label}`);
-    loadAsciiIntoStage(tile.art);
+    loadAsciiIntoStage("image", tile.art);
     appendLog(`loaded gallery sticker "${tile.label}"`, "ok");
     setMobilePanel(null);
-  }, [loadAsciiIntoStage, appendLog]);
+  }, [loadAsciiIntoStage, appendLog, selectMode]);
 
   const applyShapeTile = useCallback((id: GlyphGeometryName) => {
-    setMode("3d");
+    selectMode("3d");
     setShape(id);
     setMobilePanel(null);
-  }, []);
+  }, [selectMode]);
 
-  // ── Full-stage drag & drop (Step 3: drop anywhere on the stage) ──────────
+  // ── Full-stage image drag and drop ───────────────────────────────────────
   const [dragActive, setDragActive] = useState(false);
   const dragCounter = useRef(0);
   const onDragEnter = useCallback((e: React.DragEvent) => {
@@ -398,14 +588,12 @@ export default function PrintApp() {
     setDragActive(false);
     const file = e.dataTransfer.files?.[0];
     if (!file) return;
-    setMode("image");
+    selectMode("image");
     void handleFile(file);
-  }, [handleFile]);
+  }, [handleFile, selectMode]);
 
-  // ── Paper-surface orbit (Step 2: the paper is the only render surface, so
-  // dragging it — not the now-hidden engine — orbits the 3D camera / rotates
-  // the word-art mesh). Wheel zoom only means anything for 3D (WordArt has
-  // no independent zoom control — it auto-fits, see WordArtMode.tsx).
+  // Dragging the paper orbits object modes. WordArt auto-fits; 3D and Scene
+  // also support wheel zoom.
   const dragRef = useRef({ dragging: false, x: 0, y: 0 });
   const onPaperPointerDown = useCallback((e: React.PointerEvent) => {
     dragRef.current = { dragging: true, x: e.clientX, y: e.clientY };
@@ -420,6 +608,9 @@ export default function PrintApp() {
     if (mode === "3d") {
       setRotY((r) => r + dx * 0.4);
       setRotX((r) => Math.max(-89, Math.min(89, r - dy * 0.4)));
+    } else if (mode === "scene") {
+      setSceneRotY((r) => r + dx * 0.4);
+      setSceneRotX((r) => Math.max(-89, Math.min(89, r - dy * 0.4)));
     } else if (mode === "wordart") {
       setWaTurn((t) => t + dx * 0.4);
       setWaTilt((t) => Math.max(-85, Math.min(85, t + dy * 0.4)));
@@ -430,22 +621,24 @@ export default function PrintApp() {
     try { e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* pointer already released */ }
   }, []);
   const onPaperWheel = useCallback((e: React.WheelEvent) => {
-    if (mode !== "3d") return;
+    if (mode !== "3d" && mode !== "scene") return;
     const factor = Math.pow(0.95, e.deltaY * 0.02);
-    setZoom3d((z) => Math.max(10, Math.min(180, z * factor)));
+    if (mode === "3d") setZoom3d((z) => Math.max(10, Math.min(180, z * factor)));
+    else setSceneZoom((z) => Math.max(0.2, Math.min(12, z * factor)));
   }, [mode]);
 
-  const orbit: PaperOrbitHandlers | undefined = mode === "3d" || mode === "wordart"
-    ? { onPointerDown: onPaperPointerDown, onPointerMove: onPaperPointerMove, onPointerUp: onPaperPointerUp, onWheel: mode === "3d" ? onPaperWheel : undefined }
+  const orbit: PaperOrbitHandlers | undefined = mode === "3d" || mode === "wordart" || mode === "scene"
+    ? { onPointerDown: onPaperPointerDown, onPointerMove: onPaperPointerMove, onPointerUp: onPaperPointerUp, onWheel: mode === "3d" || mode === "scene" ? onPaperWheel : undefined }
     : undefined;
 
-  const webBluetoothSupported = isWebBluetoothSupported();
+  const webSerialSupported = isWebSerialSupported();
+  const printerBusy = printerAction !== null || printerRef.current.busy;
 
   return (
     <PrintShell>
       <PrintBody>
         <PrintRail id="pm-rail-panel" title="Source" open={mobilePanel === "rail"}>
-          <ModeSwitch mode={mode} onMode={setMode} />
+          <ModeSwitch mode={mode} onMode={selectMode} />
           {mode === "image" && (
             <ImageRail
               adjustments={imageAdjustments}
@@ -466,6 +659,20 @@ export default function PrintApp() {
               onCommitFamily={commitFamily}
               catalog={wordArtFont.catalog}
               status={wordArtFont.status}
+            />
+          )}
+          {mode === "scene" && (
+            <SceneRail
+              scene={scene}
+              catalog={wordArtFont.catalog}
+              onAddPrimitive={addScenePrimitive}
+              onAddWordArt={addSceneWordArt}
+              onAddModel={addSceneModel}
+              onSelect={(id) => dispatchScene({ type: "select", id })}
+              onRemove={removeSceneObject}
+              onPrimitive={(id, geometry) => updateScenePrimitive(id, { geometry, name: geometry[0].toUpperCase() + geometry.slice(1) })}
+              onWordArt={updateSceneWordArt}
+              onFontFamily={pickSceneFont}
             />
           )}
         </PrintRail>
@@ -491,6 +698,15 @@ export default function PrintApp() {
                 turn={waTurn} tilt={waTilt}
                 renderMode={renderModeWa} glyphPalette={glyphPaletteWa}
                 containerRef={setLiveStageHost}
+              />
+            )}
+            {mode === "scene" && (
+              <SceneStage
+                scene={scene}
+                rotX={sceneRotX} rotY={sceneRotY} zoom={sceneZoom} onZoom={setSceneZoom}
+                renderMode={renderModeScene} glyphPalette={glyphPaletteScene}
+                containerRef={setLiveStageHost}
+                onRenderableChange={onSceneRenderableChange}
               />
             )}
             <PaperStage
@@ -519,16 +735,18 @@ export default function PrintApp() {
             <div className="pm-dock-actions">
               <span className={`badge${status.kind ? ` ${status.kind}` : ""}`}>{status.text}</span>
               <div className="pm-dock-actions__buttons">
-                <button type="button" className="btn secondary" disabled={connecting || !webBluetoothSupported} onClick={onConnect}>
-                  {connected ? "reconnect" : "connect"}
+                <button type="button" className="btn secondary" disabled={printerBusy || !webSerialSupported} onClick={onConnect}>
+                  {connected ? "disconnect" : "connect"}
                 </button>
-                <button type="button" className="btn accent" disabled={printing || !printable} onClick={onPrint}>
+                <button type="button" className="btn accent" disabled={printerBusy || !printable} onClick={onPrint}>
                   print
                 </button>
               </div>
             </div>
           }
         >
+          <button type="button" className="btn secondary" disabled={!hasSource} onClick={saveImage}>Save PNG</button>
+          <p className="pm-hint">Pair PM290 in Bluetooth settings, close the phone app, then connect.</p>
           <PrintSettingsFolder
             showDither={mode !== "image"}
             ditherMethod={ditherMethod} onDither={onDitherChange}
@@ -551,9 +769,22 @@ export default function PrintApp() {
               glyphPalette={glyphPaletteWa} onGlyphPalette={setGlyphPaletteWa}
             />
           )}
-          {!webBluetoothSupported && (
+          {mode === "scene" && (
+            <SceneDockFolder
+              scene={scene}
+              rotX={sceneRotX} onRotX={setSceneRotX}
+              rotY={sceneRotY} onRotY={setSceneRotY}
+              zoom={sceneZoom} onZoom={setSceneZoom}
+              renderMode={renderModeScene} onRenderMode={setRenderModeScene}
+              glyphPalette={glyphPaletteScene} onGlyphPalette={setGlyphPaletteScene}
+              onTransform={updateSceneTransform}
+              onPrimitive={updateScenePrimitive}
+              onWordArt={updateSceneWordArt}
+            />
+          )}
+          {!webSerialSupported && (
             <p className="dn-note dn-note--error">
-              Web Bluetooth isn't available in this browser — use the <code>pm290</code> CLI instead.
+              Bluetooth printing needs a browser with Web Serial support. You can save the image and print it with the <code>pm290</code> CLI.
             </p>
           )}
           <div className="pm-log" ref={logRef}>

@@ -4,14 +4,8 @@
 export const PRINT_WIDTH = 384;
 export const BYTES_PER_ROW = PRINT_WIDTH / 8; // 48, fixed by the printhead
 
-// The <pre class="glyph-output"> grid every glyphcss scene renders assumes a
-// character cell TALLER than it is wide (packages/glyphcss's own
-// `cellWidth = 50/cellAspect, cellHeight = 50` projection convention,
-// AGENTS.md's documented default) — the browser's real monospace line-height
-// restretches it back to true proportions on screen. renderAsciiArt below
-// re-rasterizes captured `<pre>` TEXT with no such restretch unless told to,
-// so every glyphcss-sourced caller (loadAsciiIntoStage, gallery stickers)
-// must pass this. See renderAsciiArt's own doc for the diagnosis.
+// Glyphcss projects into cells twice as tall as they are wide. Preserve that
+// aspect when rasterizing its text output or the printed geometry is squashed.
 export const GLYPHCSS_CELL_ASPECT = 2;
 
 export async function loadImageBitmap(file) {
@@ -93,7 +87,7 @@ export function getGrayscale(canvas, weights) {
 
 // ITU-R BT.601 luma by default — matches the perceived-brightness weighting
 // used for the calibration chart in the Swift CLI's raster path. `weights`
-// (tint / channel weighting, Step 3's rail control) lets a caller re-weight
+// (tint / channel weighting) lets a caller re-weight
 // R/G/B before the reduction — e.g. emphasizing the red channel makes red
 // subjects read darker in the 1-bit result, which a fixed-weight reduction
 // can never express. Default weights sum to 1 so output never exceeds 255;
@@ -114,7 +108,7 @@ function clamp255(v) {
   return v < 0 ? 0 : v > 255 ? 255 : v;
 }
 
-// Pure, deterministic pre-dither adjustment chain (Step 3): brightness ->
+// Pure, deterministic pre-dither adjustment chain: brightness ->
 // contrast -> gamma -> invert, in that fixed order, every stage clamped to
 // 0..255 before the next reads it. All four are no-ops at their defaults
 // (brightness 0, contrast 0, gamma 1, invert false), so the identity call
@@ -249,9 +243,9 @@ export function renderAsciiArt(art, canvas, targetWidth = PRINT_WIDTH, cellAspec
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#000";
-  ctx.fillRect(0, 0, width, height);
   ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = "#000";
   ctx.font = `${cellWidth}px ui-monospace, "JetBrains Mono", "SF Mono", Menlo, monospace`;
   ctx.textBaseline = "top";
   // Draw in SQUARE-cell coordinates (row*cellWidth, matching the font size),

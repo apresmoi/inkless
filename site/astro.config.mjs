@@ -5,6 +5,7 @@ import react from "@astrojs/react";
 
 export default defineConfig({
   site: "https://apresmoi.github.io",
+  base: "/pm290",
   devToolbar: { enabled: false },
   integrations: [
     react(),

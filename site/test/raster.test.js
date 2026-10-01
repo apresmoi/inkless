@@ -12,6 +12,7 @@ import {
   packRowsMsb,
   invertDitherBits,
   asciiArtDimensions,
+  renderAsciiArt,
   adjustGray,
 } from "../src/lib/raster.js";
 
@@ -241,4 +242,17 @@ test("row/height relationship: N packed rows at the fixed width is exactly N * B
   assert.equal(packed.length, BYTES_PER_ROW * height);
   assert.equal(packed.length / BYTES_PER_ROW, height);
   assert.equal(height / 8, 5.625);
+});
+
+test("glyph output renders black marks on white stock before dithering", () => {
+  const paint = [];
+  const context = {
+    fillStyle: "", save() {}, restore() {}, scale() {},
+    fillRect() { paint.push(["stock", this.fillStyle]); },
+    fillText(char) { paint.push([char, this.fillStyle]); },
+  };
+  const canvas = { getContext: () => context };
+  renderAsciiArt(" X ", canvas);
+  assert.deepEqual(paint, [["stock", "#fff"], ["X", "#000"]]);
+  assert.equal(canvas.width, PRINT_WIDTH);
 });

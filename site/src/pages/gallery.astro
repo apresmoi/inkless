@@ -69,8 +69,8 @@ const description = "Pregenerated ASCII glyph art, ready to print straight to a 
           ))}
         </div>
         <p id="unsupported-notice" class="app-support-notice" hidden>
-          <strong>Web Bluetooth isn't available in this browser.</strong> Printing directly from
-          this page needs Chrome, Edge, or Opera. You can still use <a href={withBase("/reference/cli/")}>the CLI</a>.
+          <strong>Web Serial isn't available in this browser.</strong> Printing directly from
+          this page needs Bluetooth RFCOMM support. You can still use <a href={withBase("/reference/cli/")}>the CLI</a>.
         </p>
       </main>
     </div>
@@ -169,22 +169,34 @@ const description = "Pregenerated ASCII glyph art, ready to print straight to a 
   </style>
 
   <script>
-    import { renderAsciiArt, getGrayscale, ditherBits, packRowsMsb, PRINT_WIDTH } from "../lib/raster.js";
+    import { renderAsciiArt, getGrayscale, ditherBits, packRowsMsb, PRINT_WIDTH, GLYPHCSS_CELL_ASPECT } from "../lib/raster.js";
     import { invertBits, buildJob } from "../lib/tspl.js";
-    import { Printer, isWebBluetoothSupported } from "../lib/printer.js";
+    import { Printer, isWebSerialSupported } from "../lib/printer.js";
     import { queuePresetForApp } from "../lib/preset-transfer.js";
     import { withBase } from "../lib/base.js";
 
     const printer = new Printer();
-    const badge = document.getElementById("gallery-badge");
+    const badge = document.querySelector<HTMLElement>("#gallery-badge");
+    const unsupportedNotice = document.querySelector<HTMLElement>("#unsupported-notice");
+    const loadButtons = document.querySelectorAll<HTMLButtonElement>(".gallery-card__load");
+    const printButtons = document.querySelectorAll<HTMLButtonElement>(".gallery-card__print");
     const scratch = document.createElement("canvas");
+    const serialSupported = isWebSerialSupported();
+    let busy = false;
 
-    function setBadge(text, kind = "") {
+    function setBadge(text: string, kind: "" | "ok" | "error" = "") {
+      if (!badge) return;
       badge.textContent = text;
       badge.className = "badge" + (kind ? ` ${kind}` : "");
     }
 
-    document.querySelectorAll(".gallery-card__load").forEach((btn) => {
+    function setBusy(next: boolean) {
+      busy = next;
+      loadButtons.forEach((button) => { button.disabled = next; });
+      printButtons.forEach((button) => { button.disabled = next || !serialSupported; });
+    }
+
+    loadButtons.forEach((btn) => {
       btn.addEventListener("click", () => {
         const card = btn.closest(".gallery-card");
         const art = card?.querySelector(".gallery-card__art")?.textContent ?? "";
@@ -193,39 +205,40 @@ const description = "Pregenerated ASCII glyph art, ready to print straight to a 
       });
     });
 
-    document.querySelectorAll(".gallery-card__print").forEach((btn) => {
+    printButtons.forEach((btn) => {
       btn.addEventListener("click", async () => {
+        if (busy) return;
         const card = btn.closest(".gallery-card");
         const art = card?.querySelector(".gallery-card__art")?.textContent ?? "";
         if (!art) return;
-        btn.disabled = true;
+        setBusy(true);
         try {
           if (!printer.connected) {
             setBadge("connecting…");
-            await printer.connect((msg) => setBadge(msg));
+            await printer.connect((msg: string) => setBadge(msg === "disconnected" ? "not connected" : msg, msg === "disconnected" ? "error" : ""));
           }
-          const { width, height } = renderAsciiArt(art, scratch, PRINT_WIDTH);
+          const { width, height } = renderAsciiArt(art, scratch, PRINT_WIDTH, GLYPHCSS_CELL_ASPECT);
           const gray = getGrayscale(scratch);
           const bits = ditherBits(gray, width, height, "threshold", 128);
           const packed = packRowsMsb(bits, width, height);
           const inverted = invertBits(packed);
-          const job = buildJob({ heightDots: height, packedBytes: inverted, density: 10, sanitize: true });
-          const ok = await printer.print(job, (msg) => setBadge(msg));
+          const job = buildJob({ heightDots: height, packedBytes: inverted, density: 10 });
+          const ok = await printer.print(job, (msg: string) => setBadge(msg));
           setBadge(ok ? "printed" : "connected", ok ? "ok" : "");
         } catch (err) {
           setBadge("error", "error");
           console.error(err);
         } finally {
-          btn.disabled = false;
+          setBusy(false);
         }
       });
     });
 
-    if (!isWebBluetoothSupported()) {
-      document.getElementById("unsupported-notice").hidden = false;
-      document.querySelectorAll(".gallery-card__print").forEach((btn) => {
+    if (!serialSupported) {
+      if (unsupportedNotice) unsupportedNotice.hidden = false;
+      printButtons.forEach((btn) => {
         btn.disabled = true;
-        btn.title = "Web Bluetooth is not available in this browser";
+        btn.title = "Web Serial is not available in this browser";
       });
     }
   </script>

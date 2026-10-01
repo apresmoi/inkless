@@ -1,10 +1,5 @@
-// Shared between the 3D and WordArt modes: both render a live glyphcss scene
-// (for orbit/type authoring) whose rendered `<pre class="glyph-output">` is
-// then fed into the SAME raster pipeline image mode uses (renderAsciiArt ->
-// getGrayscale -> ditherBits), so the paper preview is always the actual
-// pipeline output, never a second implementation of it (see AGENTS.md /
-// Step 3's "not a CSS approximation" requirement).
-import { useEffect, useRef } from "react";
+// Feed glyphcss output into the same one-bit raster pipeline as images.
+import { useEffect } from "react";
 
 /**
  * Watches `container` for glyphcss's own `<pre class="glyph-output">`
@@ -13,20 +8,17 @@ import { useEffect, useRef } from "react";
  * burst of mutations so a drag doesn't reraster every intermediate frame.
  */
 export function useGlyphOutputSync(container: HTMLElement | null, onArt: (art: string) => void): void {
-  const onArtRef = useRef(onArt);
-  onArtRef.current = onArt;
-
   useEffect(() => {
     if (!container) return;
     let raf = 0;
-    let last = "";
+    let last: string | undefined;
     const sync = (): void => {
       raf = 0;
       const pre = container.querySelector("pre.glyph-output");
       const text = pre ? pre.textContent ?? "" : "";
-      if (text && text !== last) {
+      if (text !== last) {
         last = text;
-        onArtRef.current(text);
+        onArt(text);
       }
     };
     const schedule = (): void => {
@@ -39,18 +31,14 @@ export function useGlyphOutputSync(container: HTMLElement | null, onArt: (art: s
       observer.disconnect();
       if (raf) cancelAnimationFrame(raf);
     };
-  }, [container]);
+  }, [container, onArt]);
 }
 
-// The published glyphcss@0.1.2 (the version this standalone site is pinned
-// to — see AGENTS.md "Use the PUBLISHED packages") predates the "ink" render
-// mode: its RenderMode type/runtime only knows wireframe/solid/voxel. pm290
-// tracks the published surface, not the monorepo's unreleased head, so this
-// intentionally omits "ink" until a release ships it.
-export type PmRenderMode = "solid" | "wireframe" | "voxel";
+export type PmRenderMode = "solid" | "wireframe" | "voxel" | "ink";
 
 export const RENDER_MODE_OPTIONS: Record<string, PmRenderMode> = {
   Solid: "solid",
+  Ink: "ink",
   Wireframe: "wireframe",
   Voxel: "voxel",
 };

@@ -69,25 +69,12 @@ function fitZoomForBoundingSphere(polygons: Polygon[], stageW: number, stageH: n
   return Math.max(10, Math.min(180, avail / diameter));
 }
 
-// The glyphcss scene is the RASTER ENGINE, not a view (user feedback: "one
-// render surface, not two" — PaperStage.tsx is now the ONLY visible
-// preview). This still mounts a real <GlyphScene>/<GlyphMesh> — the pipeline
-// reads its rendered `<pre class="glyph-output">` via useGlyphOutputSync —
-// but the host is visually offscreen (.pm-engine: position:fixed, far
-// off-canvas, NOT display:none so it still lays out and paints) and carries
-// no pointer handlers of its own. Orbit now happens on the paper (see
-// PrintApp.tsx's onPaperPointerMove), which drives the SAME rotX/rotY state
-// this component's camera reads — camera orbits, mesh stays put, "Mirror how
-// GalleryWorkbench does camera control" (Step 4).
+// Render offscreen with real layout; the paper preview owns camera interaction.
 export function ThreeDStage({ shape, rotX, rotY, zoom, onZoom, renderMode, glyphPalette, containerRef }: ThreeDStageProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const polygons = useMemo(() => resolveGeometry(shape, { size: 1 }), [shape]);
 
-  // Auto-fit zoom to the new shape's bounding sphere — mirrors WordArtStage's
-  // fitWordArtZoom, but only on SHAPE change (not every render): unlike
-  // word-art text, this page's Zoom is a persistent, user-adjustable Dock
-  // slider (Step 4), so it must not be silently overwritten on every mesh
-  // swap or paper drag, only re-anchored when the shape itself changes.
+  // Refit on shape changes, preserving user zoom during camera movement.
   useEffect(() => {
     const el = stageRef.current;
     if (!el) return;
@@ -105,6 +92,7 @@ export function ThreeDStage({ shape, rotX, rotY, zoom, onZoom, renderMode, glyph
     <div className="pm-engine" ref={setRefs} aria-hidden="true">
       <GlyphOrthographicCamera rotX={rotX} rotY={rotY} zoom={zoom}>
         <GlyphScene
+          useColors={false}
           autoSize
           mode={renderMode}
           glyphPalette={glyphPalette}

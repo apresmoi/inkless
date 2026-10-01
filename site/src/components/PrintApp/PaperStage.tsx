@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Ref } from "react";
-import { ROW_PACE_MS } from "../../lib/printer.js";
-import { BYTES_PER_ROW, PRINT_WIDTH } from "../../lib/raster.js";
+import { PRINT_WIDTH } from "../../lib/raster.js";
 
 export type ZoomMode = "fit" | "100" | "200";
 
@@ -61,24 +60,8 @@ export interface PaperChooseFile {
   readonly label: string;
 }
 
-/**
- * The paper: the ONLY visible render surface (user feedback: "one render
- * surface, not two" — the 3D/WordArt glyphcss scenes are now hidden engines,
- * see ThreeDMode.tsx/WordArtMode.tsx's `.pm-engine`). This canvas is a true
- * 1:1-dot preview of the ACTUAL 1-bit raster the print pipeline will send
- * (it IS `renderBitsPreview`'s output — see PrintApp.tsx's `redither` —
- * never a CSS approximation of it), bounded by an explicit page-limit frame
- * and set against a darker surrounding stage so the sticker edge always
- * reads. Always mounted (never conditionally unmounted) so `canvasRef` is
- * stable for `redither` to draw into before any source has loaded.
- *
- * `orbit`, when provided (3D/WordArt), wires pointer/wheel interaction on
- * the preview itself — dragging THE PAPER orbits the camera/mesh, since the
- * engine that used to carry these handlers is no longer visible or
- * interactive. `chooseFile`, when provided (Image mode, no source yet),
- * turns the empty-state placeholder into a real click-to-choose target —
- * Step 3's "must happen from the middle of the stage" requirement.
- */
+/** The one-bit print raster, always mounted so producers retain a stable canvas.
+ * Orbit handlers and the empty-state image picker share this visible surface. */
 export function PaperStage({ canvasRef, hasSource, width, height, zoomMode, onZoomMode, fullHeight, orbit, chooseFile, sourceLabel }: {
   readonly canvasRef: Ref<HTMLCanvasElement>;
   readonly hasSource: boolean;
@@ -96,8 +79,6 @@ export function PaperStage({ canvasRef, hasSource, width, height, zoomMode, onZo
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const fitScale = useFitScale(scrollRef, width, height || 1, zoomMode === "fit");
   const mm = (height / 8).toFixed(1);
-  const rows = height;
-  const printSeconds = ((rows * ROW_PACE_MS) / 1000).toFixed(1);
 
   const scale = zoomMode === "100" ? 1 : zoomMode === "200" ? 2 : fitScale;
   const canvasStyle: React.CSSProperties = { width: `${width * scale}px`, height: `${height * scale}px` };
@@ -113,7 +94,7 @@ export function PaperStage({ canvasRef, hasSource, width, height, zoomMode, onZo
       <div className="pm-paper-toolbar">
         <div className="pm-paper-readout">
           {hasSource
-            ? <span>{sourceLabel ? `${sourceLabel} · ` : ""}{width} × {height} dots · {mm} mm · {rows} rows (~{printSeconds}s, {BYTES_PER_ROW}B/row)</span>
+            ? <span>{sourceLabel ? `${sourceLabel} · ` : ""}{width} × {height} dots · {mm} mm</span>
             : <span>{PRINT_WIDTH} dots wide · 203 dpi · height is free</span>}
         </div>
         <div className="gx-toggle pm-zoom-toggle">
@@ -129,7 +110,7 @@ export function PaperStage({ canvasRef, hasSource, width, height, zoomMode, onZo
             </button>
           ))}
         </div>
-        {orbit && <span className="pm-paper-orbit-hint">drag to orbit · scroll to zoom</span>}
+        {orbit && <span className="pm-paper-orbit-hint">drag to orbit{orbit.onWheel ? " · scroll to zoom" : ""}</span>}
       </div>
       <div
         className={`pm-paper-scroll${orbit ? " is-orbitable" : ""}`}
@@ -140,10 +121,7 @@ export function PaperStage({ canvasRef, hasSource, width, height, zoomMode, onZo
         onPointerCancel={orbit?.onPointerUp}
         onWheel={orbit?.onWheel}
       >
-        {/* The page-limit frame — the exact 384-dot boundary AND the sticker's
-            own edges are the SAME rectangle on this printer (no die-cut
-            margin is modeled), so one dashed accent outline around the
-            canvas communicates both: "this is the print area, full stop." */}
+        {/* The frame marks the 384-dot printable area within the wider stock. */}
         <div className={`pm-paper${hasSource ? "" : " pm-paper--empty"}`}>
           <canvas
             ref={canvasRef}

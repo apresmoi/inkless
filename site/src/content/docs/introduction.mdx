@@ -1,45 +1,16 @@
 ---
 title: Introduction
-description: What pm290 is, why it exists, and the two Bluetooth paths into the printer.
+description: Image and glyphcss printing over Classic Bluetooth.
 ---
 
-**pm290** talks to a PM290 / Labelnize / TYPONOS mini Bluetooth thermal sticker
-printer without the vendor app — from a laptop, from a script, or from a
-coding agent.
+import { withBase } from "../../lib/base.js";
 
-These are cheap 48&nbsp;mm Jieli-based label printers sold under a dozen
-brands. They ship an Android/iOS app and nothing else: no drivers, no
-documented protocol, and a USB port that answers `ERROR0` to everything. This
-project is a working CLI and an in-browser printer, plus the
-reverse-engineering notes behind both.
+**pm290** prints images, text, and glyphcss artwork on a PM290 / Labelnize / TYPONOS thermal sticker printer. Output is one bit per dot, **384 dots wide** (48 mm on 54 mm stock).
 
-Both Bluetooth paths are implemented and confirmed printing.
+- The macOS CLI uses Classic Bluetooth SPP. Reference labels were physically verified against the phone app.
+- The website edits images and renders glyphcss shapes and WordArt into the same paper preview. **Scene** mode combines multiple shapes, text objects, and imported models with a shared camera. You can save a PNG or use its Web Serial SPP connection. Browser hardware validation is pending.
+- The maintained transport preserves every raster byte. Failed BLE experiments were removed after horizontal wrapping persisted.
 
-## Status
+Start with the <a href={withBase("/quickstart/")}>quickstart</a> or <a href={withBase("/gallery/")}>sticker gallery</a>. See <a href={withBase("/protocol/transports/")}>transports</a> for connection details.
 
-| Path | Host | Auth | Speed | Binary safe |
-|---|---|---|---|---|
-| BLE GATT (`FF02`) | any CoreBluetooth / Web Bluetooth host | Jieli RcspAuth | ~3&nbsp;s / label | no — see [the NUL scrub](/protocol/nul-scrub/) |
-| Classic SPP (RFCOMM ch&nbsp;1) | Linux / BlueZ | none | 0.06&nbsp;s / label | yes |
-
-Classic SPP needs no authentication at all: connect RFCOMM channel 1 and write
-TSPL. BLE needs the Jieli handshake first — see [Transports](/protocol/transports/).
-
-macOS cannot do the SPP path — `IOBluetooth` will not establish the channel
-and `/dev/cu.PM290` opens without ever linking. That is a macOS Bluetooth
-stack limitation, not the printer. The browser print app on this site uses
-Web Bluetooth, so it always takes the BLE path.
-
-## Origin
-
-This started inside [glyphcss](https://github.com/apresmoi/glyphcss) as "print
-a 3D ASCII render onto a sticker" — still the reference use case (see the
-[gallery](/gallery/)). The printer turned out to be a general-purpose
-1-bit thermal target, so it lives on its own. Nothing here depends on
-glyphcss — it takes bitmaps.
-
-## Credits
-
-[`merlinschumacher/nelko-p21-print`](https://github.com/merlinschumacher/nelko-p21-print)
-and `nelko-p21-capture` — prior work on a sibling Jieli printer that confirmed
-the TSPL2 subset and the dead USB port.
+This project began as printing a [glyphcss](https://github.com/apresmoi/glyphcss) render on a sticker. Its CLI takes bitmaps; its standalone website uses published glyphcss packages.

@@ -1,52 +1,38 @@
 ---
 title: Quickstart
-description: Print your first label — from the browser or from the CLI.
+description: Prepare a label and print over Classic Bluetooth.
 ---
 
-import { Tabs, TabItem } from "@astrojs/starlight/components";
+import { withBase } from "../../lib/base.js";
 
-## From the browser
+## Website
 
-No install. Open [the print app](/), drop in an image, and hit connect
-— it dithers to the printer's native 384-dot width and prints over Web
-Bluetooth, entirely client-side. Requires Chrome, Edge, or Opera (desktop or
-Android) — Web Bluetooth doesn't ship in Safari or Firefox.
+1. Pair PM290 in your system Bluetooth settings, turn it on, and close the phone's printer app.
+2. Open <a href={withBase("/")}>the print app</a> in a browser with Web Serial Bluetooth support.
+3. Load an image or create glyphcss artwork. Use **Scene** to combine shapes, WordArt, and imported models. Check the paper preview; it is the actual one-bit output.
+4. Select **connect**, choose the paired printer, then select **print**. **Save PNG** also works without a printer connection.
 
-## From the CLI
+Browser printing uses Classic SPP through Web Serial. Its job bytes match the captured phone references, but a physical browser print still needs validation. If Web Serial is unavailable, export PNG and use the CLI. See [Chrome's Bluetooth Serial documentation](https://developer.chrome.com/blog/serial-over-bluetooth).
 
-<Tabs>
-  <TabItem label="Build">
+### Compose a scene
+
+1. Select **Scene**, then add shapes, text, or a local model. Supported model formats are OBJ, GLB, glTF, and STL; select companion `.bin` files alongside a glTF file.
+2. Select an object in the list. Adjust its position, rotation, and scale in the controls. For text, choose a font, extrusion profile, and warp.
+3. Drag the paper to orbit the shared camera and scroll to zoom. Save or print the resulting one-bit preview.
+
+## macOS CLI
+
+Pair the printer and close the phone app first. Install Apple's command-line developer tools if needed. Allow `Pm290SPPHelper` Bluetooth access when prompted.
 
 ```sh
-git clone https://github.com/apresmoi/pm290
+git clone https://github.com/apresmoi/pm290.git
 cd pm290
 make
+./pm290 print test/fixtures/labelnize/card.png --dry
+./pm290 spp
+./pm290 print test/fixtures/labelnize/card.png
 ```
 
-  </TabItem>
-  <TabItem label="Scan + calibrate">
+The dry run writes `/tmp/pm290/last.pbm` without connecting. The `spp` command checks CONFIG without printing. Failed print jobs are never retried automatically.
 
-```sh
-./pm290 scan
-./pm290 calibrate                 # 384x240 test chart
-```
-
-  </TabItem>
-  <TabItem label="Print">
-
-```sh
-./pm290 print picture.png
-./pm290 print picture.png --dry   # raster only, no printing
-```
-
-  </TabItem>
-</Tabs>
-
-Piping ASCII art in works too:
-
-```sh
-echo "hello" | ./pm290 print -
-```
-
-See the [CLI reference](/reference/cli/) for every flag, and
-[Transports](/protocol/transports/) for choosing BLE vs. classic SPP.
+See the <a href={withBase("/reference/cli/")}>CLI reference</a> for image, text, and export options.

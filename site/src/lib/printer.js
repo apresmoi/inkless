@@ -1,244 +1,449 @@
-// Web Bluetooth transport + Jieli RcspAuth handshake orchestration.
-// DOM wiring (buttons, drag/drop, status UI) stays in the page — this module
-// only knows GATT services, characteristics, and the wire protocol.
+// Binary-safe PM290 transport over Bluetooth Classic SPP through Web Serial.
 
-import { jieliAuthResponse } from "./jl-auth.js";
-import { BYTES_PER_ROW } from "./raster.js";
+import { SppStatusStream, parseStatusNotification } from "./spp-status.js";
 
-export const SERVICE_ADVERTISED = 0xaf30;
-export const SERVICE_AE00 = 0xae00;
-export const CHAR_AE01 = 0xae01;
-export const CHAR_AE02 = 0xae02;
-export const SERVICE_FF00 = 0xff00;
-export const CHAR_FF01 = 0xff01;
-export const CHAR_FF02 = 0xff02;
+export { parseStatusNotification };
 
-export const ROW_PACE_MS = 8; // faster and only the first packet prints (see docs)
-const PASS = new TextEncoder().encode("pass");
+export const SPP_SERVICE_CLASS_ID = 0x1101;
+export const WRITE_CHUNK_BYTES = 512;
+export const WRITE_PACE_MS = 3;
 
-export function isWebBluetoothSupported() {
-  return typeof navigator !== "undefined" && "bluetooth" in navigator;
-}
+const CONFIG_QUERY = new TextEncoder().encode("CONFIG?\r\n");
 
-function concatBytes(...parts) {
-  const total = parts.reduce((n, p) => n + p.length, 0);
-  const out = new Uint8Array(total);
-  let offset = 0;
-  for (const p of parts) {
-    out.set(p, offset);
-    offset += p.length;
-  }
-  return out;
-}
-
-function bytesEqual(a, b) {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
-  return true;
+export function isWebSerialSupported() {
+  return typeof navigator !== "undefined" &&
+    typeof navigator.serial?.requestPort === "function";
 }
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function dataViewToBytes(view) {
-  return new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
+function abortError(signal) {
+  return signal?.reason instanceof Error ? signal.reason : new Error("printer: operation cancelled");
 }
 
-// Queues characteristicvaluechanged notifications so handshake/print code can
-// `await` the next frame instead of juggling event listeners inline.
-class NotifyQueue {
-  constructor(characteristic) {
-    this.characteristic = characteristic;
-    this.queue = [];
-    this.waiters = [];
-    this.onValue = (event) => {
-      const value = dataViewToBytes(event.target.value).slice();
-      if (this.waiters.length) this.waiters.shift()(value);
-      else this.queue.push(value);
+function waitBounded(promise, timeoutMs, label, signal) {
+  if (signal?.aborted) return Promise.reject(abortError(signal));
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const finish = (callback, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+      callback(value);
     };
-  }
+    const timer = setTimeout(
+      () => finish(reject, new Error(`printer: ${label} timed out`)),
+      Math.max(0, timeoutMs),
+    );
+    const onAbort = () => finish(reject, abortError(signal));
+    signal?.addEventListener("abort", onAbort, { once: true });
+    Promise.resolve(promise).then(
+      (value) => finish(resolve, value),
+      (error) => finish(reject, error),
+    );
+  });
+}
 
-  async start() {
-    this.characteristic.addEventListener("characteristicvaluechanged", this.onValue);
-    await this.characteristic.startNotifications();
-  }
-
-  async stop() {
-    try {
-      await this.characteristic.stopNotifications();
-    } catch {
-      // device may already be gone — either way there is nothing left to tear down
-    }
-    this.characteristic.removeEventListener("characteristicvaluechanged", this.onValue);
-  }
-
-  next(timeoutMs = 8000) {
-    if (this.queue.length) return Promise.resolve(this.queue.shift());
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        const idx = this.waiters.indexOf(wrapped);
-        if (idx >= 0) this.waiters.splice(idx, 1);
-        reject(new Error("printer: notification timed out"));
-      }, timeoutMs);
-      const wrapped = (value) => {
-        clearTimeout(timer);
+function waitCancelable(promise, signal) {
+  if (signal.aborted) return Promise.reject(abortError(signal));
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      signal.removeEventListener("abort", onAbort);
+      reject(abortError(signal));
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+    Promise.resolve(promise).then(
+      (value) => {
+        signal.removeEventListener("abort", onAbort);
         resolve(value);
-      };
-      this.waiters.push(wrapped);
-    });
-  }
+      },
+      (error) => {
+        signal.removeEventListener("abort", onAbort);
+        reject(error);
+      },
+    );
+  });
 }
 
-async function writeNoResponse(characteristic, bytes) {
-  if (characteristic.writeValueWithoutResponse) {
-    await characteristic.writeValueWithoutResponse(bytes);
-  } else {
-    await characteristic.writeValue(bytes);
+function concatBytes(parts) {
+  const normalized = parts.map((part) => part instanceof Uint8Array ? part : new Uint8Array(part));
+  const output = new Uint8Array(normalized.reduce((total, part) => total + part.byteLength, 0));
+  let offset = 0;
+  for (const part of normalized) {
+    output.set(part, offset);
+    offset += part.byteLength;
   }
-}
-
-// f0 00 <big-endian len+2> after a BITMAP write; 63 00 marks print-complete.
-export function parseStatusNotification(bytes) {
-  if (bytes.length >= 4 && bytes[0] === 0xf0 && bytes[1] === 0x00) {
-    return { type: "ack", byteLength: (bytes[2] << 8) | bytes[3] };
-  }
-  if (bytes.length >= 2 && bytes[0] === 0x63 && bytes[1] === 0x00) {
-    return { type: "complete" };
-  }
-  return { type: "unknown", bytes };
+  return output;
 }
 
 export class Printer {
-  constructor() {
-    this.device = null;
-    this.server = null;
-    this.ae01 = null;
-    this.ff02 = null;
-    this.ae02Queue = null;
-    this.ff01Queue = null;
+  constructor({
+    openTimeoutMs = 10000,
+    configTimeoutMs = 6000,
+    completionTimeoutMs = 30000,
+    cleanupTimeoutMs = 1000,
+    paceMs = WRITE_PACE_MS,
+  } = {}) {
+    this.port = null;
+    this.reader = null;
+    this.writer = null;
+    this.readLoop = null;
+    this.statusStream = null;
+    this._ready = false;
+    this._operation = null;
+    this._sessionId = 0;
+    this._openTimeoutMs = openTimeoutMs;
+    this._configTimeoutMs = configTimeoutMs;
+    this._completionTimeoutMs = completionTimeoutMs;
+    this._cleanupTimeoutMs = cleanupTimeoutMs;
+    this._paceMs = paceMs;
+    this._connectionStatus = () => {};
+    this._protocolStatus = () => {};
   }
 
   get connected() {
-    return !!this.server && this.server.connected;
+    return !!(
+      this._ready &&
+      this.port &&
+      this.port.connected !== false &&
+      this.port.readable &&
+      this.port.writable
+    );
+  }
+
+  get busy() {
+    return this._operation !== null;
+  }
+
+  _beginOperation(name) {
+    if (this.busy) throw new Error(`printer: busy (${this._operation.name})`);
+    const operation = { name, controller: new AbortController() };
+    this._operation = operation;
+    return operation;
+  }
+
+  _endOperation(operation) {
+    if (this._operation === operation) this._operation = null;
+  }
+
+  _assertSession(sessionId, port) {
+    if (
+      sessionId !== this._sessionId ||
+      port !== this.port ||
+      port.connected === false ||
+      !port.readable ||
+      !port.writable
+    ) {
+      throw new Error("printer: disconnected");
+    }
+  }
+
+  async _read(sessionId, port, reader, stream, onDisconnect) {
+    let failure = null;
+    try {
+      while (sessionId === this._sessionId) {
+        const { value, done } = await reader.read();
+        if (done) throw new Error("printer: serial input closed");
+        if (value?.byteLength) {
+          for (const event of stream.feed(value)) {
+            if (event.type === "ack") this._protocolStatus(`printer ack: ${event.byteLength} bytes`);
+            else if (event.type === "progress") this._protocolStatus("printer progress");
+          }
+        }
+      }
+    } catch (error) {
+      failure = error instanceof Error ? error : new Error(String(error));
+    } finally {
+      try { reader.releaseLock(); } catch {}
+      if (sessionId === this._sessionId) {
+        const disconnectError = failure ?? new Error("printer: disconnected");
+        this._operation?.controller.abort(disconnectError);
+        const cleanupSessionId = ++this._sessionId;
+        this._ready = false;
+        this.reader = null;
+        stream.fail(disconnectError);
+        try {
+          if (this.writer) {
+            await waitBounded(
+              this.writer.abort(disconnectError),
+              this._cleanupTimeoutMs,
+              "writer abort",
+            );
+          }
+        } catch {}
+        if (cleanupSessionId === this._sessionId) onDisconnect("disconnected");
+        if (cleanupSessionId === this._sessionId || this.port !== port) {
+          try { await waitBounded(port.close(), this._cleanupTimeoutMs, "port close"); } catch {}
+        }
+        if (cleanupSessionId === this._sessionId && this.port === port) this.port = null;
+        if (cleanupSessionId === this._sessionId && this.statusStream === stream) {
+          this.statusStream = null;
+        }
+      }
+    }
+  }
+
+  async _write(bytes, sessionId, port, timeoutMs, signal) {
+    this._assertSession(sessionId, port);
+    const writer = port.writable.getWriter();
+    this.writer = writer;
+    let activeWrite = null;
+    try {
+      activeWrite = Promise.resolve(writer.write(bytes));
+      await waitBounded(activeWrite, timeoutMs, "serial write", signal);
+      activeWrite = null;
+      this._assertSession(sessionId, port);
+    } catch (error) {
+      try {
+        await waitBounded(writer.abort(error), this._cleanupTimeoutMs, "writer abort");
+      } catch {}
+      throw error;
+    } finally {
+      if (activeWrite) {
+        activeWrite.catch(() => {}).then(async () => {
+          try { writer.releaseLock(); } catch {}
+          if (this.writer === writer) this.writer = null;
+          if (this.port !== port) {
+            try { await port.close(); } catch {}
+          }
+        });
+      } else {
+        if (this.writer === writer) this.writer = null;
+        writer.releaseLock();
+      }
+    }
+  }
+
+  async _writeJob(bytes, sessionId, port, onStatus, deadline, signal) {
+    this._assertSession(sessionId, port);
+    const writer = port.writable.getWriter();
+    this.writer = writer;
+    let written = 0;
+    let activeWrite = null;
+    try {
+      while (written < bytes.byteLength) {
+        this._assertSession(sessionId, port);
+        const count = Math.min(WRITE_CHUNK_BYTES, bytes.byteLength - written);
+        activeWrite = Promise.resolve(
+          writer.write(bytes.subarray(written, written + count)),
+        );
+        await waitBounded(
+          activeWrite,
+          deadline - Date.now(),
+          "print completion",
+          signal,
+        );
+        activeWrite = null;
+        written += count;
+        this._assertSession(sessionId, port);
+        onStatus(`sending ${written}/${bytes.byteLength} bytes`);
+        if (written < bytes.byteLength) {
+          await waitBounded(
+            sleep(this._paceMs),
+            deadline - Date.now(),
+            "print completion",
+            signal,
+          );
+        }
+      }
+      return written;
+    } catch (error) {
+      try {
+        await waitBounded(writer.abort(error), this._cleanupTimeoutMs, "writer abort");
+      } catch {}
+      throw error;
+    } finally {
+      if (activeWrite) {
+        activeWrite.catch(() => {}).then(async () => {
+          try { writer.releaseLock(); } catch {}
+          if (this.writer === writer) this.writer = null;
+          if (this.port !== port) {
+            try { await port.close(); } catch {}
+          }
+        });
+      } else {
+        if (this.writer === writer) this.writer = null;
+        writer.releaseLock();
+      }
+    }
+  }
+
+  async _teardown() {
+    this._sessionId++;
+    this._ready = false;
+    const port = this.port;
+    const reader = this.reader;
+    const writer = this.writer;
+    const readLoop = this.readLoop;
+    const stream = this.statusStream;
+    this.port = null;
+    this.reader = null;
+    this.writer = null;
+    this.readLoop = null;
+    this.statusStream = null;
+    stream?.fail(new Error("printer: disconnected"));
+    try {
+      if (writer) {
+        await waitBounded(
+          writer.abort(new Error("printer: disconnected")),
+          this._cleanupTimeoutMs,
+          "writer abort",
+        );
+      }
+    } catch {}
+    try {
+      if (reader) await waitBounded(reader.cancel(), this._cleanupTimeoutMs, "reader cancel");
+    } catch {}
+    try {
+      if (readLoop) await waitBounded(readLoop, this._cleanupTimeoutMs, "reader close");
+    } catch {}
+    try {
+      if (port) await waitBounded(port.close(), this._cleanupTimeoutMs, "port close");
+    } catch {}
   }
 
   /** @param {(msg: string) => void} [onStatus] */
   async connect(onStatus = () => {}) {
-    if (!isWebBluetoothSupported()) {
-      throw new Error("Web Bluetooth is not available in this browser");
-    }
+    const operation = this._beginOperation("connecting");
+    let selectedPort = null;
+    let sessionId = null;
+    try {
+      if (!isWebSerialSupported()) {
+        throw new Error("Web Serial with Bluetooth Classic is not available in this browser");
+      }
+      await this._teardown();
+      sessionId = ++this._sessionId;
+      this._connectionStatus = onStatus;
+      this._protocolStatus = onStatus;
+      onStatus("requesting paired printer…");
+      const choicePromise = navigator.serial.requestPort({
+        filters: [{ bluetoothServiceClassId: SPP_SERVICE_CLASS_ID }],
+      });
+      try {
+        selectedPort = await waitCancelable(choicePromise, operation.controller.signal);
+      } catch (error) {
+        choicePromise.then(async (latePort) => {
+          if (this.port !== latePort) {
+            try { await latePort.close(); } catch {}
+          }
+        }, () => {});
+        throw error;
+      }
+      if (operation.controller.signal.aborted || sessionId !== this._sessionId) {
+        throw abortError(operation.controller.signal);
+      }
+      this.port = selectedPort;
+      onStatus("opening Bluetooth serial port…");
+      const openPromise = selectedPort.open({ baudRate: 9600 });
+      try {
+        await waitBounded(
+          openPromise,
+          this._openTimeoutMs,
+          "serial open",
+          operation.controller.signal,
+        );
+      } catch (error) {
+        // Web Serial has no open cancellation primitive. Close this exact stale
+        // port if a late open eventually resolves.
+        openPromise.then(async () => {
+          if (this.port !== selectedPort) {
+            try { await selectedPort.close(); } catch {}
+          }
+        }, () => {});
+        throw error;
+      }
+      this._assertSession(sessionId, selectedPort);
 
-    onStatus("requesting device…");
-    this.device = await navigator.bluetooth.requestDevice({
-      filters: [{ services: [SERVICE_ADVERTISED] }],
-      optionalServices: [SERVICE_AE00, SERVICE_FF00],
-    });
-    this.device.addEventListener("gattserverdisconnected", () => {
-      onStatus("disconnected");
-      this.server = null;
-    });
+      const stream = new SppStatusStream();
+      const reader = selectedPort.readable.getReader();
+      this.statusStream = stream;
+      this.reader = reader;
+      this.readLoop = this._read(sessionId, selectedPort, reader, stream, onStatus);
 
-    onStatus(`connecting to ${this.device.name || this.device.id}…`);
-    this.server = await this.device.gatt.connect();
-
-    const ae00 = await this.server.getPrimaryService(SERVICE_AE00);
-    this.ae01 = await ae00.getCharacteristic(CHAR_AE01);
-    const ae02 = await ae00.getCharacteristic(CHAR_AE02);
-    this.ae02Queue = new NotifyQueue(ae02);
-    await this.ae02Queue.start();
-
-    onStatus("authenticating…");
-    await this.authenticate();
-
-    const ff00 = await this.server.getPrimaryService(SERVICE_FF00);
-    this.ff02 = await ff00.getCharacteristic(CHAR_FF02);
-    const ff01 = await ff00.getCharacteristic(CHAR_FF01);
-    this.ff01Queue = new NotifyQueue(ff01);
-    await this.ff01Queue.start();
-
-    onStatus("connected");
-  }
-
-  async authenticate() {
-    const random = crypto.getRandomValues(new Uint8Array(16));
-    await writeNoResponse(this.ae01, concatBytes(Uint8Array.of(0x00), random));
-
-    const step1 = await this.ae02Queue.next();
-    if (step1[0] !== 0x01) {
-      throw new Error(`auth: expected step 0x01, got 0x${(step1[0] ?? 0).toString(16)}`);
-    }
-
-    await writeNoResponse(this.ae01, concatBytes(Uint8Array.of(0x02), PASS));
-
-    const step2 = await this.ae02Queue.next();
-    if (step2[0] !== 0x00) {
-      throw new Error(`auth: expected challenge 0x00, got 0x${(step2[0] ?? 0).toString(16)}`);
-    }
-    const challenge = step2.slice(1, 17);
-    if (challenge.length !== 16) throw new Error("auth: challenge was not 16 bytes");
-
-    const response = jieliAuthResponse(challenge);
-    if (!(response instanceof Uint8Array) || response.length !== 16) {
-      throw new Error("auth: jieliAuthResponse must return a 16-byte Uint8Array");
-    }
-    await writeNoResponse(this.ae01, concatBytes(Uint8Array.of(0x01), response));
-
-    const step3 = await this.ae02Queue.next();
-    if (step3[0] !== 0x02 || !bytesEqual(step3.slice(1, 5), PASS)) {
-      throw new Error("auth: unlock rejected");
+      onStatus("checking printer…");
+      const mark = stream.mark();
+      const configDeadline = Date.now() + this._configTimeoutMs;
+      await this._write(
+        CONFIG_QUERY,
+        sessionId,
+        selectedPort,
+        configDeadline - Date.now(),
+        operation.controller.signal,
+      );
+      await stream.waitFor("config", mark, Math.max(0, configDeadline - Date.now()));
+      this._assertSession(sessionId, selectedPort);
+      this._ready = true;
+      onStatus("connected");
+    } catch (error) {
+      const ownsSession = sessionId === this._sessionId;
+      const ownsPort = ownsSession && this.port === selectedPort;
+      if (ownsSession) await this._teardown();
+      if (selectedPort && !ownsPort && this.port !== selectedPort) {
+        try {
+          await waitBounded(selectedPort.close(), this._cleanupTimeoutMs, "port close");
+        } catch {}
+      }
+      throw error;
+    } finally {
+      this._endOperation(operation);
     }
   }
 
   /** @param {(msg: string) => void} [onStatus] */
   async print(job, onStatus = () => {}) {
-    if (!this.connected || !this.ff02) throw new Error("printer: not connected");
-    const { header, payload, trailer } = job;
-
-    onStatus("sending job header…");
-    await writeNoResponse(this.ff02, header);
-
-    const total = Math.ceil(payload.length / BYTES_PER_ROW);
-    for (let row = 0; row < total; row++) {
-      const start = row * BYTES_PER_ROW;
-      const chunk = payload.subarray(start, start + BYTES_PER_ROW);
-      await writeNoResponse(this.ff02, chunk);
-      await sleep(ROW_PACE_MS);
-      if (row % 20 === 0 || row === total - 1) {
-        onStatus(`printing row ${row + 1}/${total}`);
+    const operation = this._beginOperation("printing");
+    let started = false;
+    let sessionId = null;
+    let port = null;
+    try {
+      if (!this.connected) throw new Error("printer: not connected");
+      this._protocolStatus = onStatus;
+      const bytes = concatBytes([job?.header ?? [], job?.payload ?? [], job?.trailer ?? []]);
+      if (bytes.byteLength === 0) throw new Error("printer: empty job");
+      sessionId = this._sessionId;
+      port = this.port;
+      const stream = this.statusStream;
+      const mark = stream.mark();
+      const deadline = Date.now() + this._completionTimeoutMs;
+      started = true;
+      const written = await this._writeJob(
+        bytes,
+        sessionId,
+        port,
+        onStatus,
+        deadline,
+        operation.controller.signal,
+      );
+      if (written !== bytes.byteLength) throw new Error("printer: incomplete serial write");
+      this._assertSession(sessionId, port);
+      onStatus("waiting for printer…");
+      await stream.waitFor("complete", mark, Math.max(0, deadline - Date.now()));
+      this._assertSession(sessionId, port);
+      onStatus("print complete");
+      return true;
+    } catch (error) {
+      if (started && sessionId === this._sessionId && port === this.port) {
+        await this._teardown();
       }
+      throw error;
+    } finally {
+      this._protocolStatus = this._connectionStatus;
+      this._endOperation(operation);
     }
-
-    onStatus("sending trailer…");
-    await writeNoResponse(this.ff02, trailer);
-
-    onStatus("waiting for printer…");
-    const deadline = Date.now() + 15000;
-    let sawComplete = false;
-    while (!sawComplete) {
-      const remaining = deadline - Date.now();
-      if (remaining <= 0) break;
-      let frame;
-      try {
-        frame = await this.ff01Queue.next(remaining);
-      } catch {
-        break;
-      }
-      const status = parseStatusNotification(frame);
-      if (status.type === "ack") onStatus(`printer ack: ${status.byteLength} bytes`);
-      else if (status.type === "complete") {
-        onStatus("print complete");
-        sawComplete = true;
-      }
-    }
-    if (!sawComplete) onStatus("no print-complete notification seen — check the printer");
-    return sawComplete;
   }
 
   async disconnect() {
-    if (this.ae02Queue) await this.ae02Queue.stop();
-    if (this.ff01Queue) await this.ff01Queue.stop();
-    if (this.device?.gatt?.connected) this.device.gatt.disconnect();
-    this.server = null;
+    if (this._operation?.name === "disconnecting") return;
+    this._operation?.controller.abort(new Error("printer: disconnected"));
+    const operation = { name: "disconnecting", controller: new AbortController() };
+    this._operation = operation;
+    try {
+      await this._teardown();
+    } finally {
+      this._endOperation(operation);
+    }
   }
 }

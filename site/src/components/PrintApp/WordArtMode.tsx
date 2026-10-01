@@ -42,6 +42,7 @@ export function useWordArtFont(): WordArtFontState {
   useEffect(() => {
     let cancelled = false;
     const gen = ++genRef.current;
+    setFont(null);
     setStatus(`loading ${entry.family}…`);
     loadGoogleFont(entry)
       .then((parsed) => {
@@ -67,11 +68,14 @@ export function useWordArtFont(): WordArtFontState {
   const pickFamily = useCallback((family: string) => {
     const wanted = family.trim().toLowerCase();
     if (!wanted) return;
-    if (wanted === entry.family.toLowerCase()) return;
+    if (wanted === entry.family.toLowerCase() && font) return;
     const match = catalog.find((f) => f.family.toLowerCase() === wanted);
-    if (match) setEntry(match);
-    else if (wanted === "roboto") setEntry(ROBOTO_FONT_ENTRY);
-  }, [catalog, entry.family]);
+    const next = match ?? (wanted === "roboto" ? ROBOTO_FONT_ENTRY : null);
+    setFont(null);
+    genRef.current += 1;
+    if (next) setEntry({ ...next });
+    else setStatus(`Unknown font: ${family.trim()}`);
+  }, [catalog, entry.family, font]);
 
   return { entry, font, catalog, status, pickFamily };
 }
@@ -146,18 +150,8 @@ export interface WordArtStageProps extends WordArtState {
   readonly containerRef: (el: HTMLDivElement | null) => void;
 }
 
-// The glyphcss scene is the RASTER ENGINE, not a view (user feedback: "one
-// render surface, not two" — PaperStage.tsx is the ONLY visible preview now).
-// The host is visually offscreen (.pm-engine — position:fixed, far off-canvas,
-// NOT display:none, so it still lays out/paints and useGlyphOutputSync still
-// sees its <pre> mutate) and has no pointer handlers of its own; drag now
-// happens on the paper (PrintApp.tsx's onPaperPointerMove), which drives the
-// SAME turn/tilt state this component's <GlyphMesh rotation> reads.
-//
-// Text mesh is Z-up (world Z = letter height, world Y = letter width — see
-// AGENTS.md's @glyphcss/fonts section), so the camera needs `rotX={90}` for
-// the vertical axis to read on screen; the MESH rotates (turn/tilt) rather
-// than the camera, exactly mirroring WordArtWorkbench's own Stage.
+// Render offscreen for the shared paper preview. Font meshes use Y for letter
+// width and Z for height; the front camera therefore needs rotX=90.
 export function WordArtStage({ font, text, size, depth, turn, tilt, renderMode, glyphPalette, containerRef }: WordArtStageProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [zoom, setZoom] = useState(3);
@@ -193,6 +187,7 @@ export function WordArtStage({ font, text, size, depth, turn, tilt, renderMode, 
     <div className="pm-engine" ref={setRefs} aria-hidden="true">
       <GlyphOrthographicCamera rotX={90} rotY={0} zoom={zoom}>
         <GlyphScene
+          useColors={false}
           autoSize
           mode={renderMode}
           glyphPalette={glyphPalette}
