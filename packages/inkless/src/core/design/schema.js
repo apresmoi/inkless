@@ -112,16 +112,16 @@ export function pageDots(design, page) {
 /** An example used by docs, tests and the console's "new label". */
 export const EXAMPLE_DESIGN = normalizeDesign({
   version: 1,
-  title: "Smoked paprika",
+  title: "Parts bin",
   printer: "pm290",
   size: { widthMm: 48, heightMm: 30 },
   pages: [{
     id: "page-1",
     elements: [
-      { id: "title", type: "text", x: 3, y: 3, w: 30, h: 9, text: "SMOKED\nPAPRIKA", font: "sans", weight: 700 },
-      { id: "sub", type: "text", x: 3, y: 13, w: 30, h: 3, text: "pimentón de la vera", font: "mono", sizePt: 7 },
+      { id: "title", type: "text", x: 3, y: 3, w: 30, h: 9, text: "M3 SCREWS\n12 MM", font: "sans", weight: 700 },
+      { id: "sub", type: "text", x: 3, y: 13, w: 30, h: 3, text: "socket head · stainless", font: "mono", sizePt: 7 },
       { id: "rule", type: "shape", shape: "line", x: 3, y: 17, w: 42, h: 0, strokeMm: 0.3 },
-      { id: "date", type: "text", x: 3, y: 19, w: 26, h: 7, text: "OPENED\n05 DEC 2026", font: "mono", weight: 700 },
+      { id: "date", type: "text", x: 3, y: 19, w: 26, h: 7, text: "BIN 07\nSHELF B", font: "mono", weight: 700 },
       { id: "qr", type: "qr", x: 37, y: 19, w: 8, h: 8, value: "https://github.com/apresmoi/inkless" },
     ],
   }],

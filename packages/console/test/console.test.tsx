@@ -115,26 +115,26 @@ describe("agent session", () => {
     expect(screen.getByText("Made a label.")).toBeTruthy();
     await waitFor(() => expect((screen.getByRole("textbox", { name: "Label name" }) as HTMLInputElement).value).toBe("From the agent"));
 
-    fireEvent.click(layers().getByText("SMOKED PAPRIKA"));
+    fireEvent.click(layers().getByText("M3 SCREWS 12 MM"));
     act(() => remote({ ...EXAMPLE_DESIGN, title: "Agent changed it", pages: [{ ...EXAMPLE_DESIGN.pages[0], elements: EXAMPLE_DESIGN.pages[0].elements.map((el) => (el.id === "title" ? { ...el, x: 9 } : el)) }] }, 2));
-    expect(layers().getByRole("option", { selected: true }).textContent).toContain("SMOKED PAPRIKA");
+    expect(layers().getByRole("option", { selected: true }).textContent).toContain("M3 SCREWS 12 MM");
     expect(screen.getByText("Claude Code · changed")).toBeTruthy();
     await act(async () => { vi.advanceTimersByTime(400); });
     expect(connection.pushDesign).not.toHaveBeenCalled();
 
-    fireEvent.change(screen.getByRole("textbox", { name: "Text" }), { target: { value: "SWEET PAPRIKA" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Text" }), { target: { value: "M4 SCREWS" } });
     await act(async () => { vi.advanceTimersByTime(400); });
     expect(connection.pushDesign).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(connection.pushDesign!).mock.calls[0][0].pages[0].elements.find((el) => el.id === "title")).toMatchObject({ text: "SWEET PAPRIKA", x: 9 });
+    expect(vi.mocked(connection.pushDesign!).mock.calls[0][0].pages[0].elements.find((el) => el.id === "title")).toMatchObject({ text: "M4 SCREWS", x: 9 });
 
     fireEvent.change(screen.getByRole("textbox", { name: "Message" }), { target: { value: "Bigger date please" } });
     fireEvent.submit(screen.getByRole("textbox", { name: "Message" }));
     expect(connection.sendMessage).toHaveBeenCalledWith("Bigger date please");
 
-    fireEvent.change(screen.getByRole("textbox", { name: "Text" }), { target: { value: "HOT PAPRIKA" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Text" }), { target: { value: "M5 SCREWS" } });
     fireEvent.click(screen.getByRole("button", { name: "Approve & print" }));
     await waitFor(() => expect(connection.approve).toHaveBeenCalledWith({ print: true }));
-    expect(vi.mocked(connection.pushDesign!).mock.lastCall![0].pages[0].elements[0]).toMatchObject({ text: "HOT PAPRIKA" });
+    expect(vi.mocked(connection.pushDesign!).mock.lastCall![0].pages[0].elements[0]).toMatchObject({ text: "M5 SCREWS" });
     act(() => store.set({ session: { ...store.get().session!, status: "printing" } }));
     expect((screen.getByRole("button", { name: "Printing…" }) as HTMLButtonElement).disabled).toBe(true);
     vi.useRealTimers();

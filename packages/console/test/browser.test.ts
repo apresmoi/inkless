@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { normalizeDesign } from "inkless";
 import { createBrowserConnection, type Serial } from "../src/connections/browser";
 
@@ -51,6 +51,30 @@ describe("browser connection", () => {
     await c.disconnect();
     expect(fake.port.closed).toBe(true);
     expect(c.getState().printer.status).toBe("disconnected");
+  });
+
+  it("retries a hung open once, then explains what to do", async () => {
+    vi.useFakeTimers();
+    try {
+      const fake = fakePrinter();
+      let opens = 0;
+      fake.port.open = async function (options) { opens += 1; if (opens === 1) return new Promise<void>(() => {}); this.opened = options; };
+      const c = createBrowserConnection(fake.serial, noCanvas);
+      const connecting = c.connect("hp6").catch(() => {});
+      await vi.advanceTimersByTimeAsync(11000);
+      expect(opens).toBe(2);
+      await vi.advanceTimersByTimeAsync(30000);
+      await connecting;
+
+      const stuck = fakePrinter();
+      stuck.port.open = () => new Promise<void>(() => {});
+      const d = createBrowserConnection(stuck.serial, noCanvas);
+      const failed = expect(d.connect("hp6")).rejects.toThrow(/HP6-C did not answer/);
+      await vi.advanceTimersByTimeAsync(25000);
+      await failed;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("prints every page as its own job and waits for each to finish", async () => {

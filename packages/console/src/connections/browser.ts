@@ -60,6 +60,27 @@ export function createBrowserConnection(
     throw error;
   }
 
+  /**
+   * Some printers (the HP6-C) only accept the serial channel once a lower-level
+   * Bluetooth link is up, which the browser cannot request. The first, failed
+   * attempt usually brings that link up, so one retry fixes most hangs.
+   */
+  async function openPort(port: SerialPort, printerId: string, status: (message: string) => void) {
+    try {
+      await withTimeout(port.open({ baudRate: 9600 }), OPEN_MS, "Opening the printer");
+    } catch {
+      status("No answer yet, trying once more");
+      await withTimeout(Promise.resolve(port.close?.()), CLEANUP_MS, "closing").catch(() => {});
+      try {
+        await withTimeout(port.open({ baudRate: 9600 }), OPEN_MS, "Opening the printer");
+      } catch {
+        throw new Error(printerId === "hp6"
+          ? "The HP6-C did not answer. Turn it off and on, connect it once in your computer's Bluetooth settings, then try again."
+          : "The printer did not answer. Check it is on and that its phone app is closed, then try again.");
+      }
+    }
+  }
+
   const connection: Connection = {
     kind: "browser",
     getState: store.get,
@@ -71,7 +92,7 @@ export function createBrowserConnection(
       try {
         const port = await serial.requestPort({ filters: [{ bluetoothServiceClassId: SPP_SERVICE }] });
         store.setPrinter({ status: "connecting", message: "Opening the Bluetooth port" });
-        await withTimeout(port.open({ baudRate: 9600 }), OPEN_MS, "Opening the printer");
+        await openPort(port, printerId, (message) => store.setPrinter({ message }));
         if (!port.readable || !port.writable) throw new Error("The printer port did not open");
         const reader = port.readable.getReader();
         const writer = port.writable.getWriter();

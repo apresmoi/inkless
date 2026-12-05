@@ -13,14 +13,14 @@ const tools = [
   { label: "Line", icon: "M3 10h14" },
 ];
 const layers = [
-  { icon: "T", name: "Smoked paprika", note: "26 pt", on: true },
-  { icon: "T", name: "Pimentón de la Vera", note: "9 pt" },
-  { icon: "T", name: "Opened date", note: "8 pt" },
+  { icon: "T", name: "M3 screws", note: "26 pt", on: true },
+  { icon: "T", name: "Socket head", note: "9 pt" },
+  { icon: "T", name: "Bin number", note: "8 pt" },
   { icon: "▣", name: "QR to the recipe", note: "" },
   { icon: "─", name: "Rule", note: "" },
 ];
 ---
-<figure class="shot" role="img" aria-label="The inkless console: a 48 by 30 mm spice jar label on a green cutting mat, with layers on the left and a chat with Claude Code on the right.">
+<figure class="shot" role="img" aria-label="The inkless console: a 48 by 30 mm parts bin label on a green cutting mat, with layers on the left and a chat with Claude Code on the right.">
   <div class="shot__top">
     <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="4" width="26" height="8" rx="2" fill="#f4f4f5"/><rect x="6" y="8" width="20" height="2.5" rx="1" fill="#111214"/><path d="M8.5 10.5h15v17l-2.5-2-2.5 2-2.5-2-2.5 2-2.5-2-2.5 2v-17z" fill="#fff"/><rect x="13" y="15" width="2" height="2" fill="#ff5a1f"/><rect x="17" y="15" width="2" height="2" fill="#ff5a1f"/></svg>
     <div class="shot__tabs"><span class="on">Label</span><span>Image</span><span>Blueprint</span></div>
@@ -50,12 +50,12 @@ const layers = [
       <div class="shot__stage">
         <span class="shot__dim">48 mm · 384 dots</span>
         <div class="label paper">
-          <div class="label__title">SMOKED<br />PAPRIKA</div>
+          <div class="label__title">M3 SCREWS<br />12 MM</div>
           <div class="label__sel" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
           <span class="tag tag--you">You · resizing</span>
-          <div class="label__sub">pimentón de la vera · dulce</div>
+          <div class="label__sub">socket head · stainless</div>
           <div class="label__rule"></div>
-          <div class="label__date"><b>OPENED</b><span>05 DEC 2026</span><small>best before 06/27</small></div>
+          <div class="label__date"><b>BIN 07</b><span>SHELF B</span><small>100 pcs</small></div>
           <QrCode class="label__qr" value={github} />
           <span class="tag tag--agent">Claude · added QR</span>
         </div>
@@ -65,7 +65,7 @@ const layers = [
 
     <aside class="shot__side shot__side--right">
       <h4>With your agent</h4>
-      <div class="msg"><p class="who">Claude Code</p>Made a label for the paprika jar: 48 × 30 mm on the PM290. Want the date bigger?</div>
+      <div class="msg"><p class="who">Claude Code</p>Made a label for the M3 screw bin: 48 × 30 mm on the PM290. Want the bin number bigger?</div>
       <p class="event">you resized the title 22 → 26 pt</p>
       <div class="msg msg--you"><p class="who">You</p>Add a QR to the recipe</div>
       <p class="event"><b>✓</b> Claude saw your changes</p>

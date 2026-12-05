@@ -51,7 +51,7 @@ with them. You push a design, they edit it, you read their edits, they approve.
 
 1. Push the design (starts a console and opens the browser the first time):
    `npx inkless console show label.json`
-2. Tell the user what you made: `npx inkless console say "Made a 48x30 spice label. Change anything you like, then press Approve."`
+2. Tell the user what you made: `npx inkless console say "Made a 48x30 parts bin label. Change anything you like, then press Approve."`
 3. Wait for them: `npx inkless console wait --timeout 600`
    It prints one JSON line: `{ "event", "rev", "status", "design", "messages" }`
    and exits 0 when the user approves, 2 on timeout (just wait again or ask).
@@ -74,7 +74,7 @@ Units are millimetres, origin top-left. `"version": 1` is required.
 ```json
 {
   "version": 1,
-  "title": "Smoked paprika",
+  "title": "Parts bin",
   "printer": "pm290",
   "size": { "widthMm": 48, "heightMm": 30 },
   "pages": [ { "id": "page-1", "elements": [ ... ] } ]
@@ -105,17 +105,17 @@ An image becomes black and white through `filter: { mode, ... }`:
 - Any mode: `level` 0 to 255, `brightness`, `contrast` (-255 to 255), `gamma`,
   `invert`, and `lineMm` (stroke width for edges and outline, default 0.25).
 
-### Example: spice jar label
+### Example: parts bin label
 
 ```json
 {
-  "version": 1, "title": "Smoked paprika", "printer": "pm290",
+  "version": 1, "title": "Parts bin", "printer": "pm290",
   "size": { "widthMm": 48, "heightMm": 30 },
   "pages": [{ "id": "p1", "elements": [
-    { "type": "text", "x": 3, "y": 3, "w": 42, "h": 10, "text": "SMOKED\nPAPRIKA", "font": "sans", "weight": 700 },
-    { "type": "text", "x": 3, "y": 14, "w": 42, "h": 3, "text": "pimenton de la vera", "font": "mono", "sizePt": 7 },
+    { "type": "text", "x": 3, "y": 3, "w": 42, "h": 10, "text": "M3 SCREWS\n12 MM", "font": "sans", "weight": 700 },
+    { "type": "text", "x": 3, "y": 14, "w": 42, "h": 3, "text": "socket head, stainless", "font": "mono", "sizePt": 7 },
     { "type": "shape", "shape": "line", "x": 3, "y": 18, "w": 42, "h": 0, "strokeMm": 0.3 },
-    { "type": "text", "x": 3, "y": 20, "w": 28, "h": 7, "text": "OPENED 05 DEC 2026", "font": "mono", "weight": 700 }
+    { "type": "text", "x": 3, "y": 20, "w": 28, "h": 7, "text": "BIN 07 SHELF B", "font": "mono", "weight": 700 }
   ]}]
 }
 ```
