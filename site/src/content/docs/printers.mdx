@@ -4,7 +4,7 @@ description: The printers inkless prints on, their paper, and how far each one i
 ---
 
 import { withBase } from "../../lib/base.js";
-import { AMAZON_DISCLOSURE, amazonSearch } from "../../lib/amazon.js";
+import { AMAZON_DISCLOSURE, PRINTER_ASINS, amazonProduct } from "../../lib/amazon.js";
 
 Both printers use Classic Bluetooth and need no app or account. Pair the printer in your Bluetooth settings and close its phone app first.
 
@@ -15,9 +15,9 @@ Both printers use Classic Bluetooth and need no app or account. Pair the printer
 | Dots | 384 wide, 8 per mm | 288 × 96 |
 | Terminal (macOS, Linux) | Prints | Prints |
 | Browser (Chrome, Edge) | Early, not yet tested on the printer | Early, not yet tested on the printer |
-| Find one | <a href={amazonSearch("PM290 thermal sticker printer")} rel="sponsored noopener nofollow">Amazon search</a> | <a href={amazonSearch("HP6-C label maker")} rel="sponsored noopener nofollow">Amazon search</a> |
+| Find one | <a href={amazonProduct(PRINTER_ASINS.pm290)} rel="sponsored noopener nofollow">On Amazon</a> | <a href={amazonProduct(PRINTER_ASINS.hp6)} rel="sponsored noopener nofollow">On Amazon</a> |
 
-The Amazon links are searches; check the model name before you buy. {AMAZON_DISCLOSURE}
+Sellers sell these printers under different brand names; check the model before you buy. {AMAZON_DISCLOSURE}
 
 ## PM290
 

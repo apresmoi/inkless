@@ -1,21 +1,29 @@
-name: CI
+name: Engine and CLI
 
-# Printing engine and CLI tests, on Linux. Docs and the website never start it.
+# Printing engine, design renderer, formats, blueprints and the inkless command.
+# Runs only when something those tests read changes; the website, docs and the
+# macOS helper never start it.
 on:
   pull_request:
     paths:
       - "packages/inkless/**"
+      - "!packages/inkless/native/macos/**"
+      - "skills/**"
       - "test/fixtures/**"
       - "package.json"
       - "package-lock.json"
+      - ".npmrc"
       - ".github/workflows/ci.yml"
   push:
     branches: [main]
     paths:
       - "packages/inkless/**"
+      - "!packages/inkless/native/macos/**"
+      - "skills/**"
       - "test/fixtures/**"
       - "package.json"
       - "package-lock.json"
+      - ".npmrc"
       - ".github/workflows/ci.yml"
   workflow_dispatch:
 
@@ -24,7 +32,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  node:
+  test:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -33,5 +41,6 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - run: npm test
+      # Only this package's dependencies: about ten packages, under a second.
+      - run: npm ci -w inkless
+      - run: npm test -w inkless
