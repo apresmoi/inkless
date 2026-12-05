@@ -22,7 +22,7 @@ const topLinks = [
   {
     href: withBase("/introduction"),
     label: "Docs",
-    active: ["/introduction", "/quickstart"].some((p) => pathname === p) || pathname.startsWith("/protocol") || pathname.startsWith("/reference"),
+    active: ["/introduction", "/quickstart", "/printers", "/add-a-printer"].some((p) => pathname === p) || pathname.startsWith("/protocol") || pathname.startsWith("/reference"),
   },
   { href: withBase("/gallery"), label: "Gallery", active: pathname.startsWith("/gallery") },
 ];

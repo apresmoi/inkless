@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>inkless mocks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --mat: #1e4a3b;
+    --mat-line: rgba(255, 255, 255, 0.07);
+    --mat-line-major: rgba(255, 255, 255, 0.16);
+    --panel: #f6f4ef;
+    --panel-2: #ecE8df;
+    --ink: #121212;
+    --muted: #6f6a60;
+    --line: #d9d4c8;
+    --accent: #ff5a1f;
+    --accent-soft: #ffe3d6;
+    --ok: #1f9d55;
+    --paper: #fffefa;
+    --sans: "Instrument Sans", -apple-system, system-ui, sans-serif;
+    --mono: "IBM Plex Mono", "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #d8d3c8; font-family: var(--sans); color: var(--ink); padding: 32px; }
+  .caption { width: 1280px; margin: 0 auto 10px; font: 500 13px var(--mono); color: #57524a; letter-spacing: .5px; }
+  .board {
+    width: 1280px; height: 800px; margin: 0 auto 48px; border-radius: 14px; overflow: hidden;
+    display: grid; grid-template-rows: 56px 1fr; background: var(--panel);
+    box-shadow: 0 30px 60px rgba(0,0,0,.22), 0 0 0 1px rgba(0,0,0,.08);
+  }
+
+  /* top bar */
+  .top { display: flex; align-items: center; gap: 18px; padding: 0 18px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  .logo { font: 700 19px var(--sans); letter-spacing: -.5px; display: flex; align-items: center; gap: 8px; }
+  .logo i { width: 18px; height: 18px; border-radius: 4px; background: var(--ink); position: relative; }
+  .logo i::after { content: ""; position: absolute; left: 4px; right: 4px; top: 8px; height: 2px; background: var(--accent); }
+  .tabs { display: flex; gap: 4px; margin-left: 10px; }
+  .tab { font: 500 13px var(--sans); padding: 7px 12px; border-radius: 8px; color: var(--muted); }
+  .tab.on { background: var(--ink); color: #fff; }
+  .spacer { flex: 1; }
+  .live { display: flex; align-items: center; gap: 8px; font: 500 12px var(--mono); padding: 6px 11px; border-radius: 999px; background: #e3f3e9; color: #14663a; }
+  .live b { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px rgba(31,157,85,.2); }
+  .printer { font: 500 12px var(--mono); padding: 6px 11px; border-radius: 8px; border: 1px solid var(--line); background: #fff; }
+  .printer span { color: var(--muted); }
+
+  .main { display: grid; min-height: 0; }
+  .label-main { grid-template-columns: 220px 1fr 330px; }
+  .bp-main { grid-template-columns: 1fr 1fr 300px; }
+
+  /* panels */
+  .side { background: var(--panel); border-right: 1px solid var(--line); padding: 16px; overflow: hidden; display: flex; flex-direction: column; gap: 18px; }
+  .side.right { border-right: 0; border-left: 1px solid var(--line); }
+  h4 { font: 600 11px var(--mono); letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+  .tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .tool { border: 1px solid var(--line); background: #fff; border-radius: 10px; height: 54px; display: grid; place-items: center; font: 500 11px var(--sans); color: var(--muted); gap: 0; padding-top: 6px; }
+  .tool svg { width: 18px; height: 18px; stroke: var(--ink); fill: none; stroke-width: 1.6; }
+  .tool.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); color: var(--ink); }
+  .layers { display: flex; flex-direction: column; gap: 2px; }
+  .layer { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 7px 8px; border-radius: 8px; }
+  .layer.sel { background: var(--accent-soft); }
+  .layer small { margin-left: auto; font: 11px var(--mono); color: var(--muted); }
+  .layer .ic { width: 16px; height: 16px; border-radius: 4px; background: var(--panel-2); font: 600 9px var(--mono); display: grid; place-items: center; }
+  .seg { display: flex; background: var(--panel-2); border-radius: 9px; padding: 3px; gap: 2px; }
+  .seg span { flex: 1; text-align: center; font: 500 12px var(--sans); padding: 6px 0; border-radius: 7px; color: var(--muted); }
+  .seg span.on { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.1); }
+  .row { display: flex; justify-content: space-between; align-items: center; font-size: 13px; padding: 6px 0; }
+  .row .v { font: 500 12px var(--mono); background: #fff; border: 1px solid var(--line); padding: 4px 8px; border-radius: 6px; }
+  .slider { height: 4px; border-radius: 2px; background: var(--line); position: relative; margin: 8px 0 4px; }
+  .slider::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--p); background: var(--ink); border-radius: 2px; }
+  .slider::after { content: ""; position: absolute; left: var(--p); top: -6px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: #fff; border: 2px solid var(--ink); }
+
+  /* cutting mat */
+  .mat {
+    position: relative; overflow: hidden; background-color: var(--mat);
+    background-image:
+      linear-gradient(var(--mat-line-major) 1px, transparent 1px),
+      linear-gradient(90deg, var(--mat-line-major) 1px, transparent 1px),
+      linear-gradient(var(--mat-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--mat-line) 1px, transparent 1px);
+    background-size: 80px 80px, 80px 80px, 8px 8px, 8px 8px;
+  }
+  .mat .ruler { position: absolute; left: 16px; top: 14px; font: 500 11px var(--mono); color: rgba(255,255,255,.6); }
+  .mat .zoom { position: absolute; right: 14px; bottom: 14px; display: flex; gap: 6px; }
+  .mat .zoom span { font: 500 12px var(--mono); color: #fff; background: rgba(0,0,0,.35); padding: 6px 10px; border-radius: 8px; }
+  .paper { background: var(--paper); box-shadow: 0 14px 28px rgba(0,0,0,.35); }
+
+  /* the designed label: 48 x 30 mm at 8 px/mm */
+  .label { position: absolute; left: 50%; top: 170px; width: 384px; height: 240px; margin-left: -192px; border-radius: 6px; }
+  .label .sel-box { position: absolute; left: 22px; top: 26px; width: 250px; height: 70px; border: 1.5px solid var(--accent); }
+  .label .sel-box i { position: absolute; width: 8px; height: 8px; background: #fff; border: 1.5px solid var(--accent); }
+  .label .dim { position: absolute; font: 500 11px var(--mono); color: rgba(255,255,255,.75); }
+  .tag-note { position: absolute; font: 600 11px var(--sans); background: var(--accent); color: #fff; padding: 4px 8px; border-radius: 6px; white-space: nowrap; }
+  .tag-note.you { background: #2b59ff; }
+
+  .fits { position: absolute; left: 24px; bottom: 22px; display: flex; gap: 14px; align-items: flex-end; }
+  .fit { background: rgba(0,0,0,.28); border-radius: 10px; padding: 10px; color: #fff; font: 500 11px var(--mono); display: flex; flex-direction: column; gap: 8px; }
+  .fit .warn { color: #ffc6ad; }
+
+  /* agent thread */
+  .thread { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; }
+  .msg { font-size: 13px; line-height: 1.45; padding: 10px 12px; border-radius: 12px; background: #fff; border: 1px solid var(--line); }
+  .msg .who { font: 600 11px var(--mono); color: var(--muted); margin-bottom: 4px; display: flex; gap: 6px; align-items: center; }
+  .msg.agent .who::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  .msg.you { background: #eef2ff; border-color: #d4dcff; }
+  .msg.you .who::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #2b59ff; }
+  .event { font: 500 11px var(--mono); color: var(--muted); display: flex; gap: 8px; align-items: center; }
+  .event::before { content: ""; flex: 0 0 14px; height: 1px; background: var(--line); }
+  .event b { color: var(--ok); font-weight: 600; }
+  .actions { display: flex; gap: 8px; }
+  .btn { flex: 1; text-align: center; font: 600 14px var(--sans); padding: 12px 0; border-radius: 10px; border: 1px solid var(--line); background: #fff; }
+  .btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .btn.primary::before { content: ""; width: 9px; height: 9px; border-radius: 2px; background: var(--accent); }
+  .input { border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 10px 12px; font-size: 13px; color: var(--muted); }
+
+  /* blueprint */
+  .view3d { position: relative; background: #f1eee7; border-right: 1px solid var(--line);
+    background-image: radial-gradient(#cfc9bc 1px, transparent 1px); background-size: 16px 16px; }
+  .view3d .hud { position: absolute; left: 16px; top: 14px; display: flex; gap: 6px; }
+  .chip { font: 500 11px var(--mono); padding: 5px 9px; border-radius: 7px; background: #fff; border: 1px solid var(--line); }
+  .chip.dark { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .view3d .legend { position: absolute; left: 16px; bottom: 16px; right: 16px; display: flex; gap: 10px; flex-wrap: wrap; }
+  .sheets { position: relative; overflow: hidden; }
+  .sheets .hud { position: absolute; left: 16px; top: 14px; right: 16px; display: flex; justify-content: space-between; color: #fff; font: 500 11px var(--mono); }
+  .strip { position: absolute; width: 192px; border-radius: 4px; }
+  .strip .num { position: absolute; font: 700 13px var(--mono); }
+  .strip .foot { position: absolute; left: 8px; right: 8px; bottom: 6px; display: flex; justify-content: space-between; font: 600 9px var(--mono); color: #333; }
+  .steps { display: flex; flex-direction: column; gap: 8px; }
+  .step { display: grid; grid-template-columns: 22px 1fr; gap: 8px; font-size: 13px; line-height: 1.4; }
+  .step b { width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: #fff; font: 600 11px var(--mono); display: grid; place-items: center; }
+  .step code { font: 600 12px var(--mono); background: var(--accent-soft); padding: 0 4px; border-radius: 4px; }
+
+  /* ---------- dark mode: labels stay white paper, everything else goes dark ---------- */
+  :root {
+    --mat: #163629;
+    --mat-line: rgba(255, 255, 255, 0.05);
+    --mat-line-major: rgba(255, 255, 255, 0.12);
+    --panel: #111214;
+    --panel-2: #1b1d21;
+    --field: #1a1c20;
+    --ink: #eceae4;
+    --on-ink: #111214;
+    --muted: #8c8880;
+    --line: #26282d;
+    --accent-soft: rgba(255, 90, 31, 0.18);
+  }
+  body { background: #08090a; }
+  .caption { color: #8c8880; }
+  .board { box-shadow: 0 30px 60px rgba(0,0,0,.6), 0 0 0 1px #26282d; }
+  .tool, .row .v, .printer, .msg, .input, .btn, .chip, .seg span.on { background: var(--field); }
+  .slider::after { background: var(--panel); }
+  .tab.on, .btn.primary, .chip.dark, .step b { color: var(--on-ink); }
+  .step code { color: #ffb08f; }
+  .paper { color: #111; }
+  .logo .wm { position: relative; font-size: 20px; }
+  .logo .wm em { position: absolute; left: 33px; top: -1px; width: 6px; height: 8px; background: var(--accent); border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; transform: rotate(14deg); }
+  .live { background: rgba(31,157,85,.14); color: #6fdca0; }
+  .msg.you { background: rgba(43,89,255,.14); border-color: rgba(43,89,255,.38); }
+  .view3d { background-color: #15171a; background-image: radial-gradient(#2a2d32 1px, transparent 1px); }
+  .view3d svg [stroke="#121212"] { stroke: #eceae4; }
+  .view3d svg text[fill="#121212"] { fill: #eceae4; }
+  .view3d svg [fill="#e9e4da"] { fill: #24272c; }
+  .view3d svg [fill="#fffefa"] { fill: #1d2024; }
+  .view3d svg ellipse[fill="rgba(0,0,0,.06)"] { fill: rgba(0,0,0,.45); }
+</style>
+</head>
+<body>
+
+<!-- ============ 1. LABEL DESIGNER / CONSOLE ============ -->
+<p class="caption">1 · inkless console: label designer, opened by your agent with `inkless console`</p>
+<section class="board">
+  <header class="top">
+    <div class="logo"><svg width="26" height="26" viewBox="0 0 32 32" fill="none">  <rect x="3" y="4" width="26" height="8" rx="2" fill="#f4f4f5"/>
+  <rect x="6" y="8" width="20" height="2.5" rx="1" fill="#111214"/>
+  <path d="M8.5 10.5h15v17l-2.5-2-2.5 2-2.5-2-2.5 2-2.5-2-2.5 2v-17z" fill="#ffffff"/>
+  <rect x="11" y="13" width="2" height="2" fill="#111214"/>
+  <rect x="15" y="13" width="2" height="2" fill="#111214"/>
+  <rect x="19" y="13" width="2" height="2" fill="#111214"/>
+  <rect x="13" y="15" width="2" height="2" fill="#ff5a1f"/>
+  <rect x="17" y="15" width="2" height="2" fill="#ff5a1f"/>
+  <rect x="11" y="18" width="10" height="2" fill="#111214"/>
+</svg><span class="wm">inkless<em></em></span></div>
+    <nav class="tabs"><span class="tab on">Label</span><span class="tab">Image</span><span class="tab">Blueprint</span></nav>
+    <div class="spacer"></div>
+    <div class="live"><b></b>Live with Claude Code</div>
+    <div class="printer">PM290 <span>· 48 mm roll · 30 mm long</span></div>
+  </header>
+  <div class="main label-main">
+    <aside class="side">
+      <div>
+        <h4>Add</h4>
+        <div class="tools">
+          <div class="tool on"><svg viewBox="0 0 20 20"><path d="M4 5h12M10 5v11"/></svg>Text</div>
+          <div class="tool"><svg viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="2"/><path d="M3 13l4-4 4 4 2-2 4 4"/></svg>Image</div>
+          <div class="tool"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6"/></svg>Shape</div>
+          <div class="tool"><svg viewBox="0 0 20 20"><rect x="3" y="3" width="5" height="5"/><rect x="12" y="3" width="5" height="5"/><rect x="3" y="12" width="5" height="5"/><path d="M12 12h2v2h-2zM15 15h2v2h-2z"/></svg>QR</div>
+          <div class="tool"><svg viewBox="0 0 20 20"><path d="M4 4v12M7 4v12M9 4v12M12 4v12M15 4v12M16 4v12"/></svg>Barcode</div>
+          <div class="tool"><svg viewBox="0 0 20 20"><path d="M3 10h14"/></svg>Line</div>
+        </div>
+      </div>
+      <div>
+        <h4>Layers</h4>
+        <div class="layers">
+          <div class="layer sel"><span class="ic">T</span>Smoked paprika<small>26 pt</small></div>
+          <div class="layer"><span class="ic">T</span>Pimentón de la Vera<small>9 pt</small></div>
+          <div class="layer"><span class="ic">T</span>Opened date<small>8 pt</small></div>
+          <div class="layer"><span class="ic">▦</span>chili.png<small>dither</small></div>
+          <div class="layer"><span class="ic">▣</span>QR · recipe link</div>
+          <div class="layer"><span class="ic">—</span>Rule</div>
+        </div>
+      </div>
+      <div>
+        <h4>Label size</h4>
+        <div class="seg"><span class="on">48×30</span><span>48×48</span><span>Free</span></div>
+      </div>
+    </aside>
+
+    <div class="mat">
+      <div class="ruler">0 ─── 10 ─── 20 ─── 30 ─── 40 ── mm</div>
+      <div class="label paper">
+        <svg width="384" height="240" viewBox="0 0 384 240">
+          <defs>
+            <pattern id="dith" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="2" height="2" fill="#111"/><rect x="2" y="2" width="2" height="2" fill="#111"/></pattern>
+            <pattern id="dith2" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="1.6" height="1.6" fill="#111"/></pattern>
+          </defs>
+          <text x="28" y="66" font-family="Instrument Sans" font-weight="700" font-size="35" letter-spacing="-1">SMOKED</text>
+          <text x="28" y="92" font-family="Instrument Sans" font-weight="700" font-size="26" letter-spacing="-.5">PAPRIKA</text>
+          <text x="28" y="116" font-family="IBM Plex Mono" font-size="11">pimentón de la vera · dulce</text>
+          <line x1="28" y1="132" x2="356" y2="132" stroke="#111" stroke-width="2"/>
+          <text x="28" y="160" font-family="IBM Plex Mono" font-weight="600" font-size="12">OPENED</text>
+          <text x="28" y="182" font-family="IBM Plex Mono" font-size="16">05 DEC 2026</text>
+          <text x="28" y="206" font-family="IBM Plex Mono" font-size="10">best before 06/27</text>
+          <!-- dithered chili -->
+          <g transform="translate(270 22) rotate(18)">
+            <path d="M20 10 C 50 0, 80 30, 70 80 C 64 104, 40 104, 44 80 C 48 50, 30 34, 14 30 Z" fill="url(#dith)"/>
+            <path d="M20 10 C 50 0, 80 30, 70 80 C 64 104, 40 104, 44 80 C 48 50, 30 34, 14 30 Z" fill="none" stroke="#111" stroke-width="2"/>
+            <path d="M18 12 C 10 4, 8 -2, 14 -8" fill="none" stroke="#111" stroke-width="4" stroke-linecap="round"/>
+            <path d="M56 30 C 62 44, 62 60, 58 74" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/>
+          </g>
+          <!-- QR -->
+          <g transform="translate(290 150)" fill="#111">
+            <rect width="66" height="66" fill="#fff"/>
+            <rect x="0" y="0" width="20" height="20"/><rect x="4" y="4" width="12" height="12" fill="#fff"/><rect x="7" y="7" width="6" height="6"/>
+            <rect x="46" y="0" width="20" height="20"/><rect x="50" y="4" width="12" height="12" fill="#fff"/><rect x="53" y="7" width="6" height="6"/>
+            <rect x="0" y="46" width="20" height="20"/><rect x="4" y="50" width="12" height="12" fill="#fff"/><rect x="7" y="53" width="6" height="6"/>
+            <rect x="26" y="2" width="4" height="8"/><rect x="34" y="6" width="6" height="4"/><rect x="24" y="16" width="8" height="4"/><rect x="36" y="20" width="4" height="10"/>
+            <rect x="4" y="26" width="8" height="4"/><rect x="16" y="28" width="6" height="6"/><rect x="26" y="30" width="6" height="4"/><rect x="46" y="26" width="4" height="8"/>
+            <rect x="54" y="30" width="8" height="4"/><rect x="28" y="40" width="4" height="8"/><rect x="38" y="38" width="8" height="4"/><rect x="50" y="42" width="6" height="6"/>
+            <rect x="26" y="52" width="8" height="4"/><rect x="40" y="50" width="4" height="12"/><rect x="50" y="56" width="10" height="4"/><rect x="30" y="60" width="6" height="6"/>
+          </g>
+        </svg>
+        <div class="sel-box">
+          <i style="left:-5px;top:-5px"></i><i style="right:-5px;top:-5px"></i><i style="left:-5px;bottom:-5px"></i><i style="right:-5px;bottom:-5px"></i>
+        </div>
+        <span class="tag-note you" style="left:184px;top:-14px">You · resizing</span>
+        <span class="tag-note" style="left:262px;top:218px">Claude · added QR</span>
+        <span class="dim" style="left:0;top:-24px;width:384px;text-align:center">48 mm · 384 dots</span>
+        <span class="dim" style="left:-48px;top:110px">30 mm</span>
+      </div>
+
+      <div class="fits">
+        <div class="fit">
+          <svg width="96" height="60" viewBox="0 0 384 240"><rect width="384" height="240" rx="8" fill="#fffefa"/><text x="28" y="80" font-family="Instrument Sans" font-weight="700" font-size="54">SMOKED</text><text x="28" y="130" font-family="Instrument Sans" font-weight="700" font-size="40">PAPRIKA</text><rect x="28" y="150" width="200" height="6" fill="#111"/><rect x="290" y="150" width="66" height="66" fill="#111"/></svg>
+          PM290 · 1-bit preview
+        </div>
+        <div class="fit">
+          <svg width="144" height="48" viewBox="0 0 288 96"><rect width="288" height="96" rx="6" fill="#fffefa"/><text x="14" y="44" font-family="Instrument Sans" font-weight="700" font-size="30">SMOKED PAPRIKA</text><text x="14" y="74" font-family="IBM Plex Mono" font-size="16">05 DEC 2026</text></svg>
+          HP6-C · 36×12 mm
+          <span class="warn">QR and chili dropped</span>
+        </div>
+      </div>
+      <div class="zoom"><span>actual size</span><span>−</span><span>+</span></div>
+    </div>
+
+    <aside class="side right">
+      <div>
+        <h4>Selected · text</h4>
+        <div class="row">Font <span class="v">Instrument Sans Bold</span></div>
+        <div class="row">Size <span class="v">26 pt</span></div>
+        <h4 style="margin-top:12px">Print</h4>
+        <div class="seg"><span>Threshold</span><span class="on">Atkinson</span><span>Floyd</span></div>
+        <div class="row" style="margin-top:6px">Burn <span class="v">10 / 15</span></div>
+        <div class="slider" style="--p:62%"></div>
+      </div>
+      <div class="thread">
+        <h4>With your agent</h4>
+        <div class="msg agent"><div class="who">Claude Code</div>Made a label for the paprika jar: 48 × 30 mm on the PM290. Want the date bigger?</div>
+        <div class="event">you moved the date 2 mm down</div>
+        <div class="event">you resized the title 22 → 26 pt</div>
+        <div class="msg you"><div class="who">You</div>Add a QR to the recipe</div>
+        <div class="event"><b>✓</b> Claude saw your changes</div>
+        <div class="msg agent"><div class="who">Claude Code</div>Added it bottom right. Ready when you are.</div>
+      </div>
+      <div class="input">Tell Claude what to change…</div>
+      <div class="actions"><span class="btn">Save PNG</span><span class="btn primary">Approve &amp; print</span></div>
+    </aside>
+  </div>
+</section>
+
+<!-- ============ 2. 3D PEN BLUEPRINTS ============ -->
+<p class="caption">2 · inkless blueprint: a 3D model cut into flat pieces, printed on labels, traced with a 3D pen</p>
+<section class="board">
+  <header class="top">
+    <div class="logo"><svg width="26" height="26" viewBox="0 0 32 32" fill="none">  <rect x="3" y="4" width="26" height="8" rx="2" fill="#f4f4f5"/>
+  <rect x="6" y="8" width="20" height="2.5" rx="1" fill="#111214"/>
+  <path d="M8.5 10.5h15v17l-2.5-2-2.5 2-2.5-2-2.5 2-2.5-2-2.5 2v-17z" fill="#ffffff"/>
+  <rect x="11" y="13" width="2" height="2" fill="#111214"/>
+  <rect x="15" y="13" width="2" height="2" fill="#111214"/>
+  <rect x="19" y="13" width="2" height="2" fill="#111214"/>
+  <rect x="13" y="15" width="2" height="2" fill="#ff5a1f"/>
+  <rect x="17" y="15" width="2" height="2" fill="#ff5a1f"/>
+  <rect x="11" y="18" width="10" height="2" fill="#111214"/>
+</svg><span class="wm">inkless<em></em></span></div>
+    <nav class="tabs"><span class="tab">Label</span><span class="tab">Image</span><span class="tab on">Blueprint</span></nav>
+    <div class="spacer"></div>
+    <div class="live"><b></b>Live with Claude Code</div>
+    <div class="printer">PM290 <span>· 48 mm roll</span></div>
+  </header>
+  <div class="main bp-main">
+
+    <!-- 3D view -->
+    <div class="view3d">
+      <div class="hud"><span class="chip dark">rocket.stl</span><span class="chip">120 mm tall</span><span class="chip">6 pieces</span></div>
+      <svg width="490" height="600" viewBox="0 0 490 600" style="position:absolute;left:50%;top:40px;margin-left:-245px;overflow:visible">
+        <defs>
+          <path id="prof" d="M0 -230 C 22 -200, 34 -160, 34 -120 L 34 -30 L 62 10 L 62 30 L 34 10 L -34 10 L -62 30 L -62 10 L -34 -30 L -34 -120 C -34 -160, -22 -200, 0 -230 Z"/>
+        </defs>
+        <g transform="translate(245 500) scale(1.45)">
+          <ellipse cx="0" cy="30" rx="150" ry="40" fill="rgba(0,0,0,.06)"/>
+          <!-- profile B, back plane -->
+          <g transform="matrix(.87 -.5 0 1 0 0)">
+            <use href="#prof" fill="#e9e4da" stroke="#121212" stroke-width="2"/>
+            <text x="-8" y="-60" font-family="IBM Plex Mono" font-weight="700" font-size="16" fill="#121212">A2</text>
+          </g>
+          <!-- rings -->
+          <ellipse cx="0" cy="-60" rx="48" ry="27" fill="rgba(255,90,31,.18)" stroke="#ff5a1f" stroke-width="2.5"/>
+          <ellipse cx="0" cy="-130" rx="46" ry="26" fill="rgba(255,90,31,.12)" stroke="#121212" stroke-width="2" stroke-dasharray="5 4"/>
+          <!-- profile A, front plane -->
+          <g transform="matrix(.87 .5 0 1 0 0)">
+            <use href="#prof" fill="#fffefa" fill-opacity=".92" stroke="#121212" stroke-width="2.4"/>
+            <line x1="0" y1="-230" x2="0" y2="-120" stroke="#121212" stroke-width="1.5" stroke-dasharray="4 4"/>
+            <text x="-10" y="-150" font-family="IBM Plex Mono" font-weight="700" font-size="16" fill="#121212">A1</text>
+          </g>
+          <text x="58" y="-52" font-family="IBM Plex Mono" font-weight="700" font-size="14" fill="#ff5a1f">B1</text>
+          <text x="56" y="-130" font-family="IBM Plex Mono" font-weight="700" font-size="14" fill="#121212">B2</text>
+        </g>
+      </svg>
+      <div class="legend">
+        <span class="chip">drag to orbit</span><span class="chip">B1 selected</span><span class="chip">slots: 1.4 mm, pen line 1.2 mm</span>
+      </div>
+    </div>
+
+    <!-- label sheets on the mat -->
+    <div class="mat sheets">
+      <div class="hud"><span>8 labels · 48 mm wide · 31 cm of roll</span><span>1:1 preview</span></div>
+
+      <!-- A1, tiled over two labels -->
+      <div class="strip paper" style="left:28px;top:52px;height:250px;transform:rotate(-1.5deg)">
+        <svg width="192" height="250" viewBox="0 0 192 250">
+          <g transform="translate(96 236) scale(.92)" fill="none" stroke="#111" stroke-width="2.2">
+            <path d="M0 -230 C 22 -200, 34 -160, 34 -120 L 34 -30 L 62 10 L 62 30 L 34 10 L -34 10 L -62 30 L -62 10 L -34 -30 L -34 -120 C -34 -160, -22 -200, 0 -230 Z"/>
+            <rect x="-1" y="-230" width="2" height="110" stroke-width="1.2" stroke-dasharray="3 3"/>
+            <path d="M-28 -100 L 28 -100 M-30 -70 L 30 -70 M-30 -40 L 30 -40" stroke-width="1.4"/>
+          </g>
+          <path d="M8 8 h10 M8 8 v10 M184 8 h-10 M184 8 v10" stroke="#111" stroke-width="1.2"/>
+        </svg>
+        <span class="num" style="left:80px;top:120px">A1</span>
+        <div class="foot"><span>A1 · 1 of 1</span><span>slot ↓ from top</span></div>
+      </div>
+
+      <div class="strip paper" style="left:240px;top:60px;height:250px;transform:rotate(1deg)">
+        <svg width="192" height="250" viewBox="0 0 192 250">
+          <g transform="translate(96 236) scale(.92)" fill="none" stroke="#111" stroke-width="2.2">
+            <path d="M0 -230 C 22 -200, 34 -160, 34 -120 L 34 -30 L 62 10 L 62 30 L 34 10 L -34 10 L -62 30 L -62 10 L -34 -30 L -34 -120 C -34 -160, -22 -200, 0 -230 Z"/>
+            <rect x="-1" y="-120" width="2" height="130" stroke-width="1.2" stroke-dasharray="3 3"/>
+            <path d="M-34 -120 L 34 -30 M34 -120 L -34 -30" stroke-width="1.4"/>
+          </g>
+        </svg>
+        <span class="num" style="left:80px;top:120px">A2</span>
+        <div class="foot"><span>A2 · ribs</span><span>slot ↑ from base</span></div>
+      </div>
+
+      <!-- rings -->
+      <div class="strip paper" style="left:36px;top:330px;height:150px;transform:rotate(2deg)">
+        <svg width="192" height="150" viewBox="0 0 192 150">
+          <circle cx="96" cy="72" r="56" fill="none" stroke="#111" stroke-width="2.2"/>
+          <circle cx="96" cy="72" r="40" fill="none" stroke="#111" stroke-width="1.4" stroke-dasharray="2 4"/>
+          <path d="M96 16 v14 M96 114 v14 M40 72 h14 M138 72 h14" stroke="#111" stroke-width="3"/>
+        </svg>
+        <span class="num" style="left:84px;top:62px;color:#ff5a1f">B1</span>
+        <div class="foot"><span>B1 · at 60 mm</span><span>4 slots</span></div>
+      </div>
+      <div class="strip paper" style="left:248px;top:336px;height:150px;transform:rotate(-2deg)">
+        <svg width="192" height="150" viewBox="0 0 192 150">
+          <circle cx="96" cy="72" r="54" fill="none" stroke="#111" stroke-width="2.2"/>
+          <path d="M96 18 v14 M96 112 v14 M42 72 h14 M136 72 h14" stroke="#111" stroke-width="3"/>
+          <path d="M60 50 L132 94 M60 94 L132 50" stroke="#111" stroke-width="1.2"/>
+        </svg>
+        <span class="num" style="left:84px;top:62px">B2</span>
+        <div class="foot"><span>B2 · at 130 mm</span><span>cross brace</span></div>
+      </div>
+
+      <!-- tiled fin -->
+      <div class="strip paper" style="left:30px;top:510px;height:118px;width:192px;transform:rotate(-1deg)">
+        <svg width="192" height="118" viewBox="0 0 192 118"><path d="M20 100 L 172 100 L 172 70 L 60 20 Z" fill="none" stroke="#111" stroke-width="2.2"/><path d="M172 20 v84" stroke="#ff5a1f" stroke-width="1.2" stroke-dasharray="4 3"/><path d="M164 12 l8 8 l8 -8" fill="none" stroke="#111" stroke-width="1.2"/></svg>
+        <span class="num" style="left:92px;top:66px">C1</span>
+        <div class="foot"><span>C1 · 1 of 2</span><span>align ▸</span></div>
+      </div>
+      <div class="strip paper" style="left:238px;top:512px;height:118px;width:150px;transform:rotate(1.5deg)">
+        <svg width="150" height="118" viewBox="0 0 150 118"><path d="M0 100 L 90 100 L 0 70" fill="none" stroke="#111" stroke-width="2.2"/><path d="M0 20 v84" stroke="#ff5a1f" stroke-width="1.2" stroke-dasharray="4 3"/><path d="M-8 12 l8 8 l8 -8" fill="none" stroke="#111" stroke-width="1.2"/></svg>
+        <span class="num" style="left:30px;top:66px">C1</span>
+        <div class="foot"><span>C1 · 2 of 2</span><span>◂ align</span></div>
+      </div>
+    </div>
+
+    <aside class="side right">
+      <div>
+        <h4>Cut into</h4>
+        <div class="seg"><span class="on">Slotted</span><span>Stacked</span><span>Faces</span></div>
+      </div>
+      <div>
+        <h4>Fill each piece</h4>
+        <div class="seg"><span>Outline</span><span>Solid</span><span class="on">Ribs</span></div>
+        <div class="row" style="margin-top:6px">Pen line <span class="v">1.2 mm</span></div>
+        <div class="row">Rib spacing <span class="v">8 mm</span></div>
+        <div class="row">Real height <span class="v">120 mm</span></div>
+        <div class="slider" style="--p:45%"></div>
+      </div>
+      <div>
+        <h4>Assemble</h4>
+        <div class="steps">
+          <div class="step"><b>1</b><span>Slide <code>A1</code> down onto <code>A2</code> along the slots to make a cross.</span></div>
+          <div class="step"><b>2</b><span>Drop ring <code>B1</code> over the nose to the 60 mm mark.</span></div>
+          <div class="step"><b>3</b><span>Push <code>B2</code> up to 130 mm and weld with the pen.</span></div>
+          <div class="step"><b>4</b><span>Join both halves of each fin <code>C1–C4</code> at the arrows, then add them to the base.</span></div>
+        </div>
+      </div>
+      <div class="actions" style="margin-top:auto"><span class="btn">Assembly PDF</span><span class="btn primary">Print 8 labels</span></div>
+    </aside>
+  </div>
+</section>
+</body>
+</html>

@@ -7,6 +7,6 @@ import { withBase } from "../../../lib/base.js";
 
 The repository includes a [printer skill](https://github.com/apresmoi/inkless/blob/main/skill/inkless/SKILL.md) for coding agents. It covers preparation, dry-run inspection, and the verified macOS SPP path.
 
-The printer must be on, paired, and free of another app's connection. Build with `make`, then use `./inkless spp` to check without printing. Physical printing consumes stock; an agent should print only within the user's authorized request.
+The printer must be on, paired, and free of another app's connection. Use `npx inkless check` to confirm it answers without printing. Physical printing consumes stock; an agent should print only within the user's authorized request.
 
-Use `print --dry` for a PBM preview and `print --export-job` for offline bytes. See the <a href={withBase("/reference/cli/")}>CLI reference</a> for the full command sequence.
+Use `preview` for the exact black-and-white PNG and `print --export-job` for offline bytes. See the <a href={withBase("/reference/cli/")}>CLI reference</a> for the full command sequence.

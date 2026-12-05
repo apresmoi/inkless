@@ -12,7 +12,7 @@ export default defineConfig({
     starlight({
       title: "inkless",
       description:
-        "Talk to a PM290 / Labelnize / TYPONOS Bluetooth thermal sticker printer without the vendor app — reverse-engineered protocol, a Swift CLI, and an in-browser printer.",
+        "Print stickers and labels on cheap Bluetooth thermal printers without the vendor app, from your terminal, your browser or your coding agent.",
       components: {
         Header: "./src/components/DocsHeader.astro",
         ThemeSelect: "./src/components/EmptyThemeSelect.astro",
@@ -28,6 +28,8 @@ export default defineConfig({
           items: [
             { label: "Introduction", slug: "introduction" },
             { label: "Quickstart", slug: "quickstart" },
+            { label: "Supported printers", slug: "printers" },
+            { label: "Add a printer", slug: "add-a-printer" },
           ],
         },
         {

@@ -1,0 +1,14 @@
+---
+title: Add a printer
+description: Record the phone app, work out the job, add it to inkless and prove it prints.
+---
+
+A new printer is easiest if it uses Classic Bluetooth SPP, like both printers here. You need the printer, its phone app and an Android phone, since iPhones can't record Bluetooth traffic.
+
+1. **Record the app printing.** Turn on the Bluetooth HCI snoop log in Android's developer options, print a simple image from the app, and open the log in Wireshark.
+2. **Work out the job.** Find the hello, the framing, the raster format and how the printer says it is done.
+3. **Add the printer.** A job builder in `Sources/`, a `--printer` choice, its hello and done signals in the helper, and a test that rebuilds the captured job byte for byte.
+4. **Print with inkless.** Print the same image the app printed and photograph both labels side by side.
+5. **Open a pull request** with the printer template.
+
+The full steps are in [CONTRIBUTING.md](https://github.com/apresmoi/inkless/blob/main/CONTRIBUTING.md#add-a-printer).

@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>inkless hero</title>
+<style>
+  :root {
+    --bg: #f3eee4;
+    --dots: rgba(27, 24, 20, 0.07);
+    --ink: #1b1814;
+    --muted: #6d655a;
+    --accent: #c8870f;
+    --body: #fbfaf6;
+    --body-shade: #e7e1d5;
+    --stroke: #1b1814;
+    --slot: #2a261f;
+    --chip: rgba(27, 24, 20, 0.06);
+    --shadow: rgba(40, 30, 15, 0.18);
+  }
+  :root[data-theme="dark"] {
+    --bg: #07090d;
+    --dots: rgba(255, 232, 184, 0.06);
+    --ink: rgba(255, 232, 184, 0.94);
+    --muted: rgba(255, 232, 184, 0.55);
+    --accent: #f2b544;
+    --body: #1a1f29;
+    --body-shade: #12161e;
+    --stroke: rgba(255, 232, 184, 0.85);
+    --slot: #05070a;
+    --chip: rgba(255, 232, 184, 0.08);
+    --shadow: rgba(0, 0, 0, 0.55);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1200px; height: 480px; overflow: hidden; }
+  body {
+    position: relative;
+    background-color: var(--bg);
+    background-image: radial-gradient(var(--dots) 1.2px, transparent 1.4px);
+    background-size: 9px 9px;
+    font-family: "SF Mono", Menlo, ui-monospace, monospace;
+    color: var(--ink);
+  }
+
+  /* Left: wordmark and pitch */
+  .copy { position: absolute; left: 64px; top: 96px; width: 520px; }
+  .mark { font-size: 84px; font-weight: 700; letter-spacing: -3px; line-height: 1; }
+  .mark .br { color: var(--accent); font-weight: 400; }
+  .pitch { margin-top: 26px; font-size: 22px; line-height: 1.4; font-weight: 600; }
+  .sub { margin-top: 12px; font-size: 15px; line-height: 1.5; color: var(--muted); }
+  .chips { margin-top: 30px; display: flex; gap: 10px; flex-wrap: wrap; }
+  .chip {
+    font-size: 12px; padding: 6px 11px; border-radius: 999px;
+    background: var(--chip); border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+  }
+  .chip b { color: var(--accent); font-weight: 700; }
+
+  /* Paper is white thermal stock in both themes */
+  .paper {
+    background: #fffdf8;
+    color: #111;
+    box-shadow: 0 10px 22px var(--shadow), 0 1px 0 rgba(0,0,0,0.08);
+  }
+  pre.art {
+    font-family: Menlo, "SF Mono", monospace;
+    font-weight: 700;
+    color: #111;
+    white-space: pre;
+  }
+
+  /* PM290: boxy sticker printer, paper rising from the top slot */
+  .pm { position: absolute; left: 600px; top: 228px; width: 236px; height: 196px; }
+  .pm .strip {
+    position: absolute; left: 44px; bottom: 150px; width: 148px; height: 236px;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+    padding-top: 22px;
+    clip-path: polygon(0 6px, 8% 0, 16% 6px, 24% 0, 32% 6px, 40% 0, 48% 6px, 56% 0, 64% 6px, 72% 0, 80% 6px, 88% 0, 96% 6px, 100% 2px, 100% 100%, 0 100%);
+    transform: rotate(-2deg); transform-origin: bottom center;
+  }
+  .pm .strip pre.art { font-size: 7.6px; line-height: 7.4px; letter-spacing: -0.2px; }
+  .pm .strip .cut { width: 100%; border-top: 1.5px dashed #b9b2a5; margin-top: 14px; }
+  .pm .strip .caption { margin-top: 10px; font-size: 9px; letter-spacing: 2px; font-weight: 700; }
+  .pm .body {
+    position: absolute; inset: 0;
+    background: linear-gradient(180deg, var(--body) 0%, var(--body) 62%, var(--body-shade) 100%);
+    border: 3px solid var(--stroke); border-radius: 46px;
+    box-shadow: 0 18px 30px var(--shadow);
+  }
+  .pm .lid { position: absolute; left: 22px; right: 22px; top: 60px; border-top: 3px solid var(--stroke); border-radius: 50%; height: 16px; opacity: 0.35; }
+  .pm .slot { position: absolute; left: 34px; top: 38px; width: 168px; height: 10px; border-radius: 6px; background: var(--slot); }
+  .pm .led { position: absolute; right: 40px; bottom: 34px; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+  .pm .btn { position: absolute; left: 40px; bottom: 32px; width: 44px; height: 18px; border-radius: 9px; border: 3px solid var(--stroke); opacity: 0.5; }
+  .pm .tag { position: absolute; left: 50%; bottom: 76px; transform: translateX(-50%); font-size: 13px; font-weight: 700; letter-spacing: 3px; color: var(--muted); }
+
+  /* HP6-C: handheld label maker with tape out the side */
+  .hp { position: absolute; left: 905px; top: 150px; width: 120px; height: 250px; transform: rotate(9deg); }
+  .hp .body {
+    position: absolute; inset: 0; border: 3px solid var(--stroke); border-radius: 38px;
+    background: linear-gradient(90deg, var(--body) 0%, var(--body) 70%, var(--body-shade) 100%);
+    box-shadow: 0 18px 30px var(--shadow);
+  }
+  .hp .window { position: absolute; left: 22px; right: 22px; top: 30px; height: 78px; border-radius: 18px; border: 3px solid var(--stroke); opacity: 0.45; }
+  .hp .reel { position: absolute; left: 39px; top: 46px; width: 42px; height: 42px; border-radius: 50%; border: 9px solid var(--accent); opacity: 0.9; }
+  .hp .btn { position: absolute; left: 44px; bottom: 44px; width: 32px; height: 32px; border-radius: 50%; border: 3px solid var(--stroke); }
+  .hp .btn::after { content: ""; position: absolute; inset: 8px; border-radius: 50%; background: var(--stroke); opacity: 0.6; }
+  .hp .tag { position: absolute; width: 100%; text-align: center; top: 128px; font-size: 12px; font-weight: 700; letter-spacing: 2px; color: var(--muted); }
+  .hp .label {
+    position: absolute; left: 112px; top: 58px; width: 168px; height: 48px;
+    border-radius: 0 6px 6px 0;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    font-family: Menlo, monospace; font-weight: 800; font-size: 22px; letter-spacing: -0.5px;
+  }
+  .hp .label::before {
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 6px;
+    background: repeating-linear-gradient(180deg, #d9d2c4 0 3px, transparent 3px 6px);
+  }
+  .hp .label .dot { width: 12px; height: 12px; background: #111; transform: rotate(45deg); }
+
+  /* Loose stickers on the table */
+  .sticker { position: absolute; padding: 12px 14px; border-radius: 14px; }
+  .sticker pre.art { font-size: 4.6px; line-height: 5px; }
+  .s1 { left: 1050px; top: 318px; transform: rotate(-7deg); border-radius: 50%; padding: 18px 16px; }
+  .s2 { left: 838px; top: 40px; transform: rotate(8deg); }
+  .s2 pre.art { font-size: 6px; line-height: 6.6px; font-weight: 600; }
+</style>
+</head>
+<body>
+  <div class="copy">
+    <div class="mark"><span class="br">[</span>inkless<span class="br">]</span></div>
+    <p class="pitch">Print stickers and labels on cheap Bluetooth thermal printers.</p>
+    <p class="sub">No ink, no vendor app. From your terminal, your browser or your coding agent.</p>
+    <div class="chips">
+      <span class="chip"><b>PM290</b> 48 mm stickers</span>
+      <span class="chip"><b>HP6-C</b> 12 mm labels</span>
+      <span class="chip">+ yours next</span>
+    </div>
+  </div>
+
+  <div class="pm">
+    <div class="strip paper">
+      <pre class="art">{{cube}}</pre>
+      <div class="cut"></div>
+      <div class="caption">384 DOTS</div>
+    </div>
+    <div class="body"></div>
+    <div class="slot"></div>
+    <div class="lid"></div>
+    <div class="tag">PM290</div>
+    <div class="btn"></div>
+    <div class="led"></div>
+  </div>
+
+  <div class="hp">
+    <div class="label paper"><span class="dot"></span>inkless</div>
+    <div class="body"></div>
+    <div class="window"></div>
+    <div class="reel"></div>
+    <div class="tag">HP6-C</div>
+    <div class="btn"></div>
+  </div>
+
+  <div class="sticker paper s1"><pre class="art">{{sphere}}</pre></div>
+  <div class="sticker paper s2"><pre class="art">{{icosa-ink}}</pre></div>
+</body>
+</html>

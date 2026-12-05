@@ -1,39 +1,32 @@
 ---
 title: CLI
-description: Supported macOS commands and options.
+description: The inkless command for macOS and Linux.
 ---
 
-import { withBase } from "../../../lib/base.js";
-
-| Command | Effect |
-|---|---|
-| `spp` | Verify the Classic Bluetooth CONFIG response without printing |
-| `print <file or ->` | Print an image, text file, or stdin |
-| `help` | Show commands and flags |
-
-| Flag | Effect |
-|---|---|
-| `--address <MAC>` | Select a paired device by Bluetooth address |
-| `--name <text>` | Match a paired device by name; default PM290 |
-| `--dry` | Write `/tmp/inkless/last.pbm` without connecting or printing |
-| `--export-job <path>` | Export the complete SPP job without connecting |
-| `--dark` / `--light` | Select density 15 / 6 instead of 10 |
-| `--invert` | Invert the source image |
-| `--width <dots>` | Set raster width, padded to a byte boundary, up to 384 dots |
-
-Set `INKLESS_PBM_OUTPUT` to change the preview destination. Output failures make the command fail; they never fall through to printing.
+Node 22 or newer. Pair the printer first and close its phone app.
 
 ```sh
-git clone https://github.com/apresmoi/inkless.git
-cd inkless
-make
-./inkless print test/fixtures/labelnize/card.png --dry
-./inkless spp
-./inkless print test/fixtures/labelnize/card.png
+npx inkless preview art.png      # exact black-and-white PNG, no printer
+npx inkless check                # the printer answers, nothing prints
+npx inkless print art.png        # print, then wait for the printer to finish
+npx inkless printers             # supported printers and paired devices
 ```
 
-Pair PM290 in Mac Bluetooth settings first, close the phone app, and allow the helper's Bluetooth permission. Images are dithered to one bit. Inspect a dry run before printing generated artwork.
+| Option | Effect |
+| --- | --- |
+| `--printer pm290\|hp6` | Which printer; default PM290 |
+| `--style floyd\|atkinson\|ordered\|threshold` | How grays become dots; photos default to floyd, text to threshold |
+| `--level <0-255>` | Lightness cut-off; default 128, text 160 |
+| `--size <W>x<H>` | Fixed label size in mm on the PM290 roll |
+| `--width <dots>` | PM290 print width, 1 to 384 |
+| `--invert` | Swap black and white |
+| `--dark` / `--light` | Burn harder or softer |
+| `--out <file.png>` | Where `preview` saves; default `/tmp/inkless/preview.png` |
+| `--export-job <file>` | `print` saves the printer bytes and sends nothing |
+| `--address <MAC>` / `--name <text>` | Pick the printer |
 
-`make check-parity` compares Swift, JavaScript, and PNG export against two captured successful app jobs. The CLI requires all job bytes and a fresh completion response; failed jobs are never automatically retried.
+Every print also saves `/tmp/inkless/last.png`. An almost empty artwork is refused. A failed
+print is never retried.
 
-See <a href={withBase("/protocol/transports/")}>connection details</a> and the <a href={withBase("/protocol/tspl-job/")}>TSPL format</a>.
+On macOS a small background app holds the Bluetooth connection and asks for permission on
+first use. On Linux, inkless uses BlueZ through Python; pair with `bluetoothctl` first.

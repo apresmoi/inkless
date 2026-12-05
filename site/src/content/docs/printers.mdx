@@ -1,0 +1,32 @@
+---
+title: Supported printers
+description: The thermal printers inkless can print on, and how far each one is tested.
+---
+
+import { withBase } from "../../lib/base.js";
+
+| Printer | Paper | Terminal (macOS) | Browser |
+| --- | --- | --- | --- |
+| **PM290** (also sold as Labelnize, TYPONOS) | 384 dots, 48 mm print on 54 mm sticker rolls | Prints | Built, not yet tried on hardware |
+| **HP6-C** | 36 x 12 mm labels on 12 mm tape | Prints | Not yet |
+
+Both use Classic Bluetooth SPP and need no app login. Pair the printer in your Bluetooth settings and close its phone app first: only one of them can hold the printer.
+
+## PM290
+
+Prints a strip 384 dots wide at 203 dpi, as long as the artwork. The job is TSPL text with a binary bitmap; see <a href={withBase("/protocol/tspl-job/")}>the TSPL job</a>. It is the default printer, so no flag is needed.
+
+## HP6-C
+
+A handheld 12 mm label maker with its own framed binary protocol. Artwork is fitted to the 288 x 96 dot label and turned a quarter turn.
+
+```sh
+npx inkless check --printer hp6 --address <MAC>
+npx inkless print art.png --printer hp6 --address <MAC>
+```
+
+Select it by address. It forgets its pairing whenever the phone app connects, and macOS pairs it again on connect.
+
+## Yours next
+
+Most cheap thermal printers share this transport, so a new one is mostly its job format. See <a href={withBase("/add-a-printer/")}>add a printer</a>.

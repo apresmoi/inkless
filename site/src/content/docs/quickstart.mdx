@@ -20,19 +20,16 @@ Browser printing uses Classic SPP through Web Serial. Its job bytes match the ca
 2. Select an object in the list. Adjust its position, rotation, and scale in the controls. For text, choose a font, extrusion profile, and warp.
 3. Drag the paper to orbit the shared camera and scroll to zoom. Save or print the resulting one-bit preview.
 
-## macOS CLI
+## Command line
 
-Pair the printer and close the phone app first. Install Apple's command-line developer tools if needed. Allow `InklessSPPHelper` Bluetooth access when prompted.
+Node 22 or newer, on macOS or Linux. Pair the printer and close the phone app first. On macOS, allow the inkless helper's Bluetooth access when prompted.
 
 ```sh
-git clone https://github.com/apresmoi/inkless.git
-cd inkless
-make
-./inkless print test/fixtures/labelnize/card.png --dry
-./inkless spp
-./inkless print test/fixtures/labelnize/card.png
+npx inkless preview test/fixtures/labelnize/card.png
+npx inkless check
+npx inkless print test/fixtures/labelnize/card.png
 ```
 
-The dry run writes `/tmp/inkless/last.pbm` without connecting. The `spp` command checks CONFIG without printing. Failed print jobs are never retried automatically.
+`preview` writes `/tmp/inkless/preview.png` without connecting. `check` asks the printer to answer without printing. Failed print jobs are never retried automatically.
 
 See the <a href={withBase("/reference/cli/")}>CLI reference</a> for image, text, and export options.
