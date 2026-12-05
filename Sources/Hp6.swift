@@ -88,8 +88,8 @@ enum Hp6 {
         let offsetX = (rows - bytesPerRow * 8) / 2
         let offsetY = (widthDots - height) / 2
         var out = Data(count: rowBytes * rows)
-        out.withUnsafeMutableBytes { destination in
-            landscape.withUnsafeBytes { source in
+        out.withUnsafeMutableBytes { (destination: UnsafeMutableRawBufferPointer) in
+            landscape.withUnsafeBytes { (source: UnsafeRawBufferPointer) in
                 for y in 0..<height {
                     for x in 0..<(bytesPerRow * 8) {
                         let byte = source[y * bytesPerRow + x / 8]
