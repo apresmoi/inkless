@@ -1,6 +1,7 @@
 name: Release
 
-# Publishing a GitHub release (tag vX.Y.Z) publishes the inkless package to npm.
+# Publishing a GitHub release (tag vX.Y.Z) publishes the inkless package to npm
+# through npm trusted publishing: no token, npm checks this workflow's identity.
 # Runs on macOS because the package ships the macOS Bluetooth helper, built here.
 on:
   release:
@@ -8,7 +9,7 @@ on:
 
 permissions:
   contents: read
-  id-token: write # npm provenance: the package links back to this commit
+  id-token: write # trusted publishing and provenance
 
 concurrency:
   group: release
@@ -24,7 +25,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          registry-url: https://registry.npmjs.org
+      # Trusted publishing needs npm 11.5.1 or newer; Node 22 ships npm 10.
+      - run: npm install -g npm@11.6.2
       - name: Tag matches the package version
         run: |
           version=$(node -p "require('./packages/inkless/package.json').version")
@@ -33,5 +35,3 @@ jobs:
       - run: npm test -w inkless
       # prepack builds the console and the macOS helper into the package.
       - run: npm publish -w inkless --access public --provenance
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
