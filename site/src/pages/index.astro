@@ -1,4 +1,5 @@
 ---
+import { AMAZON_DISCLOSURE, amazonSearch } from "../lib/amazon.js";
 import BaseHead from "../components/BaseHead.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
@@ -51,7 +52,7 @@ const printers = [
       ["Terminal", "Prints on macOS and Linux"],
       ["Browser", "Early, not yet tested on the printer"],
     ],
-    amazon: "https://www.amazon.com/s?k=PM290+thermal+sticker+printer",
+    amazon: amazonSearch("PM290 thermal sticker printer"),
   },
   {
     name: "HP6-C",
@@ -66,7 +67,7 @@ const printers = [
       ["Terminal", "Prints on macOS and Linux"],
       ["Browser", "Early, not yet tested on the printer"],
     ],
-    amazon: "https://www.amazon.com/s?k=HP6-C+label+maker",
+    amazon: amazonSearch("HP6-C label maker"),
   },
 ];
 
@@ -219,7 +220,7 @@ const commands = [
               <p class="printer__also">{printer.also}</p>
               <p>{printer.blurb}</p>
               <dl>{printer.specs.map(([term, value]) => <div><dt>{term}</dt><dd>{value}</dd></div>)}</dl>
-              <a class="btn btn--small" href={printer.amazon} rel="noopener nofollow">Find on Amazon <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d={external} /></svg></a>
+              <a class="btn btn--small" href={printer.amazon} rel="sponsored noopener nofollow">Find on Amazon <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d={external} /></svg></a>
             </article>
           ))}
           <article class="printer printer--add">
@@ -232,7 +233,7 @@ const commands = [
             </div>
           </article>
         </div>
-        <p class="printers__note">The Amazon buttons are plain searches, not affiliate links. Listings change, so check the model name before you buy.</p>
+        <p class="printers__note">The Amazon buttons are searches; listings change, so check the model name before you buy. {AMAZON_DISCLOSURE}</p>
       </section>
 
       <section class="section wrap quick" id="quick-start" aria-labelledby="quick-title">

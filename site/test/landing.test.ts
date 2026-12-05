@@ -27,10 +27,11 @@ describe("landing page", () => {
     }
   });
 
-  it("links each printer to a plain Amazon search and points new printers to the guide", () => {
-    expect(html).toContain('href="https://www.amazon.com/s?k=PM290+thermal+sticker+printer"');
-    expect(html).toContain('href="https://www.amazon.com/s?k=HP6-C+label+maker"');
-    expect(html).not.toMatch(/amazon\.com[^"]*tag=/);
+  it("links each printer to a tagged Amazon search with the disclosure, and points new printers to the guide", () => {
+    expect(html).toContain('href="https://www.amazon.com/s?k=PM290+thermal+sticker+printer&amp;tag=apresmoi-20"');
+    expect(html).toContain('href="https://www.amazon.com/s?k=HP6-C+label+maker&amp;tag=apresmoi-20"');
+    expect(html).toMatch(/rel="sponsored noopener nofollow"/);
+    expect(html).toContain("As an Amazon Associate I earn from qualifying purchases.");
     expect(html).toContain("CONTRIBUTING.md#add-a-printer");
   });
 

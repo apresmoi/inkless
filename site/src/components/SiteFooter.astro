@@ -1,4 +1,5 @@
 ---
+import { AMAZON_DISCLOSURE } from "../lib/amazon.js";
 import Logo from "./Logo.astro";
 import { withBase } from "../lib/base.js";
 import { contributing, github } from "../lib/meta.js";
@@ -45,7 +46,7 @@ const columns = [
       </div>
     ))}
   </div>
-  <p class="wrap footer__note">MIT licensed. Not made by or affiliated with the printer makers.</p>
+  <p class="wrap footer__note">MIT licensed. Not made by or affiliated with the printer makers. {AMAZON_DISCLOSURE}</p>
 </footer>
 <style>
   .footer { border-top: 1px solid var(--line); padding: 56px 0 32px; margin-top: 40px; }
