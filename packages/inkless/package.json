@@ -1,15 +1,33 @@
 {
   "name": "inkless",
   "version": "0.1.0",
-  "description": "Print stickers and labels on cheap Bluetooth thermal printers from your terminal, browser or coding agent.",
-  "license": "MIT",
-  "type": "module",
+  "description": "Print stickers and labels on cheap Bluetooth thermal printers (PM290, HP6-C) from your terminal or coding agent. Label designer console, ready-made formats and 3D pen blueprints.",
+  "keywords": [
+    "thermal printer",
+    "label printer",
+    "sticker printer",
+    "label maker",
+    "bluetooth",
+    "pm290",
+    "hp6-c",
+    "tspl",
+    "label designer",
+    "3d pen",
+    "cli",
+    "ai agents"
+  ],
+  "homepage": "https://inkless.sh",
+  "bugs": {
+    "url": "https://github.com/apresmoi/inkless/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/apresmoi/inkless.git",
     "directory": "packages/inkless"
   },
-  "homepage": "https://github.com/apresmoi/inkless",
+  "license": "MIT",
+  "author": "Juan Cruz Fortunatti",
+  "type": "module",
   "bin": {
     "inkless": "bin/inkless.js"
   },
@@ -24,13 +42,14 @@
     "console-dist",
     "skills",
     "native/linux",
-    "native/macos/build/InklessBluetooth.app"
+    "native/macos/build/InklessBluetooth.app",
+    "LICENSE"
   ],
   "scripts": {
     "test": "node --test test/*.test.js",
     "build:macos": "sh native/macos/build.sh",
-    "prepack": "rm -rf skills console-dist && cp -R ../../skills skills && if [ -d ../console/dist ]; then cp -R ../console/dist console-dist; fi",
-    "postpack": "rm -rf skills console-dist"
+    "prepack": "npm run build -w @inkless/console --prefix ../.. && sh native/macos/build.sh && rm -rf skills console-dist && cp -R ../../skills skills && cp -R ../console/dist console-dist && cp ../../LICENSE LICENSE",
+    "postpack": "rm -rf skills console-dist LICENSE"
   },
   "dependencies": {
     "@glyphcss/core": "0.3.4",
@@ -39,14 +58,5 @@
   },
   "engines": {
     "node": ">=22"
-  },
-  "keywords": [
-    "thermal printer",
-    "label printer",
-    "sticker printer",
-    "bluetooth",
-    "tspl",
-    "pm290",
-    "cli"
-  ]
+  }
 }

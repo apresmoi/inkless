@@ -106,8 +106,8 @@ export const BUILT_IN = [
     printers: ["pm290"],
     fields: [
       { key: "header", label: "Header", example: "HELLO, MY NAME IS" },
-      { key: "name", label: "Name", example: "Ana Ruiz" },
-      { key: "detail", label: "About", example: "Platform team · Bristol" },
+      { key: "name", label: "Name", example: "Lucia Rabbit" },
+      { key: "detail", label: "About", example: "Design team" },
     ],
     design: pm290(32, [
       box("band", 0, 0, 48, 8, { fill: true }),
@@ -300,7 +300,7 @@ export const BUILT_IN = [
     printers: ["pm290"],
     fields: [
       { key: "from", label: "From", example: "Inkless Studio\n4 Harbour Lane, Bristol BS1 4QA" },
-      { key: "to_name", label: "To", example: "Ana Ruiz" },
+      { key: "to_name", label: "To", example: "Lucia Rabbit" },
       { key: "to_address", label: "Address", example: "12 Calle Mayor\n28013 Madrid\nSpain" },
       { key: "order", label: "Order", example: "ORD-10482" },
     ],

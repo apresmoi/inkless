@@ -140,18 +140,22 @@ export function InklessConsole({ connection, initialTool = "label", initialDesig
     await copy(link, "Link copied. It opens this label in the designer.");
   });
 
+  const copyForAgent = () => copy(agentNote(design), "Copied the label and how to use it. Paste it to your agent.");
+  const handOff = () => attempt(async () => {
+    await flush();
+    await connection.sendMessage?.(`I am done with the label${design.format ? ` (format ${design.format.name})` : ""}. Take it from here.`);
+  });
+
   const footer = showAgentPanel ? (
     <AgentPanel
       state={state}
       onSend={(text) => connection.sendMessage?.(text) ?? Promise.resolve()}
-      onHandOff={(text) => attempt(async () => { await flush(); await connection.sendMessage?.(text || `I am done with the label${design.format ? ` (format ${design.format.name})` : ""}. Take it from here.`); })}
       onApprove={() => attempt(async () => { await flush(); await connection.approve?.({ print: true }); })}
       onSave={() => save(design)}
     />
   ) : (
     <PrintBar state={state} onPrint={() => print(design)} onSave={() => save(design)}>
       <div className="actions small handoff">
-        <button type="button" className="btn small" onClick={() => copy(agentNote(design), "Copied the label and how to use it. Paste it to your agent.")}>Copy for agent</button>
         <button type="button" className="btn small" onClick={copyLink}>Copy link</button>
       </div>
     </PrintBar>
@@ -167,6 +171,7 @@ export function InklessConsole({ connection, initialTool = "label", initialDesig
         showLive={showAgentPanel}
         onPrinter={(printer) => set(retarget(design, printer).design)}
         onConnect={() => attempt(() => connection.connect(design.printer))}
+        onAgent={showAgentPanel ? handOff : copyForAgent}
       />
       {visited.has("label") && (
         <div className="tool-pane" hidden={tool !== "label"}>
@@ -219,7 +224,7 @@ export function InklessConsole({ connection, initialTool = "label", initialDesig
 }
 
 function TopBar({
-  tool, onTool, state, design, showLive, onPrinter, onConnect,
+  tool, onTool, state, design, showLive, onPrinter, onConnect, onAgent,
 }: {
   tool: Tool;
   onTool: (tool: Tool) => void;
@@ -228,6 +233,8 @@ function TopBar({
   showLive: boolean;
   onPrinter: (printer: PrinterId) => void;
   onConnect: () => void;
+  /** Copy the label for an agent (website) or hand it to the connected one (CLI). */
+  onAgent: () => void;
 }) {
   const { status, message } = state.printer;
   const session = state.session;
@@ -241,7 +248,9 @@ function TopBar({
   }[status];
   return (
     <header className="topbar">
-      <Logo />
+      <button type="button" className="logo-btn" aria-label="Back to the label designer" onClick={() => onTool("label")}>
+        <Logo />
+      </button>
       <nav className="tabs" role="tablist">
         {TOOLS.map((t) => (
           <button key={t.id} type="button" role="tab" aria-selected={tool === t.id} className={`tab${tool === t.id ? " on" : ""}`} onClick={() => onTool(t.id)}>
@@ -256,6 +265,10 @@ function TopBar({
           {session?.live ? `Live with ${session.agentName || "your agent"}` : "Waiting for the console server"}
         </div>
       )}
+      <button type="button" className="btn small agent-btn" onClick={onAgent}
+        title={showLive ? "Send this label to your agent" : "Copy this label and how to use it, then paste it to your agent"}>
+        {showLive ? "Send to agent" : "Copy for agent"}
+      </button>
       <label className="printer">
         <select aria-label="Printer" value={design.printer} onChange={(event) => onPrinter(event.target.value as PrinterId)}>
           <option value="pm290">{PRINTER_NAMES.pm290} · 48 mm roll{length}</option>

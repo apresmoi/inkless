@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>inkless banner</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1280px; height: 600px; overflow: hidden; }
+  body { background: #0b0c0d; color: #eceae4; font-family: "Instrument Sans", system-ui, sans-serif; position: relative; }
+
+  .copy { position: absolute; left: 64px; top: 0; bottom: 0; width: 520px; display: flex; flex-direction: column; justify-content: center; gap: 22px; }
+  .copy img.logo { width: 190px; height: auto; }
+  h1 { font-size: 46px; line-height: 1.06; letter-spacing: -1.4px; font-weight: 700; }
+  p.sub { font-size: 19px; line-height: 1.45; color: #a7a39b; max-width: 470px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .chip { font: 500 13px "IBM Plex Mono", monospace; padding: 7px 12px; border-radius: 999px; background: #17191c; border: 1px solid #26282d; color: #c9c5bd; }
+  .chip b { color: #ff5a1f; font-weight: 600; }
+  .cmd { font: 500 15px "IBM Plex Mono", monospace; background: #111214; border: 1px solid #26282d; border-radius: 10px; padding: 12px 16px; width: fit-content; color: #eceae4; }
+  .cmd span { color: #ff5a1f; }
+
+  .mat {
+    position: absolute; left: 640px; top: 36px; width: 600px; height: 528px; border-radius: 18px; overflow: hidden;
+    background-color: #163629;
+    background-image:
+      linear-gradient(rgba(255,255,255,.12) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.12) 1px, transparent 1px),
+      linear-gradient(rgba(255,255,255,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.05) 1px, transparent 1px);
+    background-size: 60px 60px, 60px 60px, 6px 6px, 6px 6px;
+    box-shadow: 0 30px 60px rgba(0,0,0,.5), inset 0 0 0 1px rgba(255,255,255,.06);
+  }
+  .label { position: absolute; background: #fffefa; border-radius: 6px; padding: 0; box-shadow: 0 12px 26px rgba(0,0,0,.4); }
+  .label img { display: block; border-radius: 6px; }
+  .tag { position: absolute; font: 600 11px "IBM Plex Mono", monospace; color: rgba(255,255,255,.75); white-space: nowrap; }
+</style>
+</head>
+<body>
+  <div class="copy">
+    <img class="logo" src="../../design/logo/inkless-logo.svg" alt="">
+    <h1>Print stickers and labels on cheap Bluetooth thermal printers.</h1>
+    <p class="sub">Design in your browser, print from your terminal, or let your coding agent make it with you. No ink, no vendor app.</p>
+    <div class="cmd"><span>$</span> npx inkless print label.json</div>
+    <div class="row">
+      <span class="chip"><b>PM290</b> 48 mm stickers</span>
+      <span class="chip"><b>HP6-C</b> 12 mm labels</span>
+      <span class="chip">inkless.sh</span>
+    </div>
+  </div>
+
+  <div class="mat">
+    <div class="label" style="left:36px; top:40px; transform: rotate(-3deg)"><img src="labels/parts-bin.png" width="246" height="154" alt=""></div>
+    <div class="label" style="left:316px; top:28px; transform: rotate(3deg)"><img src="labels/name-badge.png" width="246" height="164" alt=""></div>
+    <div class="label" style="left:40px; top:236px; transform: rotate(2deg)"><img src="labels/wifi-qr.png" width="200" height="200" alt=""></div>
+    <div class="label" style="left:272px; top:228px; transform: rotate(-2deg)"><img src="labels/duck-net.png" width="200" height="200" alt=""></div>
+    <div class="label" style="left:404px; top:452px; transform: rotate(-4deg)"><img src="labels/cable-flag.png" width="184" height="61" alt=""></div>
+    <span class="tag" style="left:282px; top:440px">↑ 3D pen piece, traced by hand</span>
+    <span class="tag" style="left:282px; top:486px">HP6-C tape →</span>
+  </div>
+</body>
+</html>

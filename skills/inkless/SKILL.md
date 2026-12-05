@@ -161,7 +161,7 @@ An image becomes black and white through `filter: { mode, ... }`:
   "version": 1, "title": "Return address", "printer": "pm290",
   "size": { "widthMm": 48, "heightMm": 25 },
   "pages": [{ "id": "p1", "elements": [
-    { "type": "text", "x": 3, "y": 3, "w": 30, "h": 19, "text": "Ana Ruiz\n12 Calle Mayor\n28013 Madrid\nSpain", "font": "sans", "sizePt": 9, "align": "left" },
+    { "type": "text", "x": 3, "y": 3, "w": 30, "h": 19, "text": "Lucia Rabbit\n12 Example Street\n10115 City\nCountry", "font": "sans", "sizePt": 9, "align": "left" },
     { "type": "qr", "x": 35, "y": 6, "w": 10, "h": 10, "value": "https://example.com/ana" }
   ]}]
 }

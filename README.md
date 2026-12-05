@@ -1,117 +1,124 @@
-<picture>
-  <source media="(prefers-color-scheme: light)" srcset="docs/assets/inkless-hero-light.webp">
-  <img src="docs/assets/inkless-hero.webp" width="1200" height="480" alt="inkless: a PM290 sticker printer feeding out a strip with glyph art of a cube, an HP6-C label maker with an 'inkless' label coming out of its side, and two loose glyph-art stickers on the table.">
-</picture>
+<p align="center">
+  <img src="docs/assets/inkless-hero.webp" width="1280" alt="inkless: printed labels on a green cutting mat: a parts bin label with a QR code, a name badge, a Wi-Fi QR label, a 3D pen piece with numbered edges, and an HP6-C cable flag.">
+</p>
 
-### Print stickers and labels on cheap Bluetooth thermal printers.
+<p align="center">
+  <strong>Print stickers and labels on cheap Bluetooth thermal printers.</strong><br>
+  <a href="https://inkless.sh/">Website</a> · <a href="https://inkless.sh/label/">Label designer</a> · <a href="https://inkless.sh/formats/">Formats</a> · <a href="https://inkless.sh/blueprint/">Blueprint</a> · <a href="https://inkless.sh/introduction/">Docs</a> · <a href="CONTRIBUTING.md">Add your printer</a>
+</p>
 
-[Website](https://inkless.sh/) · [Docs](https://inkless.sh/introduction/) · [Gallery](https://inkless.sh/gallery/) · [Add your printer](CONTRIBUTING.md)
+<p align="center">
+  <a href="https://github.com/apresmoi/inkless/actions/workflows/ci.yml"><img src="https://github.com/apresmoi/inkless/actions/workflows/ci.yml/badge.svg" alt="Engine and CLI"></a>
+  <a href="https://github.com/apresmoi/inkless/actions/workflows/website.yml"><img src="https://github.com/apresmoi/inkless/actions/workflows/website.yml/badge.svg" alt="Website"></a>
+  <a href="https://www.npmjs.com/package/inkless"><img src="https://img.shields.io/npm/v/inkless?color=ff5a1f" alt="npm"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-ff5a1f" alt="MIT"></a>
+</p>
 
-[![CI](https://github.com/apresmoi/inkless/actions/workflows/ci.yml/badge.svg)](https://github.com/apresmoi/inkless/actions/workflows/ci.yml) [![MIT](https://img.shields.io/badge/licence-MIT-f2b544)](LICENSE)
+Small thermal sticker and label printers are cheap, fast and never need ink, but they only
+work through their phone apps. inkless talks to them directly over Bluetooth, from your
+browser, your terminal or your coding agent. No vendor app, account or cloud.
 
-Those little sticker and label printers are cheap, fast and never need ink, but they only
-work through their phone apps. inkless talks to them directly over Bluetooth: give it an
-image or some text and it prints, from your terminal, your browser or your coding agent.
-
-Every printer speaks its own protocol. Each one here was worked out from captures of its
-own app and checked against them byte for byte. No vendor app, account or cloud.
+- **Label designer:** text, images, QR codes, barcodes, shapes and freehand drawing, laid
+  out at real size with a grid, margins and alignment. What you see is the exact 1-bit print.
+- **Formats:** 15 ready-made layouts (parts bin, cable flag, Wi-Fi QR, asset tag, name
+  badge and more) with fields to fill in. Save your own, and share them as links.
+- **Image studio:** turn a photo into something a thermal printer can burn: dithering,
+  edges, outlines or halftone.
+- **Blueprint:** cut a 3D model into flat numbered pieces, printed on labels, that you
+  trace with a 3D pen and assemble.
+- **Agents:** your coding agent designs a label, opens it in a local console, waits while
+  you adjust it, and prints only when you approve.
 
 ## Supported printers
 
-| Printer | Paper | Terminal (macOS, Linux) | Browser |
+| Printer | Paper | Terminal (macOS, Linux) | Browser (Chrome, Edge) |
 | --- | --- | --- | --- |
-| **PM290** (also sold as Labelnize, TYPONOS) | 384 dots, 48 mm print on 54 mm sticker rolls | ✅ Prints | 🧪 Built, not yet tried on hardware |
-| **HP6-C** | 36 x 12 mm labels on 12 mm tape | ✅ Prints | Not yet |
+| **PM290** (also sold as Labelnize, TYPONOS) | 48 mm print on 54 mm sticker rolls, any length | ✅ Prints | 🧪 Early, not yet tested on hardware |
+| **HP6-C** | 36 x 12 mm labels on 12 mm tape | ✅ Prints | 🧪 Early, not yet tested on hardware |
 
-Got a different one? [Add it](CONTRIBUTING.md#add-a-printer). Most of these printers share
-the same Bluetooth transport, so a new one is mostly a matter of its job format.
+Got another one? [Add it](CONTRIBUTING.md#add-a-printer). Most of these printers share the
+same Bluetooth link, so a new one is mostly its job format.
 
-## Print from your terminal
+## Quick start
 
-Node 22 or newer. Pair the printer in your Bluetooth settings, turn it on, and close its
-phone app (only one of them can hold the printer).
+**In the browser:** open [inkless.sh/label](https://inkless.sh/label/) in Chrome or Edge,
+design a label, press Connect and print. Nothing leaves your browser.
 
-```sh
-npx inkless preview photo.jpg
-npx inkless check
-npx inkless print photo.jpg
-```
-
-`preview` saves the exact black-and-white result to `/tmp/inkless/preview.png` without
-connecting, `check` asks the printer to answer without printing, and `print` prints and
-waits until the printer says it finished.
-
-- `print` takes images, text files, quoted text (`"line one\nline two"`), or `-` for stdin.
-- `--style floyd|atkinson|ordered|threshold` picks how grays become dots.
-- `--size 48x30` makes a fixed-size label on the PM290 roll; `--dark` and `--light` change the burn.
-- `--printer hp6` targets the HP6-C. Artwork is fitted to the label and turned a quarter turn.
-  Select it with `--address`: it forgets its pairing when the phone app connects.
-- `npx inkless printers` lists the supported printers and the ones you have paired.
-
-On macOS a small background app holds the Bluetooth connection; the first run asks for
-Bluetooth permission. On Linux, pair with `bluetoothctl` and inkless uses BlueZ directly.
-
-## Print from your browser
-
-The [website](https://inkless.sh/) dithers an image to the paper's real
-1-bit preview, renders [glyphcss](https://github.com/apresmoi/glyphcss) shapes, WordArt and
-3D scenes, and saves a PNG or prints over Web Serial Bluetooth. Nothing leaves your browser.
+**In the terminal** (Node 22 or newer, macOS or Linux): pair the printer in your Bluetooth
+settings, turn it on and close its phone app.
 
 ```sh
-cd inkless/site
-npm ci
-npm run dev
+npx inkless preview photo.jpg                            # exact black-and-white PNG, no printer
+npx inkless check                                        # is the printer there? prints nothing
+npx inkless print photo.jpg                              # print, wait until it finishes
+npx inkless print --format parts-bin --set name="M4 NUTS" --set bin=12
+npx inkless blueprint duck.glb --method unfold --size 120 --out duck.json
+npx inkless printers                                     # supported and paired printers
 ```
 
-Open the local URL with `/inkless/` appended.
+Add `--printer hp6 --address <MAC>` for the HP6-C: it forgets its pairing whenever its
+phone app connects, so select it by address. On macOS a small background app holds the
+Bluetooth link and asks for permission on first use; on Linux inkless uses BlueZ.
 
-## Print from your coding agent
+## With your coding agent
 
 ```sh
-npx inkless skill install
+npx inkless skill install        # any coding agent that reads skills
 ```
 
-The [inkless skill](skills/inkless/SKILL.md) teaches Claude Code, Codex and other agents
-to design, preview and print. Ask for a label and your agent opens the console for you:
+Then ask for a label. The agent drafts it, opens the console in your browser and waits:
 
 ```sh
 npx inkless console show label.json   # the agent puts its label on a local page
-npx inkless console wait              # and waits while you edit it and press Approve
+npx inkless console wait              # waits while you edit, then reads your changes
 ```
 
-You change the label in the browser, the agent sees every edit, and nothing prints until
-you approve. The same console runs on the website, connected straight to your printer.
+You move things around, the agent sees every edit, and nothing prints until you press
+Approve. The [skill](skills/inkless/SKILL.md) is the full guide for agents.
 
 ## How it works
 
-```mermaid
-flowchart LR
-  input[Image, text or artwork] --> raster[1-bit raster at the printer's size]
-  raster --> job[Printer job: TSPL for PM290, framed binary for HP6-C]
-  job --> session[Shared print session: hello, paced bytes, done]
-  session --> pipe[macOS helper, Linux BlueZ or Web Serial]
-  pipe -->|Classic Bluetooth SPP| printer[Printer]
-  printer -->|replies| session
+```text
+      ┌───────┐
+      │  3D   │──┐
+      │ model │  │
+      └───────┘  │
+                 │
+     ┌─────────┐ │                                     ┌────────┐
+     │ Photo,  │ │ ┌────────┐  ┌───────┐  ┌─────────┐  │  Mac,  │  ┌─────────┐
+     │ text or │─┼─▶ Design │──▶ 1-bit │──▶ Printer │──▶  Linux │──▶ Printer │
+     │ format  │ │ │  file  │  │ dots  │  │   job   │  │   or   │  └─────────┘
+     └─────────┘ │ └────────┘  └───────┘  └─────────┘  │ Chrome │
+                 │                                     └────────┘
+     ┌─────────┐ │
+     │  Agent  │─┘
+     │ console │
+     └─────────┘
 ```
 
-The job is only reported as printed when the printer says so. Failed prints are never
-retried on their own. Protocol notes and how each one was found are in
-[RESEARCH.md](RESEARCH.md).
+Everything becomes one [design file](https://inkless.sh/reference/design-format/), rendered
+to the exact dots the printer burns, then turned into that printer's job. One shared print
+session sends it, over the Mac helper, BlueZ on Linux or Web Serial in Chrome, and reports
+success only when the printer says it finished. Nothing is retried on its own. Protocol
+notes are in [RESEARCH.md](RESEARCH.md).
 
-## Checks
+## Repository
+
+| Path | What |
+| --- | --- |
+| [`packages/inkless`](packages/inkless) | The `inkless` npm package: engine, CLI, Bluetooth helpers |
+| [`packages/console`](packages/console) | The React console: label designer, image studio, blueprint |
+| [`site`](site) | The website at inkless.sh, with the console and the docs |
+| [`skills/inkless`](skills/inkless) | The agent skill |
 
 ```sh
-make check
-cd site && npm ci && npm test && npm run check && npm run build && npm run check:pages
+make check                    # every engine and CLI test, no printer needed
+npm test -w @inkless/console  # console tests
+cd site && npm run dev        # the website on http://localhost:4321
 ```
-
-`make check` installs dependencies, builds the macOS helper and runs every test with no
-printer needed: the captured app jobs are rebuilt byte for byte, and both printers'
-replies, the Bluetooth helper protocol and the commands are covered. The site checks
-cover its tests, types and the deployable build.
 
 ## Credits
 
 Born as "print a [glyphcss](https://github.com/apresmoi/glyphcss) render on a sticker".
-[nelko-p21-print](https://github.com/merlinschumacher/nelko-p21-print) was useful prior work
-on a sibling printer. MIT licensed.
+[nelko-p21-print](https://github.com/merlinschumacher/nelko-p21-print) was useful prior
+work on a sibling printer. MIT licensed.

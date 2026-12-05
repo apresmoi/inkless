@@ -20,11 +20,11 @@ const layers = [
   { icon: "─", name: "Rule", note: "" },
 ];
 ---
-<figure class="shot" role="img" aria-label="The inkless console: a 48 by 30 mm parts bin label on a green cutting mat, with layers on the left and a chat with Claude Code on the right.">
+<figure class="shot" role="img" aria-label="The inkless console: a 48 by 30 mm parts bin label on a green cutting mat, with layers on the left and a chat with your coding agent on the right.">
   <div class="shot__top">
     <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="4" width="26" height="8" rx="2" fill="#f4f4f5"/><rect x="6" y="8" width="20" height="2.5" rx="1" fill="#111214"/><path d="M8.5 10.5h15v17l-2.5-2-2.5 2-2.5-2-2.5 2-2.5-2-2.5 2v-17z" fill="#fff"/><rect x="13" y="15" width="2" height="2" fill="#ff5a1f"/><rect x="17" y="15" width="2" height="2" fill="#ff5a1f"/></svg>
     <div class="shot__tabs"><span class="on">Label</span><span>Image</span><span>Blueprint</span></div>
-    <span class="shot__live"><b></b>Live with Claude Code</span>
+    <span class="shot__live"><b></b>Live with your agent</span>
     <span class="shot__chip">PM290 <em>· 48 mm roll · 30 mm long</em></span>
   </div>
   <div class="shot__main">
@@ -57,7 +57,7 @@ const layers = [
           <div class="label__rule"></div>
           <div class="label__date"><b>BIN 07</b><span>SHELF B</span><small>100 pcs</small></div>
           <QrCode class="label__qr" value={github} />
-          <span class="tag tag--agent">Claude · added QR</span>
+          <span class="tag tag--agent">Agent · added QR</span>
         </div>
       </div>
       <span class="shot__zoom"><span>actual size</span><span>−</span><span>+</span></span>
@@ -65,11 +65,11 @@ const layers = [
 
     <aside class="shot__side shot__side--right">
       <h4>With your agent</h4>
-      <div class="msg"><p class="who">Claude Code</p>Made a label for the M3 screw bin: 48 × 30 mm on the PM290. Want the bin number bigger?</div>
+      <div class="msg"><p class="who">Agent</p>Made a label for the M3 screw bin: 48 × 30 mm on the PM290. Want the bin number bigger?</div>
       <p class="event">you resized the title 22 → 26 pt</p>
       <div class="msg msg--you"><p class="who">You</p>Add a QR to the recipe</div>
-      <p class="event"><b>✓</b> Claude saw your changes</p>
-      <div class="msg"><p class="who">Claude Code</p>Added it bottom right. Ready when you are.</div>
+      <p class="event"><b>✓</b> Your agent saw your changes</p>
+      <div class="msg"><p class="who">Agent</p>Added it bottom right. Ready when you are.</div>
       <div class="shot__actions"><span class="b">Save PNG</span><span class="b b--go">Approve &amp; print</span></div>
     </aside>
   </div>

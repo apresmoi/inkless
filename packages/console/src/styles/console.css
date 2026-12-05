@@ -331,3 +331,9 @@
 @media (max-width: 900px) {
   .inkless-console .gallery-overlay { position: fixed; inset: 0; z-index: 20; padding: 16px; }
 }
+
+/* The logo goes back to the label designer and never gets text-selected. */
+.inkless-console .logo-btn { all: unset; cursor: pointer; display: flex; align-items: center; user-select: none; -webkit-user-select: none; border-radius: 8px; }
+.inkless-console .logo-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.inkless-console .topbar { user-select: none; -webkit-user-select: none; }
+.inkless-console .agent-btn { white-space: nowrap; }

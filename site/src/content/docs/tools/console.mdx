@@ -1,6 +1,6 @@
 ---
 title: Console and agents
-description: Let Claude Code or Codex draft a label, edit it together, and print only when you approve.
+description: Let your coding agent draft a label, edit it together, and print only when you approve.
 ---
 
 import { withBase } from "../../../lib/base.js";
@@ -10,8 +10,8 @@ import { withBase } from "../../../lib/base.js";
 ## Set up the agent
 
 ```sh
-npx inkless skill install                 # Claude Code and Codex
-npx inkless skill install --agent claude  # or just one
+npx inkless skill install                 # every agent it finds
+npx inkless skill install --agent codex   # or just one
 ```
 
 The skill teaches the agent to preview, design, show, wait and print.

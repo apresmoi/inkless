@@ -41,7 +41,7 @@ Options for print and preview:
   --dark | --light         burn harder or softer
   --out <file.png>         preview: base name to save to (default /tmp/inkless/preview.png; several pages add -1, -2...)
   --format <id>            start from a label format instead of a file (see inkless formats)
-  --set key=value          fill a format field; repeat it for each field (\n makes a new line)
+  --set key=value          fill a format field; repeat it for each field (\\n makes a new line)
   --export-job <file>      print: save the printer bytes instead of printing (one page)
 
 Connection (print, check, console):
