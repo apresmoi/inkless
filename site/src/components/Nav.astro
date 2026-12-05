@@ -7,6 +7,7 @@ interface Props { current?: string }
 const { current } = Astro.props;
 const links = [
   { id: "label", href: withBase("/label/"), label: "Label designer" },
+  { id: "formats", href: withBase("/formats/"), label: "Formats" },
   { id: "image", href: withBase("/image/"), label: "Image studio" },
   { id: "blueprint", href: withBase("/blueprint/"), label: "Blueprint" },
   { id: "docs", href: withBase("/introduction/"), label: "Docs" },

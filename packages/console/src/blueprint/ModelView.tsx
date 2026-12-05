@@ -1,5 +1,7 @@
 // The 3D view: the model and every flat piece where it sits, the selected one
-// in orange. Drag to orbit, wheel to zoom. Renders only when something changes.
+// in orange. Unfolded nets cover the simplified model, each in its own shade,
+// with the edges to weld drawn bright. Drag to orbit, wheel to zoom. Renders
+// only when something changes.
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -74,11 +76,14 @@ export function ModelView({ mesh, parts, selected, frame }: { mesh: Mesh | null;
     geometry.setAttribute("position", new THREE.BufferAttribute(mesh.positions, 3));
     geometry.computeVertexNormals();
     geometry.computeBoundingBox();
-    v.model.add(new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
-      color: 0x2a2d33, roughness: 0.8, transparent: true, opacity: 0.72, depthWrite: false,
-    })));
-    v.model.add(new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 30), new THREE.LineBasicMaterial({ color: INK, transparent: true, opacity: 0.35 })));
-    for (const part of parts) v.model.add(piece(part, part.id === selected));
+    const nets = parts.some((part) => part.surface);
+    if (!nets) {
+      v.model.add(new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
+        color: 0x2a2d33, roughness: 0.8, transparent: true, opacity: 0.72, depthWrite: false,
+      })));
+      v.model.add(new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 30), new THREE.LineBasicMaterial({ color: INK, transparent: true, opacity: 0.35 })));
+    }
+    parts.forEach((part, i) => v.model.add(part.surface ? net(part.surface, i, part.id === selected) : piece(part, part.id === selected)));
 
     if (framed.current !== frame) {
       framed.current = frame;
@@ -101,22 +106,43 @@ export function ModelView({ mesh, parts, selected, frame }: { mesh: Mesh | null;
   );
 }
 
-/** Piece coordinates [u, v] in 3D: x pieces at (offset, u, v), y at (u, offset, v), z at (u, v, offset). */
-function placement(part: Part) {
-  const { axis, offsetMm } = part.plane;
-  const m = new THREE.Matrix4();
-  const X = new THREE.Vector3(1, 0, 0);
-  const Y = new THREE.Vector3(0, 1, 0);
-  const Z = new THREE.Vector3(0, 0, 1);
-  if (axis === "x") m.makeBasis(Y, Z, X).setPosition(offsetMm, 0, 0);
-  else if (axis === "y") m.makeBasis(X, Z, Y).setPosition(0, offsetMm, 0);
-  else m.setPosition(0, 0, offsetMm);
-  return m;
+/** Piece coordinates [u, v] in 3D: origin + u * frame.u + v * frame.v. */
+function placement({ origin, u, v }: NonNullable<Part["frame"]>) {
+  const U = new THREE.Vector3(...u);
+  const V = new THREE.Vector3(...v);
+  return new THREE.Matrix4().makeBasis(U, V, U.clone().cross(V)).setPosition(...(origin as [number, number, number]));
+}
+
+/** One unfolded net on the model: its faces in a shade of its own, and its outline (the edges to weld). */
+function net(surface: Float32Array, index: number, on: boolean) {
+  const group = new THREE.Group();
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.BufferAttribute(surface, 3));
+  geometry.computeVertexNormals();
+  const shade = new THREE.Color().setHSL((index * 0.381) % 1, 0.22, 0.42);
+  group.add(new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
+    color: on ? ACCENT : shade, roughness: 0.85, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
+  })));
+  // Edges used once in the net are its outline; edges used twice are folds.
+  const key = (i: number) => `${surface[i].toFixed(3)},${surface[i + 1].toFixed(3)},${surface[i + 2].toFixed(3)}`;
+  const uses = new Map<string, { n: number; a: number; b: number }>();
+  for (let t = 0; t < surface.length; t += 9) for (let e = 0; e < 3; e++) {
+    const a = t + e * 3, b = t + ((e + 1) % 3) * 3, k = [key(a), key(b)].sort().join("|");
+    const seen = uses.get(k);
+    if (seen) seen.n++; else uses.set(k, { n: 1, a, b });
+  }
+  const lines = (n: number) => [...uses.values()].filter((u) => (n === 1 ? u.n === 1 : u.n > 1)).flatMap(({ a, b }) => [...surface.subarray(a, a + 3), ...surface.subarray(b, b + 3)]);
+  for (const [n, opacity] of [[1, 1], [2, 0.25]]) {
+    const edges = new THREE.BufferGeometry();
+    edges.setAttribute("position", new THREE.Float32BufferAttribute(lines(n), 3));
+    group.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: n === 1 ? (on ? 0xffffff : INK) : INK, transparent: true, opacity })));
+  }
+  return group;
 }
 
 function piece(part: Part, on: boolean) {
   const group = new THREE.Group();
-  group.applyMatrix4(placement(part));
+  if (part.frame) group.applyMatrix4(placement(part.frame));
   const [outer, ...holes] = part.polygons.map((ring) => ring.map(([u, v]) => new THREE.Vector2(u, v)));
   if (!outer) return group;
   const shape = new THREE.Shape(outer);

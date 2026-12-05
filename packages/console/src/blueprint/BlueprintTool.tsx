@@ -1,8 +1,9 @@
 // Blueprint: a 3D model cut into flat pieces, printed on labels, traced with a 3D pen.
 import { Fragment, useEffect, useRef, useState } from "react";
+import { LABELS as BLUEPRINT_LABELS, DEMO_MODELS, MODEL_TYPES, demoModel, loadModel, makeBlueprint } from "inkless/blueprint";
 import {
-  DOTS_PER_MM, demoModel, makeBlueprint, parseObj, parseStl,
-  type Blueprint, type BlueprintSettings, type Design, type Mesh, type Page, type PrinterId,
+  DOTS_PER_MM,
+  type Blueprint, type BlueprintMethod, type BlueprintSettings, type Design, type LabelId, type Mesh, type Page, type PrinterId,
 } from "inkless";
 import type { ConnectionState } from "../connection";
 import { errorText } from "../connections/store";
@@ -12,10 +13,19 @@ import { NumField, Section, Seg, Slider } from "../ui/controls";
 import { PrintBar } from "../ui/PrintBar";
 import { ModelView } from "./ModelView";
 
-const DEMO_MODELS = ["rocket", "chair", "dino"] as const;
 const TILTS = [-1.5, 1, 2, -2, -1, 1.5];
 
 type Model = { name: string; mesh: Mesh };
+type Demo = (typeof DEMO_MODELS)[number];
+
+const METHODS: { value: BlueprintMethod; label: string; about: string }[] = [
+  { value: "slotted", label: "Slotted", about: "Cross sections front to back and side to side that slot together like an egg crate." },
+  { value: "stacked", label: "Stacked", about: "Level layers, stacked with short pen posts between them." },
+  { value: "radial", label: "Radial", about: "Fins standing around the centre, held by level rings they slot into." },
+  { value: "unfold", label: "Unfold", about: "A simpler model unfolded into flat nets, like papercraft: fold them and weld edges with the same number." },
+];
+const LABEL_NAMES: Record<LabelId, string> = { roll: "Roll", "48x48": "48 x 48", "48x30": "48 x 30", hp6: "36 x 12" };
+const accept = MODEL_TYPES.map((t) => `.${t}`).join(",");
 
 /** The piece a label belongs to: page ids are the piece id, or "A1-2" for its second tile. */
 export const pagePart = (page: Page, ids: string[]) => ids.find((id) => page.id === id || page.id.startsWith(`${id}-`)) ?? null;
@@ -30,7 +40,10 @@ export function BlueprintTool({
   onEdit: (design: Design) => void;
 }) {
   const [model, setModel] = useState<Model | null>(null);
-  const [settings, setSettings] = useState<BlueprintSettings>({ method: "slotted", fill: "ribs", heightMm: 120, penMm: 1.2, slicesX: 2, slicesY: 2, layers: 8, ribSpacingMm: 8 });
+  const [settings, setSettings] = useState<BlueprintSettings>({
+    method: "slotted", fill: "ribs", sizeMm: 120, sizeBy: "largest", penMm: 1.2, label: "roll",
+    slicesX: 2, slicesY: 2, layers: 8, fins: 6, rings: 2, faces: 0, ribSpacingMm: 8,
+  });
   const [blueprint, setBlueprint] = useState<Blueprint | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -40,7 +53,10 @@ export function BlueprintTool({
   const { result: pages } = useRenderedDesign(blueprint?.design ?? null);
   const set = (patch: Partial<BlueprintSettings>) => setSettings((s) => ({ ...s, ...patch }));
 
-  function loadDemo(name: (typeof DEMO_MODELS)[number]) {
+  // The HP6-C only takes its own labels; the PM290 never does.
+  const label: LabelId = printer === "hp6" ? "hp6" : settings.label === "hp6" ? "roll" : settings.label ?? "roll";
+
+  function loadDemo(name: Demo) {
     try {
       setModel({ name, mesh: demoModel(name) });
     } catch (e) {
@@ -48,27 +64,26 @@ export function BlueprintTool({
     }
   }
 
-  useEffect(() => loadDemo("rocket"), []);
+  useEffect(() => loadDemo("duck"), []);
 
   // Cutting can take a moment on big models: wait for the settings to settle.
   useEffect(() => {
     if (!model) return;
     const timer = setTimeout(() => {
       try {
-        setBlueprint(makeBlueprint(model.mesh, { ...settings, printer }));
+        setBlueprint(makeBlueprint(model.mesh, { ...settings, label }));
         setError(null);
       } catch (e) {
         setError(errorText(e));
       }
     }, 120);
     return () => clearTimeout(timer);
-  }, [model, settings, printer]);
+  }, [model, settings, label]);
 
   async function onFile(file: File | undefined) {
     if (!file) return;
     try {
-      const mesh = /\.obj$/i.test(file.name) ? parseObj(await file.text()) : parseStl(new Uint8Array(await file.arrayBuffer()));
-      setModel({ name: file.name, mesh });
+      setModel({ name: file.name, mesh: loadModel(file.name, new Uint8Array(await file.arrayBuffer())) });
       setSelected(null);
     } catch (e) {
       setError(`Could not read ${file.name}: ${errorText(e)}`);
@@ -82,15 +97,18 @@ export function BlueprintTool({
   const scale = Math.min(4, Math.max(1, (sheets.width - 80) / (2 * widthMm)));
   const rollCm = design && pages ? pages.reduce((sum, p) => sum + p.height / DOTS_PER_MM, 0) / 10 : 0;
   const labels = design?.pages.length ?? 0;
+  const dims = blueprint?.sizeMm.map((v) => Math.round(v)).join(" x ");
+  const about = METHODS.find((m) => m.value === settings.method)?.about;
 
   return (
     <div className="main bp-main">
       <div className="view3d">
-        <ModelView mesh={blueprint?.mesh ?? null} parts={parts} selected={selected} frame={`${model?.name}:${settings.heightMm}`} />
+        <ModelView mesh={blueprint?.mesh ?? null} parts={parts} selected={selected} frame={`${model?.name}:${dims}`} />
         <div className="hud">
           <span className="chip dark">{model?.name ?? "no model"}</span>
-          <span className="chip">{settings.heightMm} mm tall</span>
-          <span className="chip">{parts.length} pieces</span>
+          {dims && <span className="chip">{dims} mm</span>}
+          <span className="chip">{parts.length} {settings.method === "unfold" ? "nets" : "pieces"}</span>
+          <span className="chip">{labels} labels</span>
         </div>
         <div className="legend">
           <span className="chip">drag to orbit, scroll to zoom</span>
@@ -119,7 +137,7 @@ export function BlueprintTool({
           })}
         </div>
         <div className="mat-hud spread">
-          <span>{labels} labels · {widthMm} mm wide{printer === "pm290" ? ` · ${rollCm.toFixed(0)} cm of roll` : ""}</span>
+          <span>{labels} labels · {label === "roll" ? `${widthMm} mm wide · ${rollCm.toFixed(0)} cm of roll` : `${LABEL_NAMES[label]} mm each`}</span>
           <span>click a label to find it</span>
         </div>
       </div>
@@ -127,29 +145,53 @@ export function BlueprintTool({
       <aside className="side right">
         <div className="side-scroll">
           <Section title="Model">
-            <Seg label="Model" value={DEMO_MODELS.includes(model?.name as never) ? model!.name : ""} onChange={(name) => { loadDemo(name as (typeof DEMO_MODELS)[number]); setSelected(null); }}
+            <Seg label="Model" columns={3} value={DEMO_MODELS.includes(model?.name as Demo) ? model!.name : ""} onChange={(name) => { loadDemo(name as Demo); setSelected(null); }}
               options={DEMO_MODELS.map((name) => ({ value: name, label: name[0].toUpperCase() + name.slice(1) }))} />
-            <button type="button" className="btn small" onClick={() => fileInput.current?.click()}>Open STL or OBJ</button>
-            <input ref={fileInput} type="file" accept=".stl,.obj" hidden onChange={(event) => { onFile(event.target.files?.[0]); event.target.value = ""; }} />
+            <button type="button" className="btn small" onClick={() => fileInput.current?.click()}>Open a 3D model</button>
+            <p className="hint">STL, OBJ, GLB, glTF or VOX. Z or Y up.</p>
+            <input ref={fileInput} type="file" accept={accept} hidden aria-label="3D model file" onChange={(event) => { onFile(event.target.files?.[0]); event.target.value = ""; }} />
+          </Section>
+          <Section title="Real size">
+            <Seg label="Size sets" value={settings.sizeBy ?? "largest"} onChange={(sizeBy) => set({ sizeBy })}
+              options={[{ value: "largest", label: "Largest side" }, { value: "height", label: "Height" }]} />
+            <Slider label={settings.sizeBy === "height" ? "Height" : "Largest side"} value={settings.sizeMm ?? 120} min={20} max={400} step={5} onChange={(sizeMm) => set({ sizeMm })} format={(v) => `${v} mm`} />
+            {dims && <p className="hint">Finished model: {dims} mm (width x depth x height).</p>}
+          </Section>
+          <Section title="Labels">
+            <Seg label="Labels" value={label} onChange={(next) => set({ label: next })}
+              options={(Object.keys(BLUEPRINT_LABELS) as LabelId[]).map((id) => ({ value: id, label: LABEL_NAMES[id], disabled: BLUEPRINT_LABELS[id].printer !== printer }))} />
+            <p className="hint">{label === "roll" ? "Each piece gets a label as long as it needs." : `Pieces bigger than one ${LABEL_NAMES[label]} mm label are split over several, with marks to line them up.`}</p>
           </Section>
           <Section title="Cut into">
-            <Seg label="Cut into" value={settings.method} onChange={(method) => set({ method })}
-              options={[{ value: "slotted", label: "Slotted" }, { value: "stacked", label: "Stacked" }]} />
-            {settings.method === "slotted" ? (
+            <Seg label="Cut into" columns={4} value={settings.method} onChange={(method) => { set({ method }); setSelected(null); }}
+              options={METHODS.map(({ value, label: name }) => ({ value, label: name }))} />
+            <p className="hint">{about}</p>
+            {settings.method === "slotted" && (
               <div className="grid2">
                 <NumField label="Across" step={1} min={1} max={8} value={settings.slicesX} onChange={(slicesX) => set({ slicesX: Math.round(slicesX) })} />
                 <NumField label="Deep" step={1} min={1} max={8} value={settings.slicesY} onChange={(slicesY) => set({ slicesY: Math.round(slicesY) })} />
               </div>
-            ) : (
+            )}
+            {settings.method === "stacked" && (
               <NumField label="Layers" step={1} min={2} max={40} value={settings.layers} onChange={(layers) => set({ layers: Math.round(layers) })} />
+            )}
+            {settings.method === "radial" && (
+              <div className="grid2">
+                <NumField label="Fins" step={1} min={2} max={24} value={settings.fins} onChange={(fins) => set({ fins: Math.round(fins) })} />
+                <NumField label="Rings" step={1} min={1} max={12} value={settings.rings} onChange={(rings) => set({ rings: Math.round(rings) })} />
+              </div>
+            )}
+            {settings.method === "unfold" && (
+              <Slider label="Faces" value={settings.faces ?? 0} min={0} max={300} step={10} onChange={(faces) => set({ faces })}
+                format={(v) => (v ? String(v) : "auto: fit the labels")} />
             )}
           </Section>
           <Section title="Fill each piece">
             <Seg label="Fill each piece" value={settings.fill} onChange={(fill) => set({ fill })}
-              options={[{ value: "outline", label: "Outline" }, { value: "solid", label: "Solid" }, { value: "ribs", label: "Ribs" }]} />
+              options={[{ value: "outline", label: "Outline" }, { value: "solid", label: "Solid" }, { value: "ribs", label: "Ribs", disabled: settings.method === "unfold" }]} />
+            {settings.method === "unfold" && settings.fill === "ribs" && <p className="hint">Nets have no ribs: their faces are drawn as outlines.</p>}
             <NumField label="Pen line" unit="mm" step={0.1} min={0.4} max={3} value={settings.penMm} onChange={(penMm) => set({ penMm })} />
             {settings.fill === "ribs" && <NumField label="Rib spacing" unit="mm" step={1} min={2} max={30} value={settings.ribSpacingMm} onChange={(ribSpacingMm) => set({ ribSpacingMm })} />}
-            <Slider label="Real height" value={settings.heightMm} min={30} max={300} step={5} onChange={(heightMm) => set({ heightMm })} format={(v) => `${v} mm`} />
           </Section>
           {blueprint && blueprint.assembly.length > 0 && (
             <Section title="Assemble">

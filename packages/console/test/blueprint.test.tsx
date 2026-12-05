@@ -1,0 +1,83 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { Design } from "inkless";
+import { BlueprintTool } from "../src/blueprint/BlueprintTool";
+
+// jsdom has no canvas: blank pages stand in for the renderer.
+vi.mock("inkless", async (load) => {
+  const real = await load<typeof import("inkless")>();
+  return {
+    ...real,
+    renderDesign: async (design: Design) => {
+      const d = real.normalizeDesign(design);
+      return d.pages.map((p) => ({ ...real.pageDots(d, p), bits: new Uint8Array(real.pageDots(d, p).width * real.pageDots(d, p).height), ink: 0 }));
+    },
+  };
+});
+HTMLCanvasElement.prototype.getContext = (() => null) as never;
+// jsdom files cannot give their bytes directly; read them the old way.
+Blob.prototype.arrayBuffer ??= function (this: Blob) {
+  return new Promise<ArrayBuffer>((done) => {
+    const reader = new FileReader();
+    reader.onload = () => done(reader.result as ArrayBuffer);
+    reader.readAsArrayBuffer(this);
+  });
+};
+
+afterEach(cleanup);
+
+const tool = (printer: "pm290" | "hp6" = "pm290") => {
+  const onPrint = vi.fn();
+  render(<BlueprintTool printer={printer} state={{ kind: "browser", printer: { id: printer, status: "disconnected" }, canPrint: true }} onPrint={onPrint} onSave={vi.fn()} onEdit={vi.fn()} />);
+  return onPrint;
+};
+const printButton = () => screen.findByRole("button", { name: /^Print \d+ labels?$/ }, { timeout: 4000 });
+const labelsShown = async () => Number((await printButton()).textContent!.match(/\d+/)![0]);
+const steps = () => screen.getByText("Assemble").closest("section")!.textContent!;
+
+describe("blueprint tool", () => {
+  it("cuts the duck with every method and explains how to build it", async () => {
+    tool();
+    await printButton();
+    expect(steps()).toMatch(/Stand A1 and A2 upright/);
+    fireEvent.click(screen.getByRole("radio", { name: "Radial" }));
+    await waitFor(() => expect(steps()).toMatch(/Slide F1 in toward the centre/), { timeout: 4000 });
+    fireEvent.click(screen.getByRole("radio", { name: "Unfold" }));
+    await waitFor(() => expect(steps()).toMatch(/weld edges? \d/), { timeout: 4000 });
+    expect(screen.getByText(/nets$/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "Stacked" }));
+    await waitFor(() => expect(steps()).toMatch(/Lay C1 flat/), { timeout: 4000 });
+  });
+
+  it("needs more labels for a bigger model on fixed labels", async () => {
+    const onPrint = tool();
+    fireEvent.click(screen.getByRole("radio", { name: "48 x 48" }));
+    await waitFor(() => expect(screen.getByText(/48 x 48 mm each/)).toBeTruthy());
+    const small = await labelsShown();
+    fireEvent.change(screen.getByRole("slider", { name: "Largest side" }), { target: { value: "300" } });
+    await waitFor(async () => expect(await labelsShown()).toBeGreaterThan(small), { timeout: 4000 });
+    fireEvent.click(await printButton());
+    const design = onPrint.mock.calls[0][0] as Design;
+    expect(design.size).toEqual({ widthMm: 48, heightMm: 48 });
+  });
+
+  it("keeps HP6-C prints on its own labels", async () => {
+    const onPrint = tool("hp6");
+    expect((screen.getByRole("radio", { name: "Roll" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(await printButton());
+    expect((onPrint.mock.calls[0][0] as Design).printer).toBe("hp6");
+  });
+
+  it("opens a model file", async () => {
+    tool();
+    await printButton();
+    const obj = "v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nv 0 0 1\nv 1 0 1\nv 1 1 1\nv 0 1 1\nf 1 2 3 4\nf 5 8 7 6\nf 1 5 6 2\nf 2 6 7 3\nf 3 7 8 4\nf 4 8 5 1\n";
+    const file = new File([obj], "box.obj");
+    fireEvent.change(screen.getByLabelText("3D model file"), { target: { files: [file] } });
+    await waitFor(() => expect(screen.getAllByText("box.obj").length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getByText(/Finished model: 120 x 120 x 120 mm/)).toBeTruthy(), { timeout: 4000 });
+    fireEvent.change(screen.getByLabelText("3D model file"), { target: { files: [new File(["x"], "notes.txt")] } });
+    await waitFor(() => expect(screen.getByText(/Could not read notes.txt/)).toBeTruthy());
+    expect(within(document.body).queryByText(/—/)).toBeNull();
+  });
+});

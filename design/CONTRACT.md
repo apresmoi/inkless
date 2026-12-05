@@ -153,3 +153,62 @@ designs as JSON with examples, blueprints, printers and their sizes, failures.
 - Never print on a real printer, never push, never publish, never commit. The lead
   commits.
 - Browsers are headless if you use one.
+
+---
+
+# Round 2 (2026-12-05): label formats and better blueprints
+
+Two builders in parallel. Same rules as above (no installs, no commits, no printing,
+plain words, no em dashes). Shared files (`packages/inkless/src/core/index.js`,
+`packages/inkless/src/node/cli.js`, `packages/console/src/InklessConsole.tsx`,
+`skills/inkless/SKILL.md`, site docs sidebar in `site/astro.config.mjs`) may be
+touched by both: use small targeted Edit calls there, never rewrite the whole file,
+and re-read right before editing. Everything else stays inside your own area.
+
+The spice example is gone; the default example is a parts bin label. Never use
+spices, paprika or food jars as examples.
+
+## A. Formats builder: label formats library, agent hand-off
+- A **format** is a reusable label layout: `{ id, name, description, formFactor:
+  "square"|"wide"|"tall"|"round"|"tape"|"sheet", size: { widthMm, heightMm },
+  printers: PrinterId[], fields: [{ key, label, example }], design }` where text, qr and
+  barcode values in `design` may contain `{{key}}` placeholders. Core module
+  `packages/inkless/src/core/formats/` (browser-safe): the built-in library (about 12
+  starters: parts bin, cable flag, shipping address, name badge, Wi-Fi QR, file folder,
+  price tag, plant marker, asset tag, storage box, book spine, freezer date, plus at
+  least one HP6-C tape format; no spice jars), `listFormats()`, `getFormat(id)`,
+  `fillFormat(format, values, { printer? })` -> Design (adapting to a printer it fits),
+  `formatFromDesign(design, meta)` to save a custom one, validation.
+- Console: a gallery to start from a format (thumbnails rendered with the real
+  renderer, filter by printer and form factor), fill its fields in a side form, "Save
+  as format" (CLI: server API; website: browser storage), "Send to agent" in agent mode
+  (pushes the design and posts a human message so `console wait --until any` returns),
+  and on the website "Copy for agent" (copies the design JSON plus the command to use
+  it) and a share link that carries the design in the URL hash (compressed), so an
+  agent can hand a human a ready console link.
+- CLI: `inkless formats` (list), `inkless formats show <id>`, `inkless print|preview
+  --format <id> --set key=value ...`, `inkless console show --format <id> --set ...`,
+  `inkless formats save <design.json> --name ...` into `~/.inkless/formats/`; server
+  `GET /api/formats`, `POST /api/formats`; `console link <design.json>` prints a website
+  share link (base `https://apresmoi.github.io/inkless` for now, `INKLESS_SITE` env overrides).
+- Site: a public Formats gallery page linking into the label tool with a format
+  loaded; docs page "Label formats". Skill: how agents pick, fill and hand off formats.
+
+## B. Blueprint builder: any 3D model, more cutting methods, real scale
+- Load OBJ (+MTL ignored), STL, GLB/glTF and VOX with `@glyphcss/core` (installed:
+  `parseObj`, `parseStl`, `parseGltf`, `parseVox`, `loadMesh`); convert its result to the
+  blueprint `Mesh` triangle soup. Keep `parseStl`/`parseObj` exports working.
+- Methods: `slotted` (have), `stacked` (have), `radial` (vertical planes around the
+  centre axis, slotted where they meet a ring or each other) and `unfold` (papercraft
+  style: low-poly the mesh, unfold faces into flat nets with numbered matching edges
+  so the pen traces each net and edges with the same number are welded). Keep the
+  egg-crate/crdbrd ideas from the research (Hildebrand et al. 2012, Schwartzburg and
+  Pauly 2013, McCrae et al. 2011) in mind; our own implementation.
+- Scale: real object size set by its largest side or by height, in mm; label size
+  chosen from the printers (PM290 48 mm roll at any length, fixed tiles like 48x48 or
+  48x30, HP6-C 36x12); pieces tile across labels to fit. A 200 mm duck on 48x48 labels
+  must tile correctly; a 50 mm duck must fit whole pieces.
+- Console blueprint tool: file picker accepts all formats, method picker, size and label
+  controls, counts ("24 labels"), 3D view shows radial and unfold results sensibly.
+- CLI `inkless blueprint`: `--method slotted|stacked|radial|unfold`, `--size <mm>`
+  (largest side) or `--height <mm>`, `--label 48x48|48x30|roll|hp6`.

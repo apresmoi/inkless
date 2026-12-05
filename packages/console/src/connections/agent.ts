@@ -1,6 +1,6 @@
 // Client of the `inkless console` server (see design/CONTRACT.md): the agent and
 // the human share one design; the host prints it.
-import type { Design } from "inkless";
+import type { Design, Format } from "inkless";
 import type { ChatMessage, Connection, ConnectionState, SessionStatus } from "../connection";
 import { createStore, errorText } from "./store";
 
@@ -117,6 +117,13 @@ export function createAgentConnection(baseUrl = ""): Connection {
     },
     async approve({ print }) {
       await request("POST", "/api/approve", { print });
+    },
+    async savedFormats() {
+      const { formats } = await request("GET", "/api/formats");
+      return (formats as Format[]).filter((f) => f.saved);
+    },
+    async saveFormat(format) {
+      return (await request("POST", "/api/formats", { format })).format;
     },
     async print(design) {
       await connection.pushDesign!(design);

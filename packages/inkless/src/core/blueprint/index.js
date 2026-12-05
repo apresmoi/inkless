@@ -1,102 +1,100 @@
 // @ts-check
-// 3D model -> flat pieces a 3D pen can trace, laid out on labels. The known
-// name is a sliceform: slotted cross sections that lock like an egg crate, or
-// stacked layers. Files: mesh.js (input), slice.js (cutting), layout.js
-// (labels), geometry.js (flat shapes), demos.js (built-in models).
+// 3D model -> flat pieces a 3D pen can trace, laid out on labels. Methods:
+// slotted cross sections that lock like an egg crate (a sliceform), stacked
+// layers, radial fins held by rings, and unfold (papercraft nets). Files:
+// mesh.js (input), slice.js (cutting), methods.js (the cross section methods),
+// remesh.js and unfold.js (nets), layout.js (labels), geometry.js (flat
+// shapes), demos.js (built-in models).
 import { DEMO_MODELS, demoModel } from "./demos.js";
-import { layout } from "./layout.js";
-import { fitHeight, parseObj, parseStl, shells } from "./mesh.js";
-import { addSlots, family, planes } from "./slice.js";
+import { LABELS, layout } from "./layout.js";
+import { MODEL_TYPES, fitSize, loadModel, parseObj, parseStl, shells } from "./mesh.js";
+import { list, radial, slotted, stacked } from "./methods.js";
+import { unfold } from "./unfold.js";
 
-export { DEMO_MODELS, demoModel, parseObj, parseStl };
+export { DEMO_MODELS, LABELS, MODEL_TYPES, demoModel, loadModel, parseObj, parseStl };
 
 /**
  * @typedef {{ positions: Float32Array }} Mesh  triangle soup, 9 floats per triangle, model units, Z up
+ * @typedef {"roll" | "48x48" | "48x30" | "hp6"} LabelId  PM290 roll (any length) or fixed labels; hp6 is the HP6-C 36 x 12 mm label
  * @typedef {object} BlueprintSettings
- * @property {"slotted" | "stacked"} method  slotted: interlocking cross sections; stacked: parallel layers
- * @property {"outline" | "solid" | "ribs"} fill  how each piece is drawn for the pen
- * @property {number} heightMm   real height of the finished object
- * @property {number} penMm      pen line width, default 1.2
+ * @property {"slotted" | "stacked" | "radial" | "unfold"} method
+ *   slotted: interlocking cross sections; stacked: level layers; radial: fins
+ *   around the centre held by rings; unfold: papercraft nets of a simplified model
+ * @property {"outline" | "solid" | "ribs"} fill  how each piece is drawn for the pen (unfold nets have no ribs)
+ * @property {number} [sizeMm]     real size of the finished object, default 120
+ * @property {"largest" | "height"} [sizeBy]  sizeMm is its largest side (default) or its height
+ * @property {number} [heightMm]   same as sizeMm with sizeBy "height"
+ * @property {number} penMm        pen line width, default 1.2
+ * @property {LabelId} [label]     default roll, or hp6 when printer is hp6
+ * @property {"pm290" | "hp6"} [printer]  only picks the label when label is not set
  * @property {number} [slicesX]  slotted: pieces across X (default 2)
  * @property {number} [slicesY]  slotted: pieces across Y (default 2)
  * @property {number} [layers]   stacked: number of layers (default 8)
+ * @property {number} [fins]     radial: fins around the centre (default 6)
+ * @property {number} [rings]    radial: level rings that hold the fins (default 2)
+ * @property {number} [faces]    unfold: faces of the simplified model; 0 or unset picks enough that faces fit the labels
  * @property {number} [ribSpacingMm]  default 8
- * @property {"pm290" | "hp6"} [printer]  default pm290
  *
- * Model frame: millimetres, scaled to heightMm along Z, centred on X and Y,
- * standing on z = 0 (`Blueprint.mesh` is the model in this frame). A piece
- * point [u, v] sits in 3D at: axis "x" -> (offsetMm, u, v); axis "y" ->
- * (u, offsetMm, v); axis "z" -> (u, v, offsetMm).
+ * Model frame: millimetres, centred on X and Y, standing on z = 0
+ * (`Blueprint.mesh` is the model in this frame). A flat piece lies in its
+ * `frame`: point [u, v] sits at origin + u * frame.u + v * frame.v.
  *
+ * @typedef {{ origin: number[], u: number[], v: number[] }} Frame
+ * @typedef {{ from: number[], to: number[], w: number }} Slot  a cut-out w wide from `from` on the edge to `to` inside
  * @typedef {object} Part
- * @property {string} id        e.g. "A1"; printed in the middle of the piece. A: across X, B: across Y, C: layers
+ * @property {string} id        e.g. "A1"; printed in the middle of the piece. A: across X, B: across Y, C: layers, F: fins, R: rings, N: nets
  * @property {string} name      e.g. "front-back section 1"
- * @property {number[][][]} polygons  outer ring then hole rings in mm, piece plane coordinates (v up), slots already cut out
- * @property {{ x: number, y: number, w: number, h: number }[]} slots  cut-outs in mm: x, y = lower-left corner (v up)
- * @property {{ axis: "x" | "y" | "z", offsetMm: number }} plane  where it sits in the object
+ * @property {number[][][]} polygons  outer ring then hole rings in mm, piece coordinates (v up), slots already cut out
+ * @property {Slot[]} slots
+ * @property {Frame} [frame]    where a flat piece sits in the model (all methods but unfold)
+ * @property {Float32Array} [surface]  unfold: the net's faces on the simplified model, as a triangle soup
+ * @property {number[][][]} [faces]    unfold: the net's faces laid flat, piece coordinates
+ * @property {number[][][]} [folds]    unfold: fold lines [a, b] in piece coordinates
+ * @property {boolean[]} [valleys]     unfold: per fold line, true when it folds toward you (dashed)
+ * @property {{ text: string, at: number[] }[]} [notes]  unfold: edge numbers; edges with the same number are welded together
  *
  * @typedef {object} Blueprint
  * @property {Part[]} parts
  * @property {import("../design/schema.js").Design} design  one or more labels per part; big parts are tiled with alignment marks
  * @property {{ step: number, text: string, parts: string[] }[]} assembly
  * @property {Mesh} mesh  the model scaled into the parts' frame, for a 3D view
+ * @property {number[]} sizeMm  the finished object's width, depth and height
  */
 
-const DEFAULTS = { method: "slotted", fill: "outline", heightMm: 120, penMm: 1.2, slicesX: 2, slicesY: 2, layers: 8, ribSpacingMm: 8, printer: "pm290" };
-const count = (n, fallback) => Math.min(40, Math.max(1, Math.round(Number(n) || fallback)));
-
-/** "A1", "A1 and A2", "A1, A2 and A3" */
-const list = (ids) => (ids.length < 2 ? ids.join("") : `${ids.slice(0, -1).join(", ")} and ${ids[ids.length - 1]}`);
-const mm = (n) => `${Math.round(n)} mm`;
+const DEFAULTS = {
+  method: "slotted", fill: "outline", sizeMm: 120, sizeBy: "largest", penMm: 1.2, label: "roll",
+  slicesX: 2, slicesY: 2, layers: 8, fins: 6, rings: 2, faces: 0, ribSpacingMm: 8,
+};
+const METHODS = { slotted, stacked, radial, unfold };
+const count = (n, fallback, max = 40) => Math.min(max, Math.max(1, Math.round(Number(n) || fallback)));
 
 /** @param {Mesh} mesh @param {BlueprintSettings} settings @returns {Blueprint} */
 export function makeBlueprint(mesh, settings) {
   const s = { ...DEFAULTS, ...settings };
-  if (!(s.heightMm > 0) || !(s.penMm > 0) || !(s.ribSpacingMm > 0)) throw new Error("blueprint: height, pen line and rib spacing must be above zero");
+  if (settings.sizeMm === undefined && settings.heightMm !== undefined) Object.assign(s, { sizeMm: settings.heightMm, sizeBy: "height" });
+  if (!(s.sizeMm > 0) || !(s.penMm > 0) || !(s.ribSpacingMm > 0)) throw new Error("blueprint: size, pen line and rib spacing must be above zero");
+  const label = settings.label ?? (settings.printer === "hp6" ? "hp6" : "roll");
+  if (!LABELS[label]) throw new Error(`blueprint: unknown label "${label}"; use ${Object.keys(LABELS).join(", ")}`);
+  if (!METHODS[s.method]) throw new Error(`blueprint: unknown method "${s.method}"; use ${Object.keys(METHODS).join(", ")}`);
   Object.assign(s, {
-    method: s.method === "stacked" ? "stacked" : "slotted",
-    printer: s.printer === "hp6" ? "hp6" : "pm290",
+    label, printer: LABELS[label].printer, sizeBy: s.sizeBy === "height" ? "height" : "largest",
     slicesX: count(s.slicesX, 2), slicesY: count(s.slicesY, 2), layers: count(s.layers, 8),
+    fins: Math.max(2, count(s.fins, 6, 24)), rings: count(s.rings, 2, 12), faces: s.faces ? Math.max(8, count(s.faces, 60, 400)) : 0,
   });
-  const scaled = fitHeight(mesh, s.heightMm);
+  delete s.heightMm;
+  const scaled = fitSize(mesh, s.sizeMm, s.sizeBy);
   const solids = shells(scaled.positions);
   const lo = [0, 1, 2].map((a) => Math.min(...solids.map((x) => x.min[a]))), hi = [0, 1, 2].map((a) => Math.max(...solids.map((x) => x.max[a])));
-  const steps = [];
-  const add = (text, parts) => steps.push({ text, parts });
-  let pieces;
+  const { pieces, steps } = METHODS[s.method]({ solids, lo, hi, s });
 
-  if (s.method === "slotted") {
-    const xs = family(solids, "x", planes(lo[0], hi[0], s.slicesX), "A", (i) => `front-back section ${i + 1}`, s.penMm);
-    const ys = family(solids, "y", planes(lo[1], hi[1], s.slicesY), "B", (i) => `left-right section ${i + 1}`, s.penMm);
-    const joints = addSlots(xs, ys, s.penMm);
-    pieces = [...xs.map((part) => ({ part, hint: part.slots.length ? "slots at top" : "", cross: false })),
-      ...ys.map((part) => ({ part, hint: part.slots.length ? "slots at base" : "", cross: false }))];
-    const standing = xs.filter((p) => p.slots.length).map((p) => p.id);
-    const gap = s.slicesX > 1 ? `, ${mm((hi[0] - lo[0]) / (s.slicesX + 1))} apart` : "";
-    if (standing.length) add(`Stand ${list(standing)} upright with the slots facing up${gap}.`, standing);
-    for (const y of ys) {
-      const onto = joints.filter((j) => j.y === y.id).map((j) => j.x);
-      if (onto.length) add(`Slide ${y.id} down onto ${list([...new Set(onto)])} so the slots lock.`, [y.id, ...new Set(onto)]);
-    }
-    const loose = [...xs, ...ys].filter((p) => !p.slots.length).map((p) => p.id);
-    if (loose.length) add(`${list(loose)} ${loose.length > 1 ? "cross" : "crosses"} no other piece: hold ${loose.length > 1 ? "them" : "it"} in place using the 3D view and weld with the pen.`, loose);
-    add("Weld each joint with a dot from the pen so the model stays rigid.", []);
-  } else {
-    const gap = s.heightMm / s.layers;
-    const cs = family(solids, "z", Array.from({ length: s.layers }, (_, i) => (i + 0.5) * gap), "C", (i) => `layer ${i + 1}`, s.penMm);
-    pieces = cs.map((part) => ({ part, hint: `${part.name.split(",")[0]} at ${mm(part.plane.offsetMm)}`, cross: true }));
-    const layers = [...new Set(cs.map((p) => p.plane.offsetMm))].map((z) => cs.filter((p) => p.plane.offsetMm === z).map((p) => p.id));
-    layers.forEach((ids, i) => add(i === 0
-      ? `Lay ${list(ids)} flat: the bottom layer.`
-      : `Hold ${list(ids)} ${mm(gap)} above the layer below, centre crosses in line, and join them with short pen posts.`, ids));
-  }
-
-  if (!pieces.length) throw new Error("blueprint: no piece is thicker than the pen line; try a bigger height or other slices");
+  if (!pieces.length) throw new Error("blueprint: no piece is thicker than the pen line; try a bigger size or other settings");
   const { design, tiled } = layout(pieces, s);
   const intro = [
     tiled.length && { text: `${list(tiled)} ${tiled.length > 1 ? "span" : "spans"} several labels: line them up at the triangles, tip to tip.`, parts: tiled },
-    { text: "Trace each piece with the pen, let it cool and peel it off.", parts: pieces.map((p) => p.part.id) },
+    { text: s.method === "unfold"
+      ? "Trace each net: the outline and every thin line. Let it cool and peel it off."
+      : "Trace each piece with the pen, let it cool and peel it off.", parts: pieces.map((p) => p.part.id) },
   ].filter(Boolean);
   const assembly = [...intro, ...steps].map((step, i) => ({ ...step, step: i + 1 }));
-  return { parts: pieces.map((p) => p.part), design, assembly, mesh: scaled };
+  return { parts: pieces.map((p) => p.part), design, assembly, mesh: scaled, sizeMm: hi.map((v, a) => v - lo[a]) };
 }

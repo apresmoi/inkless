@@ -6,9 +6,17 @@
 /** @typedef {number[]} Vec */
 
 /** Names accepted by demoModel. */
-export const DEMO_MODELS = /** @type {const} */ (["rocket", "chair", "dino"]);
+export const DEMO_MODELS = /** @type {const} */ (["duck", "rocket", "chair", "dino", "vase"]);
 
 const BUILDERS = {
+  // A bath duck: round body, head on a short neck, flat beak and a tail tipped up.
+  duck: () => [
+    ...ellipsoid([0, 0, 7], [11, 8, 6.5]),
+    ...tube([6, 0, 9], [8, 0, 15], 3.8, 3.4),
+    ...ellipsoid([8.5, 0, 17.5], [4.8, 4.5, 4.8]),
+    ...ellipsoid([13.6, 0, 16.6], [3, 2, 0.9]),
+    ...tube([-8, 0, 8], [-13.5, 0, 12.5], 3.6, 0.6),
+  ],
   // Body of revolution with an elliptical nose and four fins along the axes.
   rocket: () => [
     ...lathe([[0, 0], [7, 0], [8, 4], [8, 40], ...arc(9).map(([s, c]) => [8 * c, 40 + 20 * s])]),
@@ -28,6 +36,8 @@ const BUILDERS = {
     ...ellipsoid([18, 0, 24], [3.4, 2.4, 2.2]),
     ...tube([-9, 0, 11], [-26, 0, 5], 3.5, 0.6),
   ],
+  // A turned vase: wide belly, narrow neck, a lip at the top.
+  vase: () => lathe([[0, 0], [6, 0], [9, 6], [10, 14], [7.5, 24], [5, 30], [5.5, 34], [6.5, 36], [0, 36]]),
 };
 
 /** @param {string} name @returns {import("./index.js").Mesh} */

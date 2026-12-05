@@ -2,18 +2,32 @@
 // Pieces -> labels. Each piece gets its own label, turned a quarter if that
 // saves labels. A piece too big for one label is split into a grid of tiles,
 // with a dashed cut line and triangles at each cut to line the labels up.
-import { bounds, clipOutline, clipRing, clipSegment, inside, lerp, spans } from "./geometry.js";
+import { area, bounds, clipOutline, clipRing, clipSegment, inside, lerp, spans } from "./geometry.js";
 
 /** @typedef {import("./index.js").Part} Part @typedef {import("./geometry.js").Point} Point @typedef {import("./geometry.js").Rect} Rect */
 /** @typedef {{ part: Part, hint: string, cross: boolean }} Piece  hint: caption words; cross: draw the model's centre axis */
 
 const MARGIN_MM = 1.5;
 const LINE_MM = 0.5; // the outline to trace
-const THIN_MM = 0.25; // ribs, crosses and cut marks
-const LABELS = {
-  pm290: { width: 48, maxHeight: 500, band: 3, minWindow: 6, idMm: 4.5, idPt: 9, captionPt: 6 },
-  hp6: { width: 36, height: 12, band: 2.2, minWindow: 0, idMm: 3.4, idPt: 7, captionPt: 5 },
+const THIN_MM = 0.25; // ribs, folds, crosses and cut marks
+const PM290 = { printer: "pm290", width: 48, band: 3, minWindow: 6, idMm: 4.5, idPt: 9, captionPt: 6, noteMm: 2.4, notePt: 6 };
+/**
+ * The labels a blueprint can use. The roll has no fixed height: each label
+ * is as long as its piece (up to maxHeight).
+ * @type {Record<import("./index.js").LabelId, { printer: "pm290" | "hp6", width: number, height?: number, maxHeight?: number, band: number, minWindow: number, idMm: number, idPt: number, captionPt: number, noteMm: number, notePt: number }>}
+ */
+export const LABELS = {
+  roll: { ...PM290, maxHeight: 500 },
+  "48x48": { ...PM290, height: 48 },
+  "48x30": { ...PM290, height: 30 },
+  hp6: { printer: "hp6", width: 36, height: 12, band: 2.2, minWindow: 0, idMm: 3.4, idPt: 7, captionPt: 5, noteMm: 2, notePt: 5 },
 };
+
+/** The room for a piece on one label: width and height in mm. @param {keyof typeof LABELS} label */
+export function labelArea(label) {
+  const L = LABELS[label];
+  return [L.width - 2 * MARGIN_MM, (L.height ?? L.maxHeight) - 2 * MARGIN_MM - L.band];
+}
 
 const r2 = (n) => Math.round(n * 100) / 100;
 const near = (a, b) => Math.abs(a[0] - b[0]) < 1e-6 && Math.abs(a[1] - b[1]) < 1e-6;
@@ -85,13 +99,21 @@ function cutMarks(w, h, sides) {
   });
 }
 
+/** A triangle shrunk toward its incentre by `d` on every side, so filled faces keep a white fold line between them. */
+function inset(tri, d) {
+  const sides = tri.map((p, i) => Math.hypot(...[0, 1].map((k) => tri[(i + 2) % 3][k] - tri[(i + 1) % 3][k])));
+  const sum = sides[0] + sides[1] + sides[2], r = (2 * Math.abs(area(tri))) / sum;
+  if (r < 2 * d) return tri;
+  const c = [0, 1].map((k) => tri.reduce((acc, p, i) => acc + p[k] * sides[i], 0) / sum), f = (r - d) / r;
+  return tri.map((p) => [c[0] + (p[0] - c[0]) * f, c[1] + (p[1] - c[1]) * f]);
+}
+
 /**
- * @param {Piece} piece @param {import("./index.js").BlueprintSettings & { printer: "pm290" | "hp6" }} s
+ * @param {Piece} piece @param {Required<import("./index.js").BlueprintSettings>} s
  * @returns {import("../design/schema.js").Page[]}
  */
 function piecePages({ part, hint, cross }, s) {
-  const L = LABELS[s.printer];
-  const areaW = L.width - 2 * MARGIN_MM, areaH = (L.height ?? L.maxHeight) - 2 * MARGIN_MM - L.band;
+  const L = LABELS[s.label], [areaW, areaH] = labelArea(s.label);
   const b = bounds(part.polygons), w = b.x1 - b.x0, h = b.y1 - b.y0;
   const grid = (sw, sh) => [Math.ceil(sw / areaW - 1e-9), Math.ceil(sh / areaH - 1e-9)];
   const count = (sw, sh) => grid(sw, sh)[0] * grid(sw, sh)[1];
@@ -106,10 +128,17 @@ function piecePages({ part, hint, cross }, s) {
   const idBox = { x0: fitIn(cx, idW, W), y0: fitIn(cy, L.idMm, H) };
   Object.assign(idBox, { x1: idBox.x0 + idW, y1: idBox.y0 + L.idMm });
 
-  const ribs = s.fill === "ribs" ? ribLines(part.polygons, s.ribSpacingMm, s.penMm).flatMap((seg) => around(seg.map(toSheet), idBox)) : [];
+  const ribs = s.fill === "ribs" && !part.faces ? ribLines(part.polygons, s.ribSpacingMm, s.penMm).flatMap((seg) => around(seg.map(toSheet), idBox)) : [];
   const axis = cross && 0 >= b.x0 && 0 <= b.x1 && 0 >= b.y0 && 0 <= b.y1
     ? [[[-1.5, 0], [1.5, 0]], [[0, -1.5], [0, 1.5]]].map((seg) => seg.map(toSheet))
     : [];
+  // Nets: ridge folds as thin lines, valley folds dashed; filled nets show folds as white gaps instead.
+  const folds = s.fill === "solid" ? [] : (part.folds ?? []).flatMap((seg, i) => {
+    const [a, b2] = seg.map(toSheet);
+    return part.valleys?.[i] ? dashes(a, b2, 1.2, 0.8) : [[a, b2]];
+  });
+  const solidRings = s.fill === "solid" && part.faces ? part.faces.map((tri) => inset(tri, 0.2).map(toSheet)) : rings;
+  const notes = (part.notes ?? []).map((note) => ({ text: note.text, at: toSheet(note.at) }));
 
   const [cols, rows] = grid(W, H), tw = W / cols, th = H / rows, n = cols * rows;
   const pageH = L.height ?? Math.ceil((Math.max(th, L.minWindow) + 2 * MARGIN_MM + L.band) * 8) / 8;
@@ -126,12 +155,22 @@ function piecePages({ part, hint, cross }, s) {
     });
     const path = (name, d, extra) => ({ id: `${pageId}-${name}`, type: "path", x: r2(ox), y: r2(oy), w: r2(tileW), h: r2(tileH), d, ...extra });
     const shape = s.fill === "solid"
-      ? rings.map((ring) => clipRing(ring, rect)).filter((ring) => ring.length > 2).map((ring) => [...ring, ring[0]])
+      ? solidRings.map((ring) => clipRing(ring, rect)).filter((ring) => ring.length > 2).map((ring) => [...ring, ring[0]])
       : rings.flatMap((ring) => clipOutline(ring, rect));
     const elements = [path("piece", local(shape), s.fill === "solid" ? { fill: true } : { strokeMm: LINE_MM })];
-    const ribsHere = clipped(ribs), axisHere = clipped(axis);
+    const ribsHere = clipped(ribs), axisHere = clipped(axis), foldsHere = clipped(folds);
     if (ribsHere.length) elements.push(path("ribs", local(ribsHere), { strokeMm: THIN_MM }));
     if (axisHere.length) elements.push(path("cross", local(axisHere), { strokeMm: THIN_MM }));
+    if (foldsHere.length) elements.push(path("folds", local(foldsHere), { strokeMm: THIN_MM }));
+    notes.forEach(({ text, at }, i) => {
+      if (at[0] < rect.x0 || at[0] > rect.x1 || at[1] < rect.y0 || at[1] > rect.y1) return;
+      const nw = text.length * L.noteMm * 0.62 + 0.6;
+      elements.push({
+        id: `${pageId}-edge${i + 1}`, type: "text", text, font: "mono", weight: 700, sizePt: L.notePt, align: "center",
+        x: r2(ox + fitIn(at[0] - rect.x0, nw, tileW)), y: r2(oy + fitIn(at[1] - rect.y0, L.noteMm, tileH)), w: r2(nw), h: L.noteMm,
+        ...(s.fill === "solid" ? { invert: true } : {}),
+      });
+    });
     const sides = { left: c > 0, right: c < cols - 1, top: r > 0, bottom: r < rows - 1 };
     if (n > 1) elements.push(path("marks", pathData(cutMarks(tileW, tileH, sides)), { strokeMm: THIN_MM }));
 
@@ -155,16 +194,15 @@ function piecePages({ part, hint, cross }, s) {
 }
 
 /**
- * Every piece on labels for the printer.
+ * Every piece on labels.
  * @param {Piece[]} pieces @param {Parameters<typeof piecePages>[1]} s
  * @returns {{ design: import("../design/schema.js").Design, tiled: string[] }}
  */
 export function layout(pieces, s) {
   const perPiece = pieces.map((piece) => piecePages(piece, s));
   const pages = perPiece.flat();
-  const size = s.printer === "hp6"
-    ? { widthMm: 36, heightMm: 12 }
-    : { widthMm: 48, heightMm: Math.max(...pages.map((p) => p.heightMm ?? 0)) };
+  const L = LABELS[s.label];
+  const size = { widthMm: L.width, heightMm: L.height ?? Math.max(...pages.map((p) => p.heightMm ?? 0)) };
   return {
     design: { version: 1, title: "3D pen blueprint", printer: s.printer, size, pages, blueprint: { ...s } },
     tiled: pieces.filter((_, i) => perPiece[i].length > 1).map(({ part }) => part.id),

@@ -28,6 +28,8 @@
  * @property {number} h  mm
  * @property {number} [rotation]  degrees clockwise around the element centre
  * @property {boolean} [invert]   draw white on black inside the box
+ * @property {string} [template]  text, qr and barcode filled from a format: the
+ *   original text with {{key}} placeholders (see core/formats)
  *
  * @typedef {BaseElement & { type: "text", text: string, font?: "sans" | "serif" | "mono" | "display",
  *   sizePt?: number, weight?: 400 | 700, align?: "left" | "center" | "right", lineHeight?: number }} TextElement
@@ -56,6 +58,8 @@
  * @property {Page[]} pages
  * @property {object} [blueprint]  settings that produced the pages, see core/blueprint
  * @property {number} [density]  printer density override
+ * @property {{ id: string, name: string, fields: { key: string, label: string, example: string }[], values: Record<string, string> }} [format]
+ *   the label format this design was filled from, and the values used
  * @property {{ gridMm?: number, showGrid?: boolean, snap?: boolean, marginMm?: number }} [guides]
  *   editor aids only (grid over the label, snapping, margin box); printing ignores them
  */

@@ -26,7 +26,7 @@ const ALIGN: { edge: Edge; label: string }[] = [
 ];
 
 export function LabelDesigner({
-  history, dispatch, pageIndex, setPageIndex, selection, setSelection, marks, footer,
+  history, dispatch, pageIndex, setPageIndex, selection, setSelection, marks, footer, start,
 }: {
   history: History;
   dispatch: (action: HistoryAction) => void;
@@ -36,6 +36,8 @@ export function LabelDesigner({
   setSelection: (ids: string[]) => void;
   marks: Mark[];
   footer: ReactNode;
+  /** first thing in the left panel (the label's format) */
+  start?: ReactNode;
 }) {
   const design = history.present;
   const page = design.pages[pageIndex] ?? design.pages[0];
@@ -102,6 +104,7 @@ export function LabelDesigner({
   return (
     <div className="main label-main" tabIndex={-1} onKeyDown={onKeyDown}>
       <aside className="side">
+        {start}
         <Section title="Add">
           <div className="tools">
             {ADD.map(({ kind, label }) => (

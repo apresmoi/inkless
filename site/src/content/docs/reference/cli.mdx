@@ -37,19 +37,35 @@ Every print also saves `/tmp/inkless/last.png`. An almost empty picture is refus
 
 ```sh
 inkless console [design.json|image|text] [--port N] [--no-open] [--printer ..]
-inkless console show <design.json|image|text>
+inkless console show <design.json|image|text>   # or --format <id> --set key=value
 inkless console say "<text>"
 inkless console wait [--until approved|any] [--timeout 600]
 inkless console get [--out design.json]
 inkless console stop
+inkless console link <design.json>               # a website link with the design inside; INKLESS_SITE changes the site
 ```
 
 See <a href={withBase("/tools/console/")}>console and agents</a> for the loop.
 
+## Formats
+
+```sh
+inkless formats [--printer pm290|hp6]
+inkless formats show <id> [--json]
+inkless formats save <design.json> --name "My label" [--description ...]
+inkless preview --format <id> --set key=value [--set ...] [--printer ..]
+inkless print --format <id> --set key=value [--set ...] [--printer ..]
+```
+
+Fields you leave out keep their example; `\n` in a value starts a new line. Saved formats live in `~/.inkless/formats/`. See <a href={withBase("/tools/formats/")}>label formats</a>.
+
 ## Blueprint
 
 ```sh
-inkless blueprint <model.stl|obj> [--method slotted|stacked] [--fill outline|solid|ribs] [--height 120] [--out design.json] [--preview dir]
+inkless blueprint <model.obj|stl|glb|gltf|vox> | --demo duck|rocket|chair|dino|vase
+  [--method slotted|stacked|radial|unfold] [--fill outline|solid|ribs]
+  [--size <mm, largest side> | --height <mm>] [--label roll|48x48|48x30|hp6]
+  [--out design.json] [--preview dir] [--console]
 ```
 
 Writes a design file with one page per label. `--preview` also saves each label as a PNG.
@@ -75,6 +91,8 @@ The console listens on `http://127.0.0.1:4380` (the next free port if taken). Th
 | POST | `/api/approve` | Approve, and print with `{ print: true }` |
 | POST | `/api/printer/check` | Ask the printer to answer |
 | GET | `/api/wait?since=<rev>&until=approved\|any&timeout=<s>` | Wait for a change; 204 on timeout |
+| GET | `/api/formats` | `{ formats }`: built-in and saved |
+| POST | `/api/formats` | Save a format: `{ format }`; posts a note in the chat |
 
 ## Bluetooth
 

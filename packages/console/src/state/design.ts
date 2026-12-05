@@ -1,12 +1,10 @@
 // Pure edits on the design document. Every function returns a new design.
-import { DOTS_PER_MM, PRINTER_SIZES, newId, normalizeDesign, type Design, type Element, type Page, type PrinterId } from "inkless";
+import { clampLength, newId, retargetDesign, type Design, type Element, type Page, type PrinterId } from "inkless";
 
 export type Size = { w: number; h: number };
 export type AddKind = "text" | "image" | "shape" | "qr" | "barcode" | "line";
 
 const round = (value: number, step = 0.1) => Math.round(value / step) * step;
-const toDots = (mm: number) => Math.round(mm * DOTS_PER_MM) / DOTS_PER_MM;
-const clampHeight = (mm: number) => toDots(Math.min(PRINTER_SIZES.pm290.maxHeightMm, Math.max(PRINTER_SIZES.pm290.minHeightMm, mm)));
 
 export const PRINTER_NAMES: Record<PrinterId, string> = { pm290: "PM290", hp6: "HP6-C" };
 
@@ -85,7 +83,7 @@ export function moveLayer(design: Design, pageIndex: number, id: string, step: 1
 
 /** Change the label length (PM290). Pages with their own length keep their own. */
 export function setLength(design: Design, pageIndex: number, heightMm: number): Design {
-  const h = clampHeight(heightMm);
+  const h = clampLength(heightMm);
   if (design.pages[pageIndex]?.heightMm !== undefined) return mapPage(design, pageIndex, (page) => ({ ...page, heightMm: h }));
   return { ...design, size: { ...design.size, heightMm: h } };
 }
@@ -129,39 +127,8 @@ export function fitElement(el: Element, label: Size, marginMm = 2): Element {
   return { ...el, id: newId(el.type), w, h, x: round((label.w - w) / 2), y: round((label.h - h) / 2) };
 }
 
-/**
- * The same design on another printer: every page scaled to fit the new label and
- * centred. Notes say what may not survive the shrink.
- */
-export function retarget(design: Design, printer: PrinterId): { design: Design; notes: string[] } {
-  if (printer === design.printer) return { design, notes: [] };
-  const notes = new Set<string>();
-  const pages = design.pages.map((page) => {
-    const from = pageSize(design, page);
-    const to = printer === "hp6" ? { w: 36, h: 12 } : { w: 48, h: clampHeight((from.h * 48) / from.w) };
-    const s = Math.min(to.w / from.w, to.h / from.h);
-    const ox = (to.w - from.w * s) / 2;
-    const oy = (to.h - from.h * s) / 2;
-    const elements = page.elements.map((el) => {
-      const next = { ...el, x: round(ox + el.x * s), y: round(oy + el.y * s), w: round(el.w * s), h: round(el.h * s) } as Element;
-      if (next.type === "text" && next.sizePt) next.sizePt = round(next.sizePt * s, 0.5);
-      if ((next.type === "shape" || next.type === "path") && next.strokeMm) next.strokeMm = Math.max(0.15, round(next.strokeMm * s, 0.05));
-      if (s < 1 && next.type === "qr" && next.w < 10) notes.add("QR gets small and may not scan");
-      if (s < 1 && next.type === "text" && (next.sizePt ? next.sizePt < 6 : next.h < 2.5)) notes.add("Small text gets hard to read");
-      if (s !== 1 && next.type === "path" && !next.viewW) notes.add("Pieces change size");
-      return next;
-    });
-    return { ...page, heightMm: printer === "pm290" ? to.h : undefined, elements };
-  });
-  const first = pages[0]?.heightMm ?? 12;
-  const next = normalizeDesign({
-    ...design,
-    printer,
-    size: printer === "hp6" ? { widthMm: 36, heightMm: 12 } : { widthMm: 48, heightMm: first },
-    pages: pages.map((page) => ({ ...page, heightMm: page.heightMm === first ? undefined : page.heightMm })),
-  });
-  return { design: next, notes: [...notes] };
-}
+/** The same design on another printer, scaled to fit; notes say what may not survive. */
+export const retarget = retargetDesign;
 
 /**
  * A freehand stroke as a path element. Points are mm on the label; the curve

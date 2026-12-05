@@ -8,6 +8,8 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, extname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { normalizeDesign } from "../../core/design/schema.js";
+import { listFormats } from "../../core/formats/index.js";
+import { formatsDir as defaultFormatsDir, saveFormat, savedFormats } from "../formats.js";
 import { infoFile, stateDir } from "./paths.js";
 
 export const DEFAULT_PORT = 4380;
@@ -33,10 +35,10 @@ export const eventOf = (status) => (status === "editing" ? "changed" : status);
  *   port?: number, printerId?: string, dir?: string, staticDir?: string | null,
  *   print: (design: any) => Promise<string>,
  *   check: (options: { printer?: string, address?: string }) => Promise<string>,
- *   agentName?: string,
+ *   agentName?: string, formatsDir?: string,
  * }} options  print resolves to the message to post; both reject with the printer's error.
  */
-export async function startConsoleServer({ port, printerId = "pm290", dir = stateDir(), staticDir = consoleDist(), print, check, agentName = "Agent" }) {
+export async function startConsoleServer({ port, printerId = "pm290", dir = stateDir(), staticDir = consoleDist(), print, check, agentName = "Agent", formatsDir = defaultFormatsDir() }) {
   const state = {
     rev: 1,
     design: /** @type {any} */ (null),
@@ -135,6 +137,18 @@ export async function startConsoleServer({ port, printerId = "pm290", dir = stat
         commit();
         return [200, { ok: false, message: error.message }];
       }
+    }
+    if (method === "GET" && path === "/api/formats") return [200, { formats: [...listFormats(), ...(await savedFormats(formatsDir))] }];
+    if (method === "POST" && path === "/api/formats") {
+      let format;
+      try {
+        format = await saveFormat(body.format, formatsDir);
+      } catch (e) {
+        throw httpError(400, e.message);
+      }
+      say("system", `Saved the format "${format.name}" (${format.id}). Fill it with: inkless print --format ${format.id} --set key=value`);
+      commit();
+      return [200, { format, rev: state.rev }];
     }
     throw httpError(404, "no such call");
   };

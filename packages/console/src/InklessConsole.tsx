@@ -1,7 +1,10 @@
 // The inkless console: label designer, image studio and blueprints over one
 // connection (the CLI's agent server or Web Serial in the browser).
 import { lazy, Suspense, useEffect, useReducer, useRef, useState } from "react";
-import { EXAMPLE_DESIGN, normalizeDesign, renderDesign, type Design, type Element, type PrinterId } from "inkless";
+import {
+  EXAMPLE_DESIGN, decodeShare, encodeShare, fillFormat, getFormat, listFormats, normalizeDesign, readShareHash, renderDesign,
+  type Design, type Element, type Format, type PrinterId,
+} from "inkless";
 import type { Connection, ConnectionState } from "./connection";
 import { errorText } from "./connections/store";
 import { useConnectionState } from "./hooks";
@@ -13,6 +16,9 @@ import type { Mark } from "./label/LabelCanvas";
 import { ImageStudio } from "./image/ImageStudio";
 import { AgentPanel } from "./ui/AgentPanel";
 import { PrintBar } from "./ui/PrintBar";
+import { FormatGallery } from "./formats/FormatGallery";
+import { FormatPanel } from "./formats/FormatPanel";
+import { agentNote } from "./formats/handoff";
 import { Logo } from "./ui/controls";
 
 export type Tool = "label" | "image" | "blueprint";
@@ -40,7 +46,9 @@ export function InklessConsole({ connection, initialTool = "label", initialDesig
   const [history, dispatch] = useReducer(historyReducer, initialDesign ?? EXAMPLE_DESIGN, (d) => startHistory(normalizeDesign(d)));
   const [selection, setSelection] = useState<string[]>([]);
   const [pageIndex, setPageIndex] = useState(0);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ text: string; ok?: boolean } | null>(null);
+  const [gallery, setGallery] = useState(false);
+  const [saved, setSaved] = useState<Format[]>([]);
   const [marks, setMarks] = useState<Mark[]>([]);
   const design = history.present;
   const page = Math.min(pageIndex, design.pages.length - 1);
@@ -69,7 +77,8 @@ export function InklessConsole({ connection, initialTool = "label", initialDesig
   }
 
   /** Errors also land in the connection state; the notice covers the rest. */
-  const attempt = (work: () => Promise<unknown>) => work().catch((error) => setNotice(errorText(error)));
+  const attempt = (work: () => Promise<unknown>) => work().catch((error) => setNotice({ text: errorText(error) }));
+  const done = (text: string) => setNotice({ text, ok: true });
   const print = (target: Design) => attempt(() => connection.print(target));
   const save = (target: Design) =>
     attempt(async () => {
@@ -90,18 +99,62 @@ export function InklessConsole({ connection, initialTool = "label", initialDesig
     set(next);
     setPageIndex(0);
     setSelection([]);
+    setGallery(false);
     switchTool("label");
   }
+
+  const loadSaved = () => connection.savedFormats?.().then(setSaved).catch(() => {});
+  useEffect(() => { loadSaved(); }, [connection]);
+
+  /** A format on the printer asked for, or the one it was drawn for. */
+  const startFrom = (format: Format, printer?: PrinterId) =>
+    openLabels(fillFormat(format, {}, { printer: printer && format.printers.includes(printer) ? printer : format.printers[0] }));
+
+  // The website opens links that carry a design (#d=...) or name a format (#format=...).
+  useEffect(() => {
+    if (connection.kind !== "browser" || typeof location === "undefined") return;
+    const asked = readShareHash(location.hash);
+    if (asked.design) {
+      attempt(async () => openLabels(normalizeDesign(await decodeShare(asked.design!))));
+    } else if (asked.format) {
+      attempt(async () => {
+        const format = getFormat(asked.format!) ?? (await connection.savedFormats?.())?.find((f) => f.id === asked.format);
+        if (!format) throw new Error(`There is no format called ${asked.format}`);
+        startFrom(format, asked.printer as PrinterId | undefined);
+      });
+    }
+  }, [connection]);
+
+  const saveFormat = connection.saveFormat && (async (format: Format) => {
+    const stored = await connection.saveFormat!(format);
+    await loadSaved();
+    done(`Saved the format ${stored.name}`);
+  });
+
+  const copy = (text: string, message: string) => attempt(async () => {
+    await navigator.clipboard.writeText(text);
+    done(message);
+  });
+  const copyLink = () => attempt(async () => {
+    const link = `${location.href.split("#")[0]}#d=${await encodeShare(design)}`;
+    await copy(link, "Link copied. It opens this label in the designer.");
+  });
 
   const footer = showAgentPanel ? (
     <AgentPanel
       state={state}
       onSend={(text) => connection.sendMessage?.(text) ?? Promise.resolve()}
+      onHandOff={(text) => attempt(async () => { await flush(); await connection.sendMessage?.(text || `I am done with the label${design.format ? ` (format ${design.format.name})` : ""}. Take it from here.`); })}
       onApprove={() => attempt(async () => { await flush(); await connection.approve?.({ print: true }); })}
       onSave={() => save(design)}
     />
   ) : (
-    <PrintBar state={state} onPrint={() => print(design)} onSave={() => save(design)} />
+    <PrintBar state={state} onPrint={() => print(design)} onSave={() => save(design)}>
+      <div className="actions small handoff">
+        <button type="button" className="btn small" onClick={() => copy(agentNote(design), "Copied the label and how to use it. Paste it to your agent.")}>Copy for agent</button>
+        <button type="button" className="btn small" onClick={copyLink}>Copy link</button>
+      </div>
+    </PrintBar>
   );
 
   return (
@@ -126,6 +179,7 @@ export function InklessConsole({ connection, initialTool = "label", initialDesig
             setSelection={setSelection}
             marks={marks}
             footer={footer}
+            start={<FormatPanel design={design} onChange={(next, key) => dispatch({ type: "set", design: next, key })} onBrowse={() => setGallery(true)} onSave={saveFormat} />}
           />
         </div>
       )}
@@ -141,7 +195,25 @@ export function InklessConsole({ connection, initialTool = "label", initialDesig
           </Suspense>
         </div>
       )}
-      {notice && <div className="toast" role="alert" onClick={() => setNotice(null)}>{notice}</div>}
+      {gallery && (
+        <div className="gallery-overlay" role="dialog" aria-label="Label formats">
+          <FormatGallery
+            formats={[...saved, ...listFormats()]}
+            printer={design.printer}
+            onPick={startFrom}
+            header={(
+              <div className="gallery-head">
+                <div>
+                  <h2>Start from a format</h2>
+                  <p className="hint">Pick a layout, fill in its fields on the left, then move anything you like.</p>
+                </div>
+                <button type="button" className="btn small" onClick={() => setGallery(false)}>Close</button>
+              </div>
+            )}
+          />
+        </div>
+      )}
+      {notice && <div className={`toast${notice.ok ? " ok" : ""}`} role={notice.ok ? "status" : "alert"} onClick={() => setNotice(null)}>{notice.text}</div>}
     </div>
   );
 }

@@ -67,6 +67,36 @@ Other commands: `console get [--out file.json]` (the current design),
 `console stop`. Plain images or text also work: `console show photo.png`.
 The server lives on `127.0.0.1` only; its state is kept in `~/.inkless/`.
 
+## Label formats (start here for common labels)
+
+inkless ships ready-made layouts with a few fields each: `parts-bin`, `cable-flag`
+and `drawer-tape` (HP6-C tape), `file-folder`, `name-badge`, `asset-tag`, `wifi-qr`,
+`manual-qr`, `freezer-date`, `price-tag`, `plant-marker`, `book-spine`,
+`storage-box`, `shipping-address`, `thank-you-seal`, plus any the user saved.
+Reuse one instead of drawing a label from scratch whenever it fits the job.
+
+1. Pick: `npx inkless formats` lists id, size, shape, printers and fields
+   (`--printer hp6` for the tape ones). `npx inkless formats show <id>` gives
+   each field with its example; `--json` prints the whole format.
+2. Fill: anywhere a design goes, use `--format <id> --set key=value` (repeat
+   `--set`; `\n` is a new line; left-out fields keep their example, so set
+   every field that matters; an unknown key is an error):
+   `npx inkless preview --format parts-bin --set name="M4 NUTS" --set detail="8 mm · nyloc" --set bin=12 --set shelf=C --set link=https://example.com/m4`
+   `--printer hp6` moves a format to another printer it lists.
+3. Hand off: `npx inkless console show --format <id> --set ...` opens it in the
+   console with the fields already filled. The user fills or changes fields at the
+   top left, moves things, and may press **Save as format** (saved to
+   `~/.inkless/formats/`, then usable as `--format <their-id>`) or **Send to
+   agent**. Both wake `npx inkless console wait --until any`; read `design`
+   from its JSON (it keeps `"format": { id, values }`) and any message.
+4. Without a running console (the user on the website): `npx inkless console
+   link --format <id> --set ...` (or `console link label.json`) prints a link
+   to the website's designer with the label inside. The website has **Copy for
+   agent**, which gives you the design JSON to save as a file.
+5. Save a design you made as a format: `npx inkless formats save label.json
+   --name "Lab kit"`. Any `{{key}}` you put in a text, QR or barcode value
+   becomes a field.
+
 ## Design JSON
 
 Units are millimetres, origin top-left. `"version": 1` is required.
@@ -92,7 +122,11 @@ optionally `id`, `rotation` (degrees clockwise) and `invert` (white on black).
 | `shape` | `shape` rect, ellipse or line, `strokeMm`, `fill`, `radiusMm` |
 | `qr` | `value` (keep it short; 10 mm square is the smallest that scans) |
 | `barcode` | `value` (Code 128) |
-| `path` | `d` (SVG path data in mm relative to x, y), `strokeMm`, `fill` |
+| `path` | `d` (SVG path data in mm relative to x, y), `strokeMm`, `fill`, `viewW`/`viewH` (stretch d to the box) |
+
+A design filled from a format also has `"format"` (id, name, fields, values) and
+its filled elements a `"template"` with the original `{{key}}` text. Leave them in
+when you edit the design so the console's fields keep working.
 
 ### Image filters
 
@@ -152,15 +186,22 @@ showing it to the user. For several labels, add more entries to `pages`.
 ## Blueprints (3D model to flat pieces for a 3D pen)
 
 ```
-npx inkless blueprint model.stl --method slotted --fill outline --height 120 --out rocket.json --preview /tmp/inkless/bp
-npx inkless blueprint --demo rocket --console
+npx inkless blueprint model.glb --method radial --size 150 --label 48x48 --out duck.json --preview /tmp/inkless/bp
+npx inkless blueprint --demo duck --method unfold --console
 ```
 
-It cuts the model into numbered flat pieces (`slotted`: interlocking cross
-sections; `stacked`: parallel layers), draws each as `outline`, `solid` or `ribs`
-for the pen, tiles big pieces over several labels with alignment marks, and
-prints the assembly steps. Output is an ordinary design, so preview, `console
-show` and print work on it. Demos: rocket, chair, dino. Models are `.stl` or `.obj`.
+It cuts the model into numbered flat pieces and prints the assembly steps:
+`slotted` (front-back and side-to-side sections that slot together),
+`stacked` (level layers), `radial` (fins around the centre slotted into level
+rings) or `unfold` (a simpler model unfolded into papercraft nets; edges with
+the same number are welded together). `--size` is the real largest side in mm,
+`--height` the real height instead. `--label` picks the labels: `roll` (one
+label per piece, as long as needed), `48x48`, `48x30`, or `hp6` (36x12). Pieces
+bigger than a label are split over several with alignment marks, so a bigger
+model on small labels needs more labels; check the count in the output. Fill is
+`outline`, `solid` or `ribs`. Output is an ordinary design, so preview,
+`console show` and print work on it. Demos: duck, rocket, chair, dino, vase.
+Models are `.stl`, `.obj`, `.glb`, `.gltf` (data inside the file) or `.vox`.
 
 ## When it fails
 

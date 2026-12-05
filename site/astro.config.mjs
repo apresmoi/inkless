@@ -51,6 +51,7 @@ export default defineConfig({
           label: "Tools",
           items: [
             { label: "Label designer", slug: "tools/label-designer" },
+            { label: "Label formats", slug: "tools/formats" },
             { label: "Image studio", slug: "tools/image-studio" },
             { label: "Blueprints for 3D pens", slug: "tools/blueprints" },
             { label: "Console and agents", slug: "tools/console" },

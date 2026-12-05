@@ -15,7 +15,8 @@ declare module "inkless" {
     cellMm?: number;
   };
 
-  type Base = { id: string; x: number; y: number; w: number; h: number; rotation?: number; invert?: boolean };
+  /** template: the {{key}} text a format filled this element's text or value from */
+  type Base = { id: string; x: number; y: number; w: number; h: number; rotation?: number; invert?: boolean; template?: string };
   export type TextElement = Base & {
     type: "text"; text: string; font?: "sans" | "serif" | "mono" | "display";
     sizePt?: number; weight?: 400 | 700; align?: "left" | "center" | "right"; lineHeight?: number;
@@ -38,7 +39,31 @@ declare module "inkless" {
     pages: Page[];
     blueprint?: object;
     density?: number;
+    format?: FilledFrom;
   };
+
+  export type FormFactor = "square" | "wide" | "tall" | "round" | "tape" | "sheet";
+  export type FormatField = { key: string; label: string; example: string };
+  /** What a filled design remembers about its format. */
+  export type FilledFrom = { id: string; name: string; fields: FormatField[]; values: Record<string, string> };
+  export type Format = {
+    id: string; name: string; description?: string; formFactor: FormFactor;
+    size: { widthMm: number; heightMm: number }; printers: PrinterId[]; fields: FormatField[]; design: Design; saved?: boolean;
+  };
+  export const FORM_FACTORS: FormFactor[];
+  export function listFormats(filter?: { printer?: PrinterId; formFactor?: FormFactor }): Format[];
+  export function getFormat(id: string): Format | undefined;
+  export function fillFormat(format: Format, values?: Record<string, string>, options?: { printer?: PrinterId }): Design;
+  export function refillDesign(design: Design, values: Record<string, string>): Design;
+  export function formatFromDesign(design: Design, meta: { name: string; id?: string; description?: string; formFactor?: FormFactor; fields?: FormatField[] }): Format;
+  export function validateFormat(format: unknown): Format;
+  export function clampLength(mm: number): number;
+  export function retargetDesign(design: Design, printer: PrinterId): { design: Design; notes: string[] };
+  export const SITE_URL: string;
+  export function encodeShare(design: Design): Promise<string>;
+  export function decodeShare(text: string): Promise<Design>;
+  export function shareLink(design: Design, site?: string): Promise<string>;
+  export function readShareHash(hash: string): { design?: string; format?: string; printer?: string };
 
   export type RenderedPage = { bits: Uint8Array; width: number; height: number; ink: number };
   export type CanvasKit = { createCanvas(width: number, height: number): any; loadImage(src: string): Promise<any>; Path2D?: any };
@@ -76,28 +101,53 @@ declare module "inkless" {
   }): Promise<{ handshake: boolean; bytesWritten: number; completed: boolean }>;
 
   export type Mesh = { positions: Float32Array };
+  export type BlueprintMethod = "slotted" | "stacked" | "radial" | "unfold";
+  export type LabelId = "roll" | "48x48" | "48x30" | "hp6";
   export type BlueprintSettings = {
-    method: "slotted" | "stacked";
+    method: BlueprintMethod;
     fill: "outline" | "solid" | "ribs";
-    heightMm: number;
+    sizeMm?: number;
+    sizeBy?: "largest" | "height";
+    heightMm?: number;
     penMm: number;
+    label?: LabelId;
+    printer?: PrinterId;
     slicesX?: number;
     slicesY?: number;
     layers?: number;
+    fins?: number;
+    rings?: number;
+    /** unfold: 0 or unset picks enough faces to fit the labels */
+    faces?: number;
     ribSpacingMm?: number;
-    printer?: PrinterId;
   };
+  /** A flat piece's point [u, v] sits at origin + u * u + v * v (model mm, Z up). */
+  export type Frame = { origin: number[]; u: number[]; v: number[] };
   export type Part = {
     id: string;
     name: string;
     polygons: number[][][];
-    slots: { x: number; y: number; w: number; h: number }[];
-    plane: { axis: "x" | "y" | "z"; offsetMm: number };
+    slots: { from: number[]; to: number[]; w: number }[];
+    frame?: Frame;
+    /** unfold: the net's faces on the simplified model, a triangle soup */
+    surface?: Float32Array;
+    faces?: number[][][];
+    folds?: number[][][];
+    valleys?: boolean[];
+    notes?: { text: string; at: number[] }[];
   };
-  /** mesh: the model scaled into the parts' frame (mm, centred on X and Y, standing on z = 0, Z up) */
-  export type Blueprint = { parts: Part[]; design: Design; assembly: { step: number; text: string; parts: string[] }[]; mesh: Mesh };
-  export function parseStl(bytes: Uint8Array | ArrayBuffer): Mesh;
+  /** mesh: the model scaled into the parts' frame (mm, centred on X and Y, standing on z = 0, Z up); sizeMm: width, depth, height */
+  export type Blueprint = { parts: Part[]; design: Design; assembly: { step: number; text: string; parts: string[] }[]; mesh: Mesh; sizeMm: number[] };
+  export const BLUEPRINT_LABELS: Record<LabelId, { printer: PrinterId; width: number; height?: number; maxHeight?: number }>;
+  export const MODEL_TYPES: readonly string[];
+  export const DEMO_MODELS: readonly ["duck", "rocket", "chair", "dino", "vase"];
+  export function parseStl(bytes: Uint8Array | ArrayBuffer | string): Mesh;
   export function parseObj(text: string): Mesh;
+  export function loadModel(name: string, data: Uint8Array | ArrayBuffer | string): Mesh;
   export function makeBlueprint(mesh: Mesh, settings: BlueprintSettings): Blueprint;
-  export function demoModel(name: "rocket" | "chair" | "dino"): Mesh;
+  export function demoModel(name: (typeof DEMO_MODELS)[number]): Mesh;
+}
+
+declare module "inkless/blueprint" {
+  export { BLUEPRINT_LABELS as LABELS, MODEL_TYPES, DEMO_MODELS, parseStl, parseObj, loadModel, makeBlueprint, demoModel } from "inkless";
 }

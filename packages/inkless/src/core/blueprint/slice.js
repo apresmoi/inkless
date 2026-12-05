@@ -1,113 +1,134 @@
 // @ts-check
 // Mesh -> flat pieces. A plane cuts every shell, the cuts are joined into
-// regions, and each region becomes a piece. Slotted pieces get interlocking
-// slots where an X piece crosses a Y piece, like an egg crate.
+// regions, and each region becomes a piece. Where two pieces cross they get
+// interlocking slots, like an egg crate.
 import { chain, inside, outline, regions, simplify, spans } from "./geometry.js";
 
-/** @typedef {import("./index.js").Part} Part @typedef {import("./geometry.js").Ring} Ring */
+/** @typedef {import("./index.js").Part} Part @typedef {import("./index.js").Frame} Frame @typedef {import("./geometry.js").Ring} Ring @typedef {import("./geometry.js").Point} Point */
 /** @typedef {ReturnType<typeof import("./mesh.js").shells>} Shells */
 
-const AXIS = { x: 0, y: 1, z: 2 };
-/** Which model axes become the piece's [u, v]: see Part in index.js. */
-const PLANE_AXES = { x: [1, 2], y: [0, 2], z: [0, 1] };
 const CLEARANCE_MM = 0.2; // slot width = pen line + this
 const OPEN_MM = 1; // slots run this far past the edge so they open cleanly
 
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const clean = (/** @type {Ring[]} */ rings) => rings.map((r) => simplify(r)).filter((r) => r.length >= 3);
 
-/** Segments where the plane `axis = offset` cuts a triangle soup, in plane coordinates. */
-function cut(p, axis, offset) {
-  const a = AXIS[axis], [du, dv] = PLANE_AXES[axis], out = [];
+/** The plane `axis = offset` (u, v as in Part), or the vertical half plane at `deg` around Z (u: out from the axis). */
+export const axisFrame = (/** @type {"x" | "y" | "z"} */ axis, offset) => /** @type {Frame} */ ({
+  x: { origin: [offset, 0, 0], u: [0, 1, 0], v: [0, 0, 1] },
+  y: { origin: [0, offset, 0], u: [1, 0, 0], v: [0, 0, 1] },
+  z: { origin: [0, 0, offset], u: [1, 0, 0], v: [0, 1, 0] },
+}[axis]);
+export const finFrame = (deg) => {
+  const a = (deg * Math.PI) / 180;
+  return /** @type {Frame} */ ({ origin: [0, 0, 0], u: [Math.cos(a), Math.sin(a), 0], v: [0, 0, 1] });
+};
+
+/** Segments where the frame's plane cuts a triangle soup, in plane coordinates. @param {Float32Array} p @param {Frame} f */
+function cut(p, f) {
+  const n = cross(f.u, f.v), d0 = dot(f.origin, n), out = [];
+  const at = (i, j, k) => {
+    const q = [p[i] + (p[j] - p[i]) * k - f.origin[0], p[i + 1] + (p[j + 1] - p[i + 1]) * k - f.origin[1], p[i + 2] + (p[j + 2] - p[i + 2]) * k - f.origin[2]];
+    return [dot(q, f.u), dot(q, f.v)];
+  };
   for (let t = 0; t < p.length; t += 9) {
-    const pts = [];
+    const d = [0, 3, 6].map((o) => p[t + o] * n[0] + p[t + o + 1] * n[1] + p[t + o + 2] * n[2] - d0), pts = [];
     for (let e = 0; e < 3; e++) {
-      const i = t + e * 3, j = t + ((e + 1) % 3) * 3, di = p[i + a] - offset, dj = p[j + a] - offset;
+      const e1 = (e + 1) % 3;
       // A vertex on the plane counts as above it, so every crossing is found once.
-      if ((di >= 0) === (dj >= 0)) continue;
-      const k = di / (di - dj);
-      pts.push([p[i + du] + (p[j + du] - p[i + du]) * k, p[i + dv] + (p[j + dv] - p[i + dv]) * k]);
+      if ((d[e] >= 0) === (d[e1] >= 0)) continue;
+      pts.push(at(t + e * 3, t + e1 * 3, d[e] / (d[e] - d[e1])));
     }
     if (pts.length === 2) out.push(pts);
   }
   return out;
 }
 
+/** Does the plane pass through the shell's box? */
+function touches(shell, f) {
+  const n = cross(f.u, f.v), d0 = dot(f.origin, n);
+  let lo = Infinity, hi = -Infinity;
+  for (let c = 0; c < 8; c++) {
+    const d = dot([0, 1, 2].map((a) => ((c >> a) & 1 ? shell.max[a] : shell.min[a])), n) - d0;
+    lo = Math.min(lo, d); hi = Math.max(hi, d);
+  }
+  return lo <= 0 && hi >= 0;
+}
+
 /**
  * The regions where a plane cuts the model, each `[outer, ...holes]`.
- * @param {Shells} shells @param {"x" | "y" | "z"} axis @param {number} offset @param {number} minWidth
+ * @param {Shells} shells @param {Frame} frame @param {number} minWidth
+ * @param {number} [fromU]  keep only the side where u >= fromU (fins)
  */
-export function section(shells, axis, offset, minWidth) {
-  const a = AXIS[axis];
-  const shapes = shells
-    .filter((s) => offset >= s.min[a] && offset <= s.max[a])
-    .map((s) => clean(chain(cut(s.positions, axis, offset))))
-    .filter((rings) => rings.length);
-  const rings = shapes.length > 1 ? clean(outline(shapes, (pt) => shapes.some((r) => inside(r, pt)))) : shapes.flat();
+export function section(shells, frame, minWidth, fromU) {
+  const solid = shells.filter((s) => touches(s, frame)).map((s) => clean(chain(cut(s.positions, frame)))).filter((rings) => rings.length);
+  const half = fromU === undefined || !solid.length ? [] : [[[[fromU, -1e4], [1e4, -1e4], [1e4, 1e4], [fromU, 1e4]]]];
+  const shapes = [...solid, ...half];
+  const rings = shapes.length > 1 ? clean(outline(shapes, (pt) => (!half.length || pt[0] >= fromU) && solid.some((r) => inside(r, pt)))) : shapes.flat();
   return regions(rings, minWidth);
 }
 
-/** `count` planes spread evenly across [lo, hi], none on the ends. */
+/** `count` values spread evenly across [lo, hi], none on the ends. */
 export const planes = (lo, hi, count) => Array.from({ length: count }, (_, i) => lo + ((i + 1) * (hi - lo)) / (count + 1));
 
 /**
- * Pieces for one family of parallel planes, numbered in order.
- * @param {Shells} shells @param {"x" | "y" | "z"} axis @param {number[]} offsets
- * @param {string} letter @param {(i: number) => string} label @param {number} minWidth
+ * Pieces for a list of planes, numbered in order.
+ * @param {Shells} shells @param {Frame[]} frames @param {string} letter @param {(i: number) => string} label
+ * @param {number} minWidth @param {number} [fromU]
  * @returns {Part[]}
  */
-export function family(shells, axis, offsets, letter, label, minWidth) {
-  const parts = offsets.flatMap((offsetMm, i) => section(shells, axis, offsetMm, minWidth).map((polygons, k, all) => ({
+export function family(shells, frames, letter, label, minWidth, fromU) {
+  const parts = frames.flatMap((frame, i) => section(shells, frame, minWidth, fromU).map((polygons, k, all) => ({
     name: all.length > 1 ? `${label(i)}, piece ${k + 1}` : label(i),
     polygons,
     slots: [],
-    plane: { axis, offsetMm },
+    frame,
   })));
   return parts.map((part, i) => ({ id: `${letter}${i + 1}`, ...part }));
 }
 
-/** Overlap of two sorted lists of [lo, hi] stretches. */
-function overlap(a, b) {
-  const out = [];
-  for (const [a0, a1] of a) for (const [b0, b1] of b) if (Math.min(a1, b1) > Math.max(a0, b0)) out.push([Math.max(a0, b0), Math.min(a1, b1)]);
-  return out;
+/** Where the line `from + t * dir` (dir of length 1) runs inside the region, as [t0, t1] stretches. */
+function along(polygons, from, dir) {
+  const local = polygons.map((ring) => ring.map(([x, y]) => {
+    const dx = x - from[0], dy = y - from[1];
+    return [dx * dir[0] + dy * dir[1], dy * dir[0] - dx * dir[1]];
+  }));
+  return spans(local, 1, 0);
 }
 
 /**
- * Cut interlocking slots where X pieces cross Y pieces. They meet along a
- * vertical line; X pieces are slotted from the top down to the middle of the
- * shared height, Y pieces from the bottom up, so each Y slides down onto the
- * X pieces. Returns which pieces lock together.
- * @param {Part[]} xs @param {Part[]} ys @param {number} penMm
- * @returns {{ x: string, y: string }[]}
+ * Interlocking slots where pieces `a` and `b` cross. They meet along a line;
+ * `a` is slotted from the end where t grows, `b` from the other end, each to
+ * the middle of the shared stretch, so `b` slides onto `a` along the line.
+ * The line is given in each piece's coordinates: a point at t = 0 and a unit
+ * direction. Returns how many joints were cut.
+ * @param {Part} a @param {Point} aFrom @param {Point} aDir @param {Part} b @param {Point} bFrom @param {Point} bDir @param {number} penMm
  */
-export function addSlots(xs, ys, penMm) {
-  const w = penMm + CLEARANCE_MM, joints = [];
-  for (const x of xs) for (const y of ys) {
-    // On an X piece u is the model's y; on a Y piece u is the model's x.
-    const alongX = spans(x.polygons, 0, y.plane.offsetMm), alongY = spans(y.polygons, 0, x.plane.offsetMm);
-    for (const [lo, hi] of overlap(alongX, alongY)) {
-      if (hi - lo < 2 * penMm) continue;
-      const mid = (lo + hi) / 2;
-      const top = alongX.find(([a, b]) => a <= mid && b >= mid)[1], bottom = alongY.find(([a, b]) => a <= mid && b >= mid)[0];
-      x.slots.push({ x: y.plane.offsetMm - w / 2, y: mid, w, h: top - mid });
-      y.slots.push({ x: x.plane.offsetMm - w / 2, y: bottom, w, h: mid - bottom });
-      joints.push({ x: x.id, y: y.id });
-    }
+export function interlock(a, aFrom, aDir, b, bFrom, bDir, penMm) {
+  const sa = along(a.polygons, aFrom, aDir), sb = along(b.polygons, bFrom, bDir), w = penMm + CLEARANCE_MM;
+  const at = (from, dir, t) => [from[0] + dir[0] * t, from[1] + dir[1] * t];
+  let joints = 0;
+  for (const [a0, a1] of sa) for (const [b0, b1] of sb) {
+    const lo = Math.max(a0, b0), hi = Math.min(a1, b1);
+    if (hi - lo < 2 * penMm) continue;
+    const mid = (lo + hi) / 2;
+    a.slots.push({ from: at(aFrom, aDir, a1), to: at(aFrom, aDir, mid), w });
+    b.slots.push({ from: at(bFrom, bDir, b0), to: at(bFrom, bDir, mid), w });
+    joints++;
   }
-  for (const part of xs) part.polygons = cutSlots(part, 1);
-  for (const part of ys) part.polygons = cutSlots(part, -1);
   return joints;
 }
 
-/** The piece with its slots removed; `open` is 1 when slots open at the top, -1 at the bottom. */
-function cutSlots(part, open) {
+/** The piece with its slots cut out. @param {Part} part */
+export function cutSlots(part) {
   if (!part.slots.length) return part.polygons;
-  const rects = part.slots.map(({ x, y, w, h }) => {
-    const y0 = open < 0 ? y - OPEN_MM : y, y1 = open > 0 ? y + h + OPEN_MM : y + h;
-    return [[[x, y0], [x + w, y0], [x + w, y1], [x, y1]]];
+  const rects = part.slots.map(({ from, to, w }) => {
+    const len = Math.hypot(to[0] - from[0], to[1] - from[1]), d = [(to[0] - from[0]) / len, (to[1] - from[1]) / len];
+    const s = [from[0] - d[0] * OPEN_MM, from[1] - d[1] * OPEN_MM], n = [-d[1] * w / 2, d[0] * w / 2];
+    return [[[s[0] - n[0], s[1] - n[1]], [to[0] - n[0], to[1] - n[1]], [to[0] + n[0], to[1] + n[1]], [s[0] + n[0], s[1] + n[1]]]];
   });
-  const shapes = [part.polygons, ...rects];
-  const rings = clean(outline(shapes, (pt) => inside(part.polygons, pt) && !rects.some((r) => inside(r, pt))));
+  const rings = clean(outline([part.polygons, ...rects], (pt) => inside(part.polygons, pt) && !rects.some((r) => inside(r, pt))));
   // A slot can nip off a sliver at a narrow tip; keep the piece itself.
   return regions(rings, 0)[0] ?? part.polygons;
 }

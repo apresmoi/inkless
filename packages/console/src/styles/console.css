@@ -1,7 +1,7 @@
 /* inkless console. Everything is scoped to .inkless-console so a page can embed it.
    Fonts: Instrument Sans and IBM Plex Mono (the host page loads them). */
 
-.inkless-console {
+.inkless-console, .inkless-gallery {
   --mat: #163629;
   --mat-line: rgba(255, 255, 255, 0.05);
   --mat-line-major: rgba(255, 255, 255, 0.12);
@@ -19,7 +19,8 @@
   --paper: #fffefa;
   --sans: "Instrument Sans", -apple-system, system-ui, sans-serif;
   --mono: "IBM Plex Mono", "SF Mono", Menlo, monospace;
-
+}
+.inkless-console {
   position: relative;
   display: grid;
   grid-template-rows: 56px minmax(0, 1fr);
@@ -282,3 +283,51 @@
 .inkless-console .hud-field { display: inline-flex; align-items: center; gap: 6px; }
 .inkless-console .hud-field input { width: 42px; font: inherit; color: #fff; background: transparent; border: 0; border-bottom: 1px solid rgba(255, 255, 255, 0.3); }
 .inkless-console .align { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+
+/* Label formats: the gallery (also on the website's Formats page), the fields, hand-off */
+.inkless-gallery { color: var(--ink); font: 400 13px/1.4 var(--sans); display: flex; flex-direction: column; gap: 16px; }
+.inkless-gallery button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; margin: 0; }
+.inkless-gallery h2 { font: 600 20px var(--sans); letter-spacing: -0.2px; margin: 0 0 4px; }
+.inkless-gallery h3 { font: 600 11px var(--mono); letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); margin: 8px 0 -4px; }
+.inkless-gallery .hint { margin: 0; }
+.inkless-gallery .gallery-bar { display: flex; flex-direction: column; gap: 10px; }
+.inkless-gallery .gallery-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.inkless-gallery .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.inkless-gallery .chips button { font: 500 12px var(--mono); padding: 6px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--field); color: var(--muted); }
+.inkless-gallery .chips button:hover { color: var(--ink); border-color: var(--muted); }
+.inkless-gallery .chips button.on { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+.inkless-gallery .format-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); gap: 14px; }
+.inkless-gallery .format-card { display: flex; flex-direction: column; text-align: left; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); overflow: hidden; transition: border-color 0.15s, transform 0.15s; }
+.inkless-gallery .format-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+.inkless-gallery .format-thumb {
+  height: 178px; display: grid; place-items: center; background-color: var(--mat);
+  background-image: linear-gradient(var(--mat-line-major) 1px, transparent 1px), linear-gradient(90deg, var(--mat-line-major) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+.inkless-gallery .format-thumb .paper { display: block; background: var(--paper); border-radius: 3px; box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35); image-rendering: pixelated; }
+.inkless-gallery .format-meta { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px 4px; }
+.inkless-gallery .format-meta b { font: 600 14px var(--sans); display: flex; align-items: center; gap: 8px; }
+.inkless-gallery .format-meta em { font: 600 10px var(--mono); font-style: normal; text-transform: uppercase; letter-spacing: 0.8px; color: #ffb08f; background: var(--accent-soft); padding: 2px 6px; border-radius: 5px; }
+.inkless-gallery .format-meta small { font: 500 11px var(--mono); color: var(--muted); }
+.inkless-gallery .format-meta span { font-size: 12.5px; color: var(--muted); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.inkless-gallery .format-use { margin: 8px 14px 14px; align-self: flex-start; font: 600 12px var(--sans); color: var(--accent); }
+.inkless-gallery .gallery-empty { color: var(--muted); padding: 30px 0; text-align: center; }
+
+.inkless-console .gallery-overlay { position: absolute; inset: 56px 0 0; z-index: 4; overflow-y: auto; background: var(--panel); padding: 22px 26px 40px; }
+.inkless-console .format-fields { display: flex; flex-direction: column; gap: 8px; }
+.inkless-console .format-field { display: flex; flex-direction: column; gap: 4px; }
+.inkless-console .format-field > span { font-size: 12px; color: var(--muted); }
+.inkless-console .format-field textarea.field { font-family: var(--sans); font-size: 13px; }
+.inkless-console .format-save { display: flex; flex-direction: column; gap: 6px; }
+.inkless-console .format-panel .actions.small { flex-wrap: wrap; }
+.inkless-console .format-panel .actions.small .btn { flex: 1 1 auto; }
+/* a long left panel scrolls instead of squeezing its sections together */
+.inkless-console .side:not(.right) > * { flex-shrink: 0; }
+.inkless-console .btn.small.primary { padding: 7px 12px; }
+.inkless-console .handoff .btn { flex: 1; }
+.inkless-console .say { display: flex; gap: 6px; }
+.inkless-console .say .input { flex: 1; min-width: 0; }
+.inkless-console .toast.ok { background: #13251b; border-color: rgba(31, 157, 85, 0.5); color: #bdf0d2; }
+@media (max-width: 900px) {
+  .inkless-console .gallery-overlay { position: fixed; inset: 0; z-index: 20; padding: 16px; }
+}

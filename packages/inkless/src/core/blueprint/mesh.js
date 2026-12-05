@@ -1,71 +1,72 @@
 // @ts-check
-// Mesh input and preparation: STL and OBJ parsing, scaling to the real height,
-// and splitting into closed shells (a model may be several overlapping solids).
+// Mesh input and preparation: any model glyphcss reads (OBJ, STL, glTF/GLB,
+// VOX) as a triangle soup, scaling to the real size, and splitting into closed
+// shells (a model may be several overlapping solids).
+import * as glyph from "@glyphcss/core";
 
 /** @typedef {import("./index.js").Mesh} Mesh */
 
-/** @param {number[] | Float32Array} values @returns {Mesh} */
-function toMesh(values, format) {
-  if (!values.length || values.length % 9) throw new Error(`${format}: no complete triangles found`);
+/** Model file types loadModel reads, by extension. */
+export const MODEL_TYPES = /** @type {const} */ (["stl", "obj", "glb", "gltf", "vox"]);
+
+// glyphcss scales every model to this size; makeBlueprint rescales it anyway.
+const OPTIONS = { gridShift: 0 };
+
+/** glyphcss polygons (Z up) -> triangle soup. @param {ReturnType<typeof glyph.parseObj>} result @param {string} format @returns {Mesh} */
+function toMesh(result, format) {
+  const values = [];
+  for (const { vertices: v } of result.polygons) for (let k = 1; k + 1 < v.length; k++) values.push(...v[0], ...v[k], ...v[k + 1]);
+  result.dispose();
+  if (!values.length) throw new Error(`${format}: no complete triangles found`);
   const positions = Float32Array.from(values);
-  if (positions.some((v) => !Number.isFinite(v))) throw new Error(`${format}: a vertex is not a number`);
+  if (positions.some((x) => !Number.isFinite(x))) throw new Error(`${format}: a vertex is not a number`);
   return { positions };
 }
 
+const bytesOf = (/** @type {Uint8Array | ArrayBuffer} */ input) => (input instanceof Uint8Array ? input : new Uint8Array(input));
+
+/** Binary or ASCII STL, Z up. @param {Uint8Array | ArrayBuffer | string} input */
+export const parseStl = (input) => toMesh(glyph.parseStl(typeof input === "string" ? input : bytesOf(input), OPTIONS), "stl");
+
+/** OBJ text (Y up, turned to Z up); polygons become triangle fans, materials are ignored. @param {string} text */
+export const parseObj = (text) => toMesh(glyph.parseObj(text, OPTIONS), "obj");
+
 /**
- * Binary STL when the size matches the triangle count in the header, ASCII
- * otherwise (some binary files also start with "solid").
- * @param {Uint8Array | ArrayBuffer | string} input
+ * Read a model file by its name's extension. glTF must have its buffers
+ * inside the file (GLB, or base64 in the .gltf).
+ * @param {string} name @param {Uint8Array | ArrayBuffer | string} data
  */
-export function parseStl(input) {
-  if (typeof input !== "string") {
-    const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
-    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    const count = bytes.length >= 84 ? view.getUint32(80, true) : -1;
-    if (84 + count * 50 === bytes.length) {
-      const values = new Float32Array(count * 9);
-      for (let t = 0; t < count; t++) for (let k = 0; k < 9; k++) values[t * 9 + k] = view.getFloat32(84 + t * 50 + 12 + k * 4, true);
-      return toMesh(values, "stl");
+export function loadModel(name, data) {
+  const type = name.toLowerCase().split(".").pop();
+  const bytes = () => (typeof data === "string" ? new TextEncoder().encode(data) : bytesOf(data));
+  if (type === "obj") return parseObj(typeof data === "string" ? data : new TextDecoder().decode(bytes()));
+  if (type === "stl") return parseStl(data);
+  if (type === "glb" || type === "gltf") {
+    try {
+      return toMesh(glyph.parseGltf(bytes(), OPTIONS), type);
+    } catch (e) {
+      if (/external buffer/.test(String(e))) throw new Error(`${name}: its data is in a separate file; save the model as .glb instead`);
+      throw e;
     }
-    input = new TextDecoder().decode(bytes);
   }
-  const values = [];
-  for (const m of input.matchAll(/vertex\s+(\S+)\s+(\S+)\s+(\S+)/g)) values.push(Number(m[1]), Number(m[2]), Number(m[3]));
-  return toMesh(values, "stl");
+  if (type === "vox") {
+    const b = bytes();
+    return toMesh(glyph.parseVox(/** @type {ArrayBuffer} */ (b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), OPTIONS), "vox");
+  }
+  throw new Error(`${name}: not a model file; use ${MODEL_TYPES.map((t) => `.${t}`).join(", ")}`);
 }
 
 /**
- * OBJ `v` and `f` lines; polygons become triangle fans. OBJ files are Y up by
- * convention, so they are turned to Z up like STL: (x, y, z) -> (x, -z, y).
- * @param {string} text
+ * Scale uniformly so the model's largest side (or its height) is `sizeMm`,
+ * centred on X and Y, standing on z = 0. Every piece is measured in this frame.
+ * @param {Mesh} mesh @param {number} sizeMm @param {"largest" | "height"} by @returns {Mesh}
  */
-export function parseObj(text) {
-  const vertices = [], values = [];
-  for (const line of text.split(/\r?\n/)) {
-    const [kind, ...fields] = line.trim().split(/\s+/);
-    if (kind === "v") vertices.push([Number(fields[0]), -Number(fields[2]) || 0, Number(fields[1])]);
-    if (kind !== "f") continue;
-    const corners = fields.map((f) => {
-      const i = parseInt(f, 10), v = vertices[i < 0 ? vertices.length + i : i - 1];
-      if (!v) throw new Error(`obj: face refers to missing vertex ${f}`);
-      return v;
-    });
-    for (let k = 1; k + 1 < corners.length; k++) values.push(...corners[0], ...corners[k], ...corners[k + 1]);
-  }
-  return toMesh(values, "obj");
-}
-
-/**
- * Scale uniformly so the model is `heightMm` tall along Z, centred on X and Y,
- * standing on z = 0. Every piece is measured in this frame.
- * @param {Mesh} mesh @param {number} heightMm @returns {Mesh}
- */
-export function fitHeight(mesh, heightMm) {
+export function fitSize(mesh, sizeMm, by) {
   const p = mesh.positions, min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
   for (let i = 0; i < p.length; i++) { min[i % 3] = Math.min(min[i % 3], p[i]); max[i % 3] = Math.max(max[i % 3], p[i]); }
   if (!(max[2] > min[2])) throw new Error("blueprint: the model is flat along Z (Z is up)");
-  const scale = heightMm / (max[2] - min[2]);
-  const origin = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, min[2]];
+  const side = by === "height" ? max[2] - min[2] : Math.max(max[0] - min[0], max[1] - min[1], max[2] - min[2]);
+  const scale = sizeMm / side, origin = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, min[2]];
   return { positions: p.map((v, i) => (v - origin[i % 3]) * scale) };
 }
 

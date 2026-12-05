@@ -15,6 +15,7 @@
   },
   "exports": {
     ".": "./src/core/index.js",
+    "./blueprint": "./src/core/blueprint/index.js",
     "./node": "./src/node/index.js"
   },
   "files": [
@@ -32,6 +33,7 @@
     "postpack": "rm -rf skills console-dist"
   },
   "dependencies": {
+    "@glyphcss/core": "0.3.4",
     "@napi-rs/canvas": "1.1.1",
     "qrcode-generator": "2.0.4"
   },

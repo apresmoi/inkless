@@ -1,6 +1,6 @@
 // The website prints over Web Serial: Chrome and Edge on a computer reach a
 // paired printer's Bluetooth serial port (SPP). Each label is one core session.
-import { getPrinter, renderDesign, runSession, type CanvasKit, type PrinterId, type Transport } from "inkless";
+import { getFormat, getPrinter, renderDesign, runSession, validateFormat, type CanvasKit, type Format, type PrinterId, type Transport } from "inkless";
 import type { Connection } from "../connection";
 import { browserKit } from "../kit";
 import { createStore, errorText, withTimeout } from "./store";
@@ -18,11 +18,35 @@ const OPEN_MS = 10000;
 const WRITE_MS = 5000;
 const CLEANUP_MS = 1000;
 
+const FORMATS_KEY = "inkless.formats";
+
+/** Saved formats in this browser's storage; anything unreadable is left out. */
+function storedFormats(storage: Storage | undefined): Format[] {
+  try {
+    const list = JSON.parse(storage?.getItem(FORMATS_KEY) ?? "[]");
+    return (Array.isArray(list) ? list : []).flatMap((f) => {
+      try { return [validateFormat({ ...f, saved: true })]; } catch { return []; }
+    });
+  } catch {
+    return [];
+  }
+}
+
+/** Some browsers refuse storage (private windows, blocked site data). */
+function browserStorage() {
+  try {
+    return globalThis.localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
 type Link = { printerId: PrinterId; port: SerialPort; reader: ReadableStreamDefaultReader<Uint8Array>; writer: WritableStreamDefaultWriter<Uint8Array>; transport: Transport };
 
 export function createBrowserConnection(
   serial: Serial | undefined = (globalThis.navigator as { serial?: Serial } | undefined)?.serial,
   kit: CanvasKit = browserKit,
+  storage: Storage | undefined = browserStorage(),
 ): Connection {
   const store = createStore({ kind: "browser", printer: { id: "pm290", status: "disconnected" }, canPrint: !!serial?.requestPort });
   let link: Link | null = null;
@@ -113,6 +137,16 @@ export function createBrowserConnection(
     async disconnect() {
       await close();
       store.setPrinter({ status: "disconnected" });
+    },
+    async savedFormats() {
+      return storedFormats(storage);
+    },
+    async saveFormat(input) {
+      const format = validateFormat({ ...input, saved: true });
+      if (getFormat(format.id)) throw new Error(`${format.id} is a built-in format; save it under another name`);
+      if (!storage) throw new Error("This browser cannot save formats");
+      storage.setItem(FORMATS_KEY, JSON.stringify([...storedFormats(storage).filter((f) => f.id !== format.id), format]));
+      return format;
     },
     async print(design) {
       if (link?.printerId !== design.printer) await connection.connect(design.printer);

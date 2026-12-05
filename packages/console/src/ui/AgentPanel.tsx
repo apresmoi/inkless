@@ -3,10 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import type { ConnectionState } from "../connection";
 
 export function AgentPanel({
-  state, onSend, onApprove, onSave,
+  state, onSend, onHandOff, onApprove, onSave,
 }: {
   state: ConnectionState;
   onSend: (text: string) => Promise<void>;
+  /** hand the label back to the agent, with the typed text if any */
+  onHandOff: (text: string) => void;
   onApprove: () => void;
   onSave: () => void;
 }) {
@@ -51,6 +53,9 @@ export function AgentPanel({
       </div>
       <form className="say" onSubmit={(event) => { event.preventDefault(); send(); }}>
         <input className="input" aria-label="Message" placeholder={`Tell ${agent} what to change…`} value={text} onChange={(event) => setText(event.target.value)} />
+        <button type="button" className="btn small" title={`Send the label as it is now to ${agent}`} onClick={() => { onHandOff(text.trim()); setText(""); }}>
+          Send to agent
+        </button>
       </form>
       <div className="actions">
         <button type="button" className="btn" onClick={onSave}>Save PNG</button>

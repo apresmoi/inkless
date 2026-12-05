@@ -1,0 +1,88 @@
+---
+// /formats/: the built-in label formats, drawn with the real renderer, each one a click from the designer.
+import "@inkless/console/styles.css";
+import { listFormats } from "inkless";
+import BaseHead from "../components/BaseHead.astro";
+import SiteHeader from "../components/SiteHeader.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import FormatsIsland from "../components/formats/FormatsIsland.tsx";
+import { withBase } from "../lib/base.js";
+
+const formats = listFormats();
+const description = "Ready-made sticker and label layouts for the PM290 and HP6-C: fill in a few fields, move what you like, print.";
+const printerNames = { pm290: "PM290", hp6: "HP6-C" };
+---
+<html lang="en">
+  <head>
+    <BaseHead title="Label formats · inkless" description={description} path="/formats/" />
+  </head>
+  <body>
+    <SiteHeader current="formats" />
+    <main class="wrap">
+      <header class="intro">
+        <p class="kicker">Label formats</p>
+        <h1>Start from a label that already works.</h1>
+        <p class="lede">{formats.length} layouts for bins, cables, parcels, badges and more. Pick one, fill in its fields, move anything you like, then print it or save it as your own format.</p>
+      </header>
+
+      <section class="gallery" aria-label="Formats">
+        <FormatsIsland client:only="react">
+          <ul slot="fallback" class="fallback">
+            {formats.map((f) => <li><a href={withBase(`/label/#format=${f.id}`)}>{f.name}</a> · {f.description}</li>)}
+          </ul>
+        </FormatsIsland>
+      </section>
+
+      <section class="agents" aria-labelledby="agents-title">
+        <p class="kicker">For you and your agent</p>
+        <h2 id="agents-title">Fill a format from the terminal.</h2>
+        <p class="section__lede">Every format has an id and a few fields. Fields you leave out keep their example. Your coding agent can do the same, open it in the console for you to adjust, and save what you made as a new format.</p>
+        <pre><code><span class="c"># see the fields of one</span>
+npx inkless formats show parts-bin
+<span class="c"># preview it with your own values</span>
+npx inkless preview --format parts-bin --set name="M4 NUTS" --set bin=12
+<span class="c"># open it in the console, or make a link to this website with it loaded</span>
+npx inkless console show --format cable-flag --set name=NAS
+npx inkless console link --format wifi-qr --set network="Shed"</code></pre>
+        <table>
+          <thead><tr><th>Id</th><th>Size</th><th>Printers</th><th>Fields</th></tr></thead>
+          <tbody>
+            {formats.map((f) => (
+              <tr>
+                <td><code>{f.id}</code></td>
+                <td>{f.size.widthMm} × {f.size.heightMm} mm</td>
+                <td>{f.printers.map((p) => printerNames[p]).join(", ")}</td>
+                <td>{f.fields.map((field) => field.key).join(", ")}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p class="more"><a href={withBase("/tools/formats/")}>How formats work</a></p>
+      </section>
+    </main>
+    <SiteFooter />
+  </body>
+</html>
+
+<style>
+  .intro { padding: 56px 0 28px; max-width: 760px; }
+  h1 { font: 600 clamp(32px, 4.4vw, 52px)/1.06 var(--sans); letter-spacing: -0.03em; margin: 14px 0 0; }
+  .lede { margin-top: 18px; font-size: clamp(16px, 1.5vw, 18px); color: var(--ink-soft); max-width: 60ch; }
+  .gallery { min-height: 420px; }
+  .fallback { color: var(--ink-soft); line-height: 1.9; }
+  .fallback a { color: var(--ink); }
+  .agents { padding: 96px 0 40px; }
+  h2 { font: 600 clamp(26px, 3vw, 36px)/1.1 var(--sans); letter-spacing: -0.02em; margin: 12px 0 0; }
+  .section__lede { margin-top: 14px; max-width: 62ch; color: var(--ink-soft); font-size: 17px; }
+  pre { margin: 26px 0 0; padding: 18px 20px; border: 1px solid var(--line); border-radius: 12px; background: #0e0f11; overflow-x: auto; font: 13.5px/1.7 var(--mono); color: var(--ink); }
+  pre .c { color: var(--muted); }
+  table { width: 100%; margin-top: 28px; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font: 500 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); padding: 0 12px 10px 0; border-bottom: 1px solid var(--line); }
+  td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--line); color: var(--ink-soft); vertical-align: top; }
+  td code { font: 500 13px var(--mono); color: var(--ink); }
+  .more { margin-top: 22px; }
+  .more a { color: var(--accent); }
+  @media (max-width: 760px) {
+    table th:nth-child(4), table td:nth-child(4) { display: none; }
+  }
+</style>

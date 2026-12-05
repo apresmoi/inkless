@@ -9,21 +9,25 @@ A 3D pen draws in plastic. Blueprint turns a 3D model into flat pieces you trace
 
 ## Steps
 
-1. **Load a model.** An STL or OBJ file, or one of the built-in demos.
-2. **Set the real height** in millimetres.
-3. **Pick a cut.**
-   - *Slotted:* a few cross sections with slots, so they slide into each other.
-   - *Stacked:* many thin layers you stack and weld.
-4. **Pick a fill** for each piece: *outline*, *solid* or *ribs* (an outline with cross ribs for strength).
-5. **Print.** Each piece is numbered in its middle and laid out across as many labels as it needs. Pieces larger than one label are split, with alignment marks to line them up.
-6. **Build it.** The 3D view and the numbered steps show where each piece goes.
+1. **Load a model.** OBJ, STL, GLB/glTF or MagicaVoxel VOX, or a demo: duck, rocket, chair, dino, vase.
+2. **Set the real size** in millimetres, by its largest side or by its height. A 50 mm duck and a 200 mm duck cut very differently.
+3. **Pick the labels:** the PM290 roll at any length, fixed 48 x 48 or 48 x 30 tiles, or HP6-C 36 x 12 labels. The tool counts how many labels you need.
+4. **Pick a cut.**
+   - *Slotted:* cross sections in a grid that slide into each other, like an egg crate.
+   - *Stacked:* thin layers you stack and weld, with a centre cross to line them up.
+   - *Radial:* fins around the centre that slide into level rings, good for round shapes.
+   - *Unfold:* the surface flattened into nets, like papercraft. Edges with the same number get welded together. Solid folds bend one way, dashed folds the other.
+5. **Pick a fill** for each piece: *outline*, *solid* or *ribs* (outline with cross ribs for strength; not used by unfold).
+6. **Print.** Each piece is numbered in its middle. Pieces larger than one label are split, with alignment marks to line them up.
+7. **Build it.** The 3D view and the numbered steps show where each piece goes.
 
 ## From the terminal
 
 ```sh
-npx inkless blueprint rocket.stl --method slotted --fill ribs --height 120 --out rocket.json
-npx inkless preview rocket.json   # every label as a PNG
-npx inkless print rocket.json
+npx inkless blueprint duck.glb --method unfold --size 120 --label 48x48 --out duck.json
+npx inkless blueprint --demo rocket --method radial --height 150 --label roll --out rocket.json
+npx inkless preview duck.json   # every label as a PNG
+npx inkless print duck.json
 ```
 
 The result is a normal <a href={withBase("/reference/design-format/")}>design file</a> with one page per label.

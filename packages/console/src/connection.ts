@@ -5,7 +5,7 @@
 //   - browser: the public website. Prints over Web Serial Bluetooth; no agent.
 // OWNER: console builder. The shape of these types is the contract; the site and
 // the CLI server rely on it.
-import type { Design } from "inkless";
+import type { Design, Format } from "inkless";
 
 export type ChatMessage = { id: string; from: "agent" | "human" | "system"; text: string; at: number };
 
@@ -39,4 +39,8 @@ export interface Connection {
   sendMessage?(text: string): Promise<void>;
   /** Agent sessions: the human approves; with print=true the host prints it. */
   approve?(options: { print: boolean }): Promise<void>;
+  /** Formats the person saved: the CLI keeps them in ~/.inkless/formats, the website in browser storage. */
+  savedFormats?(): Promise<Format[]>;
+  /** Save a format (from formatFromDesign); resolves with what was stored. */
+  saveFormat?(format: Format): Promise<Format>;
 }
