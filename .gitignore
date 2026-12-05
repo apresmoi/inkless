@@ -1,11 +1,11 @@
-# Build output
-.build/
-/inkless
+# Dependencies and build output
+node_modules/
+packages/inkless/native/macos/build/
 
-# Legacy local Bluetooth state
-.state.json
+# Local notes
+WORKLOG.md
 
-# Third-party binary extracted from the vendor APK — do NOT publish.
+# Third-party binary extracted from the vendor APK: do NOT publish.
 libjl_ota_auth.so
 *.apk
 *.dex
@@ -13,3 +13,6 @@ libjl_ota_auth.so
 # Captures may contain device addresses
 *.btsnoop
 btsnoop_hci.log
+
+# Legacy local Bluetooth state
+.state.json

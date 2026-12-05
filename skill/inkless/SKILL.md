@@ -1,64 +1,44 @@
 ---
 name: inkless
-description: Prepare and print images or text on a PM290 / Labelnize / TYPONOS thermal sticker printer or an HP6-C label maker using the macOS Classic Bluetooth SPP CLI. Use for requested physical labels, stickers, or glyphcss renders.
+description: Preview and print images or text on Bluetooth thermal sticker and label printers (PM290 / Labelnize / TYPONOS, HP6-C) with the inkless CLI. Use when the user wants a physical sticker or label, or wants to see one before printing.
 ---
 
-# Print a sticker
+# Print a sticker or label
 
-Output is one bit per dot: 384 dots wide on the PM290, or a fixed 288 x 96 dot
-(36 x 12 mm) landscape label on the HP6-C. Printing consumes physical stock;
-print within the user's authorization and do not retry failed jobs automatically.
+Printing uses real paper. Print only what the user asked for, show a preview first
+when the design is new, and never retry a failed print on your own.
 
-## Prepare and print
+## Steps
 
-The printer must be on, paired in Mac Bluetooth settings, and free of any
-phone app's connection. The build needs Apple's command-line developer tools.
-Allow the background helper's Bluetooth permission when prompted; rebuilding
-its signature can prompt again.
+1. Make the artwork: an image, a text file, or quoted text (`"line one\nline two"`).
+2. Preview it and look at the result before printing:
+   `npx inkless preview art.png --out /tmp/inkless/preview.png`
+   The PNG is exactly what the printer burns, one pixel per dot. Show it to the user.
+3. Check the printer answers (prints nothing): `npx inkless check`
+4. Print: `npx inkless print art.png`. It returns only after the printer reports it
+   finished.
 
-From the repository root, replace the sample fixture with the intended image:
+## Printers
 
-```sh
-make
-./inkless print test/fixtures/labelnize/card.png --dry
-./inkless spp
-./inkless print test/fixtures/labelnize/card.png
-```
+- **PM290** (default): 384 dots (48 mm) wide on a sticker roll, any length.
+  `--size 48x30` makes a fixed 48 x 30 mm label; `--width <dots>` narrows it.
+- **HP6-C** (`--printer hp6`): fixed 36 x 12 mm labels. Artwork is fitted and turned
+  automatically. Select it with `--address <MAC>`; it forgets its pairing when its
+  phone app connects. `npx inkless printers` lists paired addresses.
 
-Inspect `/tmp/inkless/last.pbm` after the dry run and before the physical print.
-`INKLESS_PBM_OUTPUT` overrides the preview destination. A failed preview/export
-write fails the command before it connects.
+## Options
 
-## Inputs and options
+- `--style floyd|atkinson|ordered|threshold`: photos default to floyd, text to threshold.
+  Atkinson gives crisper, lighter photos; threshold suits line art and type.
+- `--level <0-255>`: the lightness cut-off. `--invert` swaps black and white.
+- `--dark` / `--light`: burn harder or softer.
+- `--export-job <file>`: save the printer bytes and send nothing.
 
-- `print <image|text file|->` accepts image files, text files, or stdin.
-- `--dry` rasterizes without connecting or printing.
-- `--export-job <path>` saves the complete binary SPP job without connecting.
-- `--dark` / `--light` selects density 15 / 6; default 10.
-- `--invert` reverses black and white.
-- `--width <dots>` changes raster width, padded to a byte boundary, up to 384.
-- `--name <text>` / `--address <MAC>` selects a paired printer.
-- `--printer hp6` targets the HP6-C: artwork is fitted to the label and turned a
-  quarter turn, `--width` is rejected, and density levels are 5 / 9 / 13.
-  Select it by `--address`; it forgets its link key whenever the phone app
-  re-pairs, and macOS re-pairs it on connect.
+## When it fails
 
-Images use Floyd–Steinberg dithering. High-contrast line art, silhouettes, and
-bold type work well. Render glyphcss or WordArt to a bitmap before sending;
-the CLI has no dependency on either editor.
+- "no paired Bluetooth device matches": pair the printer in system settings, or pass
+  `--address`.
+- A timeout on the hello: the printer is off, asleep, or held by its phone app.
+- A failed print may still have used paper. Tell the user and let them decide.
 
-## Transport
-
-Use the maintained Classic SPP sender. BLE experiments caused horizontal
-wrapping and were removed. SPP is binary-safe and requires no vendor auth.
-
-The native helper verifies the printer answered first — `CONFIG` on the PM290,
-the serial-number reply on the HP6-C — sends every job byte in paced MTU-capped
-writes, and waits for completion: a fresh standalone `6300`, or an HP6-C status
-frame reporting printing followed by one reporting idle. It never retries
-or switches transport automatically. A failed print may have consumed stock;
-inspect the label before considering another attempt.
-
-`make check` and `make check-parity` verify the implementation offline. They
-must not print. Byte equality and completion do not replace visual inspection
-of new physical artwork.
+Bold, high-contrast art prints best. Thin gray lines vanish; 1 dot is 1/8 mm.

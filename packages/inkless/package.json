@@ -1,0 +1,24 @@
+{
+  "name": "inkless",
+  "version": "0.1.0",
+  "description": "Print stickers and labels on cheap Bluetooth thermal printers from your terminal, browser or coding agent.",
+  "license": "MIT",
+  "type": "module",
+  "repository": { "type": "git", "url": "git+https://github.com/apresmoi/inkless.git", "directory": "packages/inkless" },
+  "homepage": "https://github.com/apresmoi/inkless",
+  "bin": { "inkless": "bin/inkless.js" },
+  "exports": {
+    ".": "./src/core/index.js",
+    "./node": "./src/node/index.js"
+  },
+  "files": ["bin", "src", "native/linux", "native/macos/build/InklessBluetooth.app"],
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "build:macos": "sh native/macos/build.sh"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "1.1.1"
+  },
+  "engines": { "node": ">=22" },
+  "keywords": ["thermal printer", "label printer", "sticker printer", "bluetooth", "tspl", "pm290", "cli"]
+}

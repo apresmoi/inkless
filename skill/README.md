@@ -1,8 +1,4 @@
-# Printer skill
+# Agent skill
 
-`inkless/SKILL.md` describes the CLI workflow for coding agents. Copy or symlink
-that directory into the skill location used by your agent. The CLI and native
-helper still run from this repository on macOS.
-
-The skill covers preparation, dry-run inspection, and authorized physical
-printing over Classic Bluetooth SPP.
+`inkless/SKILL.md` teaches coding agents to preview and print with the `inkless`
+CLI. Copy or symlink that folder into your agent's skills folder.

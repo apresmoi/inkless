@@ -1,6 +1,18 @@
-# inkless — operator notes
+# inkless operator notes
 
-Bluetooth CLI for 1-bit thermal printers: the PM290 / Jieli sticker printer and the HP6-C label maker.
+Node CLI (`packages/inkless`) for 1-bit Bluetooth thermal printers: the PM290 / Jieli
+sticker printer and the HP6-C label maker.
+
+## Layout
+
+- `packages/inkless/src/core`: browser-safe engine shared by CLI, console and site:
+  rasters and dithering, each printer's job builder and reply parser, and
+  `runSession` (hello, paced bytes, completion). All protocol logic lives here.
+- `packages/inkless/src/node`: CLI, artwork loading (`@napi-rs/canvas`), transports.
+- `packages/inkless/native/macos`: Objective-C helper app, a dumb byte pipe over a
+  Unix socket. `native/linux/rfcomm.py`: the same pipe over stdio with BlueZ.
+- Helper frames: `[type][uint32 BE length][payload]`; W write, Q quit, O opened,
+  A ack, D printer bytes, L device list, E error.
 
 **Scope.** This project is its own thing. It was born inside `glyphcss` as "print
 a glyphcss render on a sticker", and that is still the reference use case — but
@@ -22,7 +34,8 @@ the tested printer).
 macOS SPP works through a LaunchServices-launched background app with an
 NSApplication main run loop. Direct terminal launches and `/dev/cu.PM290`
 failed; the earlier blanket claim that macOS cannot do SPP was wrong.
-`make` builds the helper; the CLI launches it automatically. Pair in Mac
+`make` builds the helper (`npm run build:macos`); the CLI launches it through
+`open` and talks to it over a socket in `/tmp`. Pair in Mac
 Bluetooth settings, close the phone app, and allow the helper's Bluetooth
 permission. Rebuilding its ad-hoc signature may prompt again.
 
@@ -73,16 +86,20 @@ BITMAP 0,0,48,<height>,1,<data>ALLEND
 ## Commands
 
 ```
-make
-./inkless help
-./inkless spp                    # Classic CONFIG query, no print
-./inkless spp --printer hp6 --address <MAC>   # HP6-C serial query, no print
-./inkless print img.png --printer hp6         # 36x12 mm label
-./inkless print img.png --dry      # raster only -> /tmp/inkless/last.pbm
-./inkless print img.png --dark     # DENSITY 15
-./inkless print img.png --export-job /tmp/inkless/job.bin  # SPP bytes; no connection
-make check-parity               # compare two captured app jobs; no printing
+make                                   # npm install + build the macOS helper
+npx inkless help
+npx inkless printers                   # supported + paired
+npx inkless check                      # PM290 CONFIG query, no print
+npx inkless check --printer hp6 --address <MAC>   # HP6-C serial query, no print
+npx inkless preview img.png            # exact 1-bit PNG -> /tmp/inkless/preview.png
+npx inkless print img.png --printer hp6           # 36x12 mm label
+npx inkless print img.png --dark       # DENSITY 15
+npx inkless print img.png --export-job /tmp/inkless/job.bin  # bytes only
+make check                             # every test, no printer
 ```
+
+Linux is verified for the PM290 hello on LeDeluge (the 4090 box); a portable Node
+and a copy of the package live in `~/inkless-test` there.
 
 ## Gotchas
 
@@ -90,8 +107,9 @@ make check-parity               # compare two captured app jobs; no printing
 - USB CDC answers `ERROR0` to everything. It is a charging stub.
 - The phone app and host cannot hold the printer together.
 - Release the printer connection when finished.
-- SPP requires a CONFIG reply, all job writes, and a new `6300` completion;
-  no automatic retry or BLE fallback. Each write is capped at the RFCOMM MTU.
+- A print requires the hello reply, all job writes, and a fresh completion
+  (`6300`, or HP6-C printing then idle); no automatic retry or BLE fallback.
+  Writes are 512-byte chunks paced 3 ms apart, capped at the RFCOMM MTU.
 
 Retained findings: `RESEARCH.md`.
 
@@ -101,8 +119,10 @@ Use published glyphcss packages, never imports from the parent checkout.
 The Astro site uses `/inkless/` as its GitHub Pages base. Internal links must
 use `withBase`. The local build and Pages artifact checker must pass.
 
-`make check` verifies native lifecycle, raster output and captured parity
-without hardware. `site` runs Node unit tests and Vitest UI tests via
+`make check` runs the package tests without hardware: captured-job parity
+(PM290 app captures, HP6-C against the hardware-verified Swift output in
+`test/fixtures/hp6c`), reply parsers, the helper socket protocol with a fake
+helper, and the CLI. `site` runs Node unit tests and Vitest UI tests via
 `npm test`; `npm run check`, `npm run build`, and `npm run check:pages` cover
 types and the deployable artifact. Never substitute a mock connection for a
 physical browser-print check.

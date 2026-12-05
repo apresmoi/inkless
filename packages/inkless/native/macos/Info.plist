@@ -3,11 +3,11 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleExecutable</key>
-    <string>InklessSPPHelper</string>
+    <string>InklessBluetooth</string>
     <key>CFBundleIdentifier</key>
-    <string>local.inkless.spp</string>
+    <string>dev.inkless.bluetooth</string>
     <key>CFBundleName</key>
-    <string>InklessSPPHelper</string>
+    <string>InklessBluetooth</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleVersion</key>
@@ -15,7 +15,7 @@
     <key>LSBackgroundOnly</key>
     <true/>
     <key>LSMinimumSystemVersion</key>
-    <string>14.0</string>
+    <string>13.0</string>
     <key>LSUIElement</key>
     <true/>
     <key>NSBluetoothAlwaysUsageDescription</key>

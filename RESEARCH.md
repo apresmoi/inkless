@@ -28,22 +28,26 @@ matches the macOS 26 behavior documented by sonyxmctl:
 - <https://github.com/jagvaandanzan/sonyxmctl#why-an-app-bundle-macos-26-notes>
 - <https://github.com/jagvaandanzan/sonyxmctl/blob/main/patches/macos26-rfcomm.patch>
 
-The maintained helper performs this sequence:
+The maintained path performs this sequence. Since 2026-12-05 the helper app is
+a byte pipe and steps 3 to 6 run in the shared Node/browser core
+(`packages/inkless/src/core/session.js`):
 
 1. Select exactly one paired device by name, or select the requested address.
 2. Open the serial-port service's RFCOMM channel, normally channel 1.
 3. Send `CONFIG?\r\n` and wait for a complete 19-byte `CONFIG ` response.
 4. Arm completion parsing before writing the job.
-5. Write every byte in chunks capped by `min(1024, negotiated MTU)`, with 3 ms
-   between chunks. The tested channel reported a 666-byte MTU.
+5. Write every byte in 512-byte chunks, each capped by `min(1024, negotiated
+   MTU)` in the helper, with 3 ms between chunks. The tested channel reported a
+   666-byte MTU.
 6. Report success only after all bytes were accepted and a new standalone
    `63 00` completion arrived.
 
-The helper never retries. Its request directory is private and temporary; the
-request binds the job length and SHA-256. It monitors both the caller process
-and request file, has a 42-second overall watchdog, and writes an atomic result. The
-Swift caller verifies request identity, digest, CONFIG, byte count, and print
-completion before reporting success.
+Nothing is retried. The helper exits when the CLI's socket closes or the CLI
+process dies, which releases the printer.
+
+The Node path was physically verified on 2026-12-05: a PM290 label printed
+correctly and confirmed completion, and the PM290 answered `CONFIG` from Linux
+(BlueZ through Python's RFCOMM socket) on the LeDeluge box.
 
 The operator physically verified the packaged native path on 2026-09-10. A
 reference card printed through the CLI matched the phone output and was
@@ -81,8 +85,8 @@ the decoded final 1-bit raster, a PNG of that raster, dimensions, bounds, and
 SHA-256 fingerprints. The fixtures contain project diagnostic art only, with
 no device address or unrelated capture traffic.
 
-Swift raster-to-job output, JavaScript raster-to-job output, and native
-PNG-to-export output have reproduced both complete jobs byte for byte. These
+The former Swift CLI and the JavaScript core both reproduced both complete jobs
+byte for byte; the JavaScript core is now the only implementation. These
 fixtures cover the final raster and wire encoding; they do not claim parity
 with the vendor app's photo editor, scaling, or dithering. Expected jobs must
 only be replaced from a newly captured, physically verified successful print.
@@ -116,8 +120,10 @@ its link key whenever the phone app re-pairs.
 
 **Fixture gap.** The capture itself was lost with a cleared scratch directory
 before it reached the tree, so there is no byte-for-byte vendor-parity test for
-this printer yet, only structural tests. Replace that with a fresh capture of a
-physically verified app print.
+this printer yet. `test/fixtures/hp6c` holds jobs exported by the
+hardware-verified Swift CLI from `card.png`, and the JavaScript port matches them
+byte for byte. Replace that with a fresh capture of a physically verified app
+print.
 
 ## Historical BLE findings
 
