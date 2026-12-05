@@ -28,9 +28,6 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    env:
-      # GitHub Pages serves project sites under /inkless/ until a custom domain is set.
-      SITE_BASE: /inkless
     defaults:
       run:
         working-directory: site

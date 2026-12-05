@@ -190,7 +190,7 @@ spices, paprika or food jars as examples.
   --format <id> --set key=value ...`, `inkless console show --format <id> --set ...`,
   `inkless formats save <design.json> --name ...` into `~/.inkless/formats/`; server
   `GET /api/formats`, `POST /api/formats`; `console link <design.json>` prints a website
-  share link (base `https://apresmoi.github.io/inkless` for now, `INKLESS_SITE` env overrides).
+  share link (base `https://inkless.sh`, `INKLESS_SITE` env overrides).
 - Site: a public Formats gallery page linking into the label tool with a format
   loaded; docs page "Label formats". Skill: how agents pick, fill and hand off formats.
 

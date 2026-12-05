@@ -5,7 +5,7 @@
 
 ### Print stickers and labels on cheap Bluetooth thermal printers.
 
-[Website](https://apresmoi.github.io/inkless/) · [Docs](https://apresmoi.github.io/inkless/introduction/) · [Gallery](https://apresmoi.github.io/inkless/gallery/) · [Add your printer](CONTRIBUTING.md)
+[Website](https://inkless.sh/) · [Docs](https://inkless.sh/introduction/) · [Gallery](https://inkless.sh/gallery/) · [Add your printer](CONTRIBUTING.md)
 
 [![CI](https://github.com/apresmoi/inkless/actions/workflows/ci.yml/badge.svg)](https://github.com/apresmoi/inkless/actions/workflows/ci.yml) [![MIT](https://img.shields.io/badge/licence-MIT-f2b544)](LICENSE)
 
@@ -53,7 +53,7 @@ Bluetooth permission. On Linux, pair with `bluetoothctl` and inkless uses BlueZ 
 
 ## Print from your browser
 
-The [website](https://apresmoi.github.io/inkless/) dithers an image to the paper's real
+The [website](https://inkless.sh/) dithers an image to the paper's real
 1-bit preview, renders [glyphcss](https://github.com/apresmoi/glyphcss) shapes, WordArt and
 3D scenes, and saves a PNG or prints over Web Serial Bluetooth. Nothing leaves your browser.
 

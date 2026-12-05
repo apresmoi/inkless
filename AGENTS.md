@@ -20,7 +20,7 @@ sticker printer and the HP6-C label maker.
 - `packages/console`: the React console (label designer, image studio,
   blueprint) with two connections: agent (CLI server) and browser (Web Serial).
 - `site/`: Astro + Starlight website that embeds the console for browser
-  printing. Base path from `SITE_BASE` (default `/`; Pages deploy sets `/inkless`).
+  printing. Published at https://inkless.sh (GitHub Pages, custom domain, `site/public/CNAME`).
 - `skills/inkless`: the agent skill; `.claude-plugin`, `.codex-plugin`,
   `install.mjs` package it. `design/CONTRACT.md` records the module contracts.
 
@@ -126,8 +126,8 @@ Retained findings: `RESEARCH.md`.
 ## Website and checks
 
 Use published glyphcss packages, never imports from the parent checkout.
-The Astro site uses `/inkless/` as its GitHub Pages base. Internal links must
-use `withBase`. The local build and Pages artifact checker must pass.
+The site is served at the root of https://inkless.sh. Internal links must
+use `withBase` (SITE_BASE can still move it under a sub-path). The local build and Pages artifact checker must pass.
 
 `make check` runs the package tests without hardware: captured-job parity
 (PM290 app captures, HP6-C against the hardware-verified Swift output in

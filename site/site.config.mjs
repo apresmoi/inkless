@@ -1,5 +1,5 @@
-// Where the site is published. The base path comes from SITE_BASE: "/" by
-// default (dev, preview, tests, a custom domain); the GitHub Pages deploy sets
-// SITE_BASE=/inkless. Astro, withBase and the check scripts all read it here.
-export const origin = process.env.SITE_ORIGIN ?? "https://apresmoi.github.io";
+// Where the site is published: https://inkless.sh at the root. SITE_BASE and
+// SITE_ORIGIN override it (for example a preview under a sub-path). Astro,
+// withBase and the check scripts all read it here.
+export const origin = process.env.SITE_ORIGIN ?? "https://inkless.sh";
 export const base = process.env.SITE_BASE ?? "/";

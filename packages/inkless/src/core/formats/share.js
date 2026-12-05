@@ -2,7 +2,7 @@
 // Share links: a whole design packed into the URL hash (deflate, base64url), so
 // an agent can hand a person a console link with the label already in it.
 
-export const SITE_URL = "https://apresmoi.github.io/inkless";
+export const SITE_URL = "https://inkless.sh";
 
 /** Push bytes through a CompressionStream or DecompressionStream. */
 async function through(bytes, stream) {
