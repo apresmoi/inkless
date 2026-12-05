@@ -246,3 +246,18 @@ test("renders the same in a second run (deterministic)", async () => {
   const b = await renderDesign(EXAMPLE_DESIGN, kit);
   assert.deepEqual(a[0].bits, b[0].bits);
 });
+
+test("freehand paths stretch to their box when viewW/viewH are set", async () => {
+  const design = (w) => normalizeDesign({
+    version: 1, printer: "pm290", size: { widthMm: 48, heightMm: 20 },
+    pages: [{ id: "p", elements: [{ id: "d", type: "path", x: 2, y: 2, w, h: 4, viewW: 10, viewH: 4, d: "M0 2L10 2", strokeMm: 0.5 }] }],
+  });
+  const inkColumns = (page) => {
+    const cols = new Set();
+    for (let i = 0; i < page.bits.length; i++) if (page.bits[i]) cols.add(i % page.width);
+    return Math.max(...cols) - Math.min(...cols);
+  };
+  const [narrow] = await renderDesign(design(10), kit);
+  const [wide] = await renderDesign(design(30), kit);
+  assert.ok(inkColumns(wide) > inkColumns(narrow) * 2.5, "the stroke spans the wider box");
+});

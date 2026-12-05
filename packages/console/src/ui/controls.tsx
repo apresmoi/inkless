@@ -155,6 +155,7 @@ const ICONS: Record<string, ReactNode> = {
   qr: <><rect x="3" y="3" width="5" height="5" /><rect x="12" y="3" width="5" height="5" /><rect x="3" y="12" width="5" height="5" /><path d="M12 12h2v2h-2zM15 15h2v2h-2z" /></>,
   barcode: <path d="M4 4v12M7 4v12M9 4v12M12 4v12M15 4v12M16 4v12" />,
   line: <path d="M3 10h14" />,
+  draw: <path d="M4 15c2-6 4 2 6-3s3-6 6-4" />,
   up: <path d="M6 12l4-4 4 4" />,
   down: <path d="M6 8l4 4 4-4" />,
   trash: <path d="M5 6h10M8 6V4h4v2M6.5 6l.7 10h5.6l.7-10" />,

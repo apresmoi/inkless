@@ -265,3 +265,20 @@
   .inkless-console .side, .inkless-console .side.right { border: 0; border-top: 1px solid var(--line); overflow: visible; }
   .inkless-console .side-scroll { overflow: visible; }
 }
+
+/* Freehand drawing */
+.inkless-console .tool.on { border-color: var(--accent); color: var(--ink); box-shadow: inset 0 0 0 1px var(--accent); }
+.inkless-console .overlay.drawing { cursor: crosshair; touch-action: none; }
+.inkless-console .overlay .stroke { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+.inkless-console .overlay .stroke polyline { fill: none; stroke: #111; stroke-linecap: round; stroke-linejoin: round; }
+.inkless-console .overlay .marquee { position: absolute; border: 1px dashed var(--accent); background: rgba(255, 90, 31, 0.08); pointer-events: none; }
+
+/* Layout guides: grid over the label, margin box, alignment */
+.inkless-console .label-grid { position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background-image: linear-gradient(rgba(43, 89, 255, 0.28) 1px, transparent 1px), linear-gradient(90deg, rgba(43, 89, 255, 0.28) 1px, transparent 1px); }
+.inkless-console .margin-box { position: absolute; border: 1px dashed rgba(255, 90, 31, 0.8); pointer-events: none; }
+.inkless-console .hud-btn, .inkless-console .hud-select, .inkless-console .hud-field { font: 500 11px var(--mono); color: #fff; background: rgba(0, 0, 0, 0.35); border: 1px solid transparent; border-radius: 7px; padding: 4px 8px; }
+.inkless-console .hud-btn.on { border-color: var(--accent); color: #fff; }
+.inkless-console .hud-field { display: inline-flex; align-items: center; gap: 6px; }
+.inkless-console .hud-field input { width: 42px; font: inherit; color: #fff; background: transparent; border: 0; border-bottom: 1px solid rgba(255, 255, 255, 0.3); }
+.inkless-console .align { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }

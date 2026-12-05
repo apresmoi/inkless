@@ -52,7 +52,7 @@ describe("label designer", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Text" }), { target: { value: "BEANS" } });
     expect(layers().getByRole("option", { selected: true }).textContent).toContain("BEANS");
 
-    const x = () => Number((screen.getAllByRole("spinbutton")[0] as HTMLInputElement).value);
+    const x = () => Number((within(container.querySelector(".side.right") as HTMLElement).getAllByRole("spinbutton")[0] as HTMLInputElement).value);
     const before = x();
     const main = container.querySelector(".label-main")!;
     fireEvent.keyDown(main, { key: "ArrowRight", shiftKey: true });
@@ -76,9 +76,10 @@ describe("label designer", () => {
       window.dispatchEvent(new MouseEvent("pointerup"));
     });
     // the mat is 0 px wide in jsdom, so 1 px = 1 mm
-    expect(Number((screen.getAllByRole("spinbutton")[0] as HTMLInputElement).value)).toBeCloseTo(40);
+    const x = () => Number((within(container.querySelector(".side.right") as HTMLElement).getAllByRole("spinbutton")[0] as HTMLInputElement).value);
+    expect(x()).toBeCloseTo(40);
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-    expect(Number((screen.getAllByRole("spinbutton")[0] as HTMLInputElement).value)).toBeCloseTo(37);
+    expect(x()).toBeCloseTo(37);
   });
 
   it("switches printer and prints through the connection", async () => {

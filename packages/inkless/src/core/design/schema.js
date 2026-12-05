@@ -37,8 +37,9 @@
  * @typedef {BaseElement & { type: "shape", shape: "rect" | "ellipse" | "line", strokeMm?: number, fill?: boolean, radiusMm?: number }} ShapeElement
  * @typedef {BaseElement & { type: "qr", value: string }} QrElement
  * @typedef {BaseElement & { type: "barcode", value: string }} BarcodeElement  Code 128
- * @typedef {BaseElement & { type: "path", d: string, strokeMm?: number, fill?: boolean }} PathElement
+ * @typedef {BaseElement & { type: "path", d: string, strokeMm?: number, fill?: boolean, viewW?: number, viewH?: number }} PathElement
  *   d: SVG path data in millimetres relative to the element's x/y. Blueprint parts use it.
+ *   viewW/viewH: the size d was drawn at; when set, d stretches to the box (freehand drawings).
  * @typedef {TextElement | ImageElement | ShapeElement | QrElement | BarcodeElement | PathElement} Element
  *
  * @typedef {object} Page  One printed label.
@@ -55,6 +56,8 @@
  * @property {Page[]} pages
  * @property {object} [blueprint]  settings that produced the pages, see core/blueprint
  * @property {number} [density]  printer density override
+ * @property {{ gridMm?: number, showGrid?: boolean, snap?: boolean, marginMm?: number }} [guides]
+ *   editor aids only (grid over the label, snapping, margin box); printing ignores them
  */
 
 export const DOTS_PER_MM = 8;

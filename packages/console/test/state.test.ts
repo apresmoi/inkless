@@ -1,7 +1,8 @@
+import { normalizeDesign } from "inkless";
 import { describe, expect, it } from "vitest";
 import { EXAMPLE_DESIGN, type Design } from "inkless";
 import { historyReducer, startHistory } from "../src/state/history";
-import { addElement, moveLayer, newElement, pageSize, retarget, setLength, updateElement } from "../src/state/design";
+import { addElement, alignElements, elementsInRect, freehandElement, moveElements, moveLayer, newElement, pageSize, removeElements, retarget, setLength, snapTo, updateElement } from "../src/state/design";
 
 const withTitle = (design: Design, title: string) => ({ ...design, title });
 
@@ -75,5 +76,46 @@ describe("design edits", () => {
     const back = retarget(design, "pm290").design;
     expect(back.size.widthMm).toBe(48);
     expect(back.size.heightMm).toBe(16);
+  });
+});
+
+describe("multi-select, drawing and layout", () => {
+  const base = normalizeDesign({
+    version: 1, printer: "pm290", size: { widthMm: 48, heightMm: 30 },
+    pages: [{ id: "p", elements: [
+      { id: "a", type: "shape", shape: "rect", x: 5, y: 5, w: 10, h: 5 },
+      { id: "b", type: "shape", shape: "rect", x: 20, y: 10, w: 6, h: 6 },
+      { id: "c", type: "shape", shape: "rect", x: 40, y: 25, w: 4, h: 2 },
+    ] }],
+  });
+  const els = (d: typeof base) => Object.fromEntries(d.pages[0].elements.map((e) => [e.id, e]));
+
+  it("selects what a dragged box touches", () => {
+    expect(elementsInRect(base.pages[0].elements, { x: 0, y: 0, w: 21, h: 11 })).toEqual(["a", "b"]);
+  });
+
+  it("moves and deletes several elements at once", () => {
+    const moved = els(moveElements(base, 0, ["a", "b"], 1, -1));
+    expect([moved.a.x, moved.a.y, moved.b.x, moved.b.y, moved.c.x]).toEqual([6, 4, 21, 9, 40]);
+    expect(removeElements(base, 0, ["a", "c"]).pages[0].elements.map((e) => e.id)).toEqual(["b"]);
+  });
+
+  it("aligns one element to the margins and several to each other", () => {
+    const label = { w: 48, h: 30 };
+    expect(els(alignElements(base, 0, ["a"], "right", label, 2)).a.x).toBe(36);
+    const together = els(alignElements(base, 0, ["a", "b"], "bottom", label));
+    expect([together.a.y + together.a.h, together.b.y + together.b.h]).toEqual([16, 16]);
+    expect(els(alignElements(base, 0, ["b"], "center", label)).b.x).toBe(21);
+  });
+
+  it("turns a freehand stroke into a path that stretches with its box", () => {
+    const el = freehandElement([{ x: 10, y: 10 }, { x: 12, y: 11 }, { x: 14, y: 10 }, { x: 14.1, y: 10 }], 0.5)!;
+    expect(el.type).toBe("path");
+    expect([el.x, el.y, el.w, el.h]).toEqual([10, 10, 4, 1]);
+    expect(el.type === "path" && [el.viewW, el.viewH, el.strokeMm]).toEqual([4, 1, 0.5]);
+    expect(el.type === "path" && el.d.startsWith("M0 0")).toBe(true);
+    const dot = freehandElement([{ x: 3, y: 3 }], 0.5)!;
+    expect([dot.w, dot.h]).toEqual([0.5, 0.5]);
+    expect(snapTo(3.26, 0.5)).toBe(3.5);
   });
 });

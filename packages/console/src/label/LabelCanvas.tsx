@@ -5,7 +5,8 @@ import { DOTS_PER_MM, type Design, type Element, type PrinterId, type RenderedPa
 import { useElementSize, useRenderedPage } from "../hooks";
 import { Bits, gridSize } from "../ui/Bits";
 import { Icon } from "../ui/controls";
-import { PRINTER_NAMES, pageSize, retarget, updateElement, type Size } from "../state/design";
+import { PRINTER_NAMES, elementsInRect, freehandElement, moveElements, pageSize, retarget, snapTo, updateElement, type Size } from "../state/design";
+import type { Guides } from "inkless";
 
 export type Mark = { id: string; text: string };
 
@@ -14,15 +15,16 @@ const CARDS_SPACE = 150;
 const round = (v: number) => Math.round(v * 10) / 10;
 
 type Handle = "nw" | "ne" | "sw" | "se";
-type Drag = { mode: "move" | "rotate" | Handle; id: string; from: Design; el: Element; start: { x: number; y: number }; moved: boolean };
+type Drag = { mode: "move" | "rotate" | Handle; id: string; ids: string[]; from: Design; el: Element; start: { x: number; y: number }; moved: boolean };
+type Box = { x: number; y: number; w: number; h: number };
 
 export function LabelCanvas({
-  design, pageIndex, selection, onSelect, preview, commit, marks, canUndo, canRedo, onUndo, onRedo, onSwitchPrinter,
+  design, pageIndex, selection, onSelect, preview, commit, marks, canUndo, canRedo, onUndo, onRedo, onSwitchPrinter, pen, onDraw, onGuides,
 }: {
   design: Design;
   pageIndex: number;
-  selection: string | null;
-  onSelect: (id: string | null) => void;
+  selection: string[];
+  onSelect: (ids: string[]) => void;
   preview: (design: Design) => void;
   commit: (from: Design) => void;
   marks: Mark[];
@@ -31,7 +33,16 @@ export function LabelCanvas({
   onUndo: () => void;
   onRedo: () => void;
   onSwitchPrinter: (printer: PrinterId) => void;
+  /** pen width in mm while the Draw tool is on */
+  pen: number | null;
+  onDraw: (el: Element) => void;
+  onGuides: (guides: Guides) => void;
 }) {
+  const guides = design.guides ?? {};
+  const gridMm = guides.gridMm ?? 1;
+  const snap = guides.snap ? gridMm : undefined;
+  const [stroke, setStroke] = useState<{ x: number; y: number }[] | null>(null);
+  const [marquee, setMarquee] = useState<Box | null>(null);
   const matRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const mat = useElementSize(matRef);
@@ -57,12 +68,30 @@ export function LabelCanvas({
     if (event.button) return; // left button or touch only
     event.stopPropagation();
     event.preventDefault();
-    onSelect(el.id);
-    const state: Drag = { mode, id: el.id, from: design, el, start: toMm(event), moved: false };
+    const additive = event.shiftKey || event.metaKey || event.ctrlKey;
+    if (mode === "move" && additive) {
+      onSelect(selection.includes(el.id) ? selection.filter((id) => id !== el.id) : [...selection, el.id]);
+      return;
+    }
+    // Dragging one of several selected elements moves them all.
+    const ids = mode === "move" && selection.includes(el.id) ? selection : [el.id];
+    if (!selection.includes(el.id) || mode !== "move") onSelect(ids);
+    const state: Drag = { mode, id: el.id, ids, from: design, el, start: toMm(event), moved: false };
     setDrag(state);
     const move = (e: PointerEvent) => {
       state.moved = true;
-      preview(updateElement(state.from, pageIndex, el.id, dragPatch(state, toMm(e), e.shiftKey)));
+      const p = toMm(e);
+      if (state.ids.length > 1) {
+        const dx = snap ? snapTo(el.x + p.x - state.start.x, snap) - el.x : p.x - state.start.x;
+        const dy = snap ? snapTo(el.y + p.y - state.start.y, snap) - el.y : p.y - state.start.y;
+        preview(moveElements(state.from, pageIndex, state.ids, dx, dy));
+        return;
+      }
+      const patch = dragPatch(state, p, e.shiftKey);
+      if (snap && state.mode !== "rotate") {
+        for (const key of ["x", "y", "w", "h"] as const) if (patch[key] !== undefined) patch[key] = round(snapTo(patch[key]!, snap));
+      }
+      preview(updateElement(state.from, pageIndex, el.id, patch));
     };
     const up = () => {
       window.removeEventListener("pointermove", move);
@@ -74,10 +103,53 @@ export function LabelCanvas({
     window.addEventListener("pointerup", up);
   }
 
+  /** Drag on empty space draws a box; everything it touches gets selected. */
+  function startMarquee(event: ReactPointerEvent) {
+    if (event.button || !overlayRef.current) return;
+    const keep = event.shiftKey || event.metaKey || event.ctrlKey ? selection : [];
+    const start = toMm(event);
+    let box: Box | null = null;
+    const move = (e: PointerEvent) => {
+      const p = toMm(e);
+      box = { x: Math.min(start.x, p.x), y: Math.min(start.y, p.y), w: Math.abs(p.x - start.x), h: Math.abs(p.y - start.y) };
+      setMarquee(box);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      setMarquee(null);
+      const hit = box && box.w + box.h > 0.5 ? elementsInRect(page.elements, box) : [];
+      onSelect([...new Set([...keep, ...hit])]);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  }
+
+  function startStroke(event: ReactPointerEvent) {
+    if (pen === null || event.button) return;
+    event.stopPropagation();
+    event.preventDefault();
+    const points = [toMm(event)];
+    setStroke(points);
+    const move = (e: PointerEvent) => {
+      points.push(toMm(e));
+      setStroke([...points]);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      setStroke(null);
+      const el = freehandElement(points, pen);
+      if (el) onDraw(el);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  }
+
   const dots = `${Math.round(size.w * DOTS_PER_MM)} dots`;
   return (
     <div className="mat-wrap">
-      <div className="mat" ref={matRef} onPointerDown={() => onSelect(null)} data-testid="mat">
+      <div className="mat" ref={matRef} onPointerDown={startMarquee} data-testid="mat">
         <div
           className="stage grid"
           style={{
@@ -89,15 +161,28 @@ export function LabelCanvas({
         >
           <div className="paper label" style={{ left, top, width: paper.w, height: paper.h }}>
             {rendered && rendered.width === Math.round(size.w * DOTS_PER_MM) && rendered.height === Math.round(size.h * DOTS_PER_MM) && <Bits page={rendered} pxPerMm={scale} />}
+            {guides.showGrid && <div className="label-grid" style={{ backgroundSize: `${gridMm * scale}px ${gridMm * scale}px` }} />}
+            {!!guides.marginMm && (
+              <div className="margin-box" style={{ inset: guides.marginMm * scale }} />
+            )}
             <span className="dim above">{size.w} mm · {dots}</span>
             <span className="dim beside">{size.h} mm</span>
-            <div className="overlay" ref={overlayRef}>
-              {page.elements.map((el) => (
+            <div className={`overlay${pen !== null ? " drawing" : ""}`} ref={overlayRef} onPointerDown={startStroke}>
+              {stroke && pen !== null && (
+                <svg className="stroke" width={paper.w} height={paper.h} aria-hidden="true">
+                  <polyline points={stroke.map((p) => `${p.x * scale},${p.y * scale}`).join(" ")} strokeWidth={Math.max(1, pen * scale)} />
+                </svg>
+              )}
+              {marquee && (
+                <div className="marquee" style={{ left: marquee.x * scale, top: marquee.y * scale, width: marquee.w * scale, height: marquee.h * scale }} />
+              )}
+              {pen === null && page.elements.map((el) => (
                 <ElementBox
                   key={el.id}
                   el={el}
                   scale={scale}
-                  selected={el.id === selection}
+                  selected={selection.includes(el.id)}
+                  single={selection.length === 1}
                   doing={drag?.id === el.id ? drag.mode : null}
                   mark={marks.find((m) => m.id === el.id)?.text}
                   onPointerDown={startDrag}
@@ -108,7 +193,14 @@ export function LabelCanvas({
         </div>
       </div>
       <div className="mat-hud">
-        <span>1 mm grid</span>
+        <button type="button" className={`hud-btn${guides.showGrid ? " on" : ""}`} aria-pressed={!!guides.showGrid} onClick={() => onGuides({ showGrid: !guides.showGrid })}>Grid</button>
+        <select className="hud-select" aria-label="Grid size" value={gridMm} onChange={(e) => onGuides({ gridMm: Number(e.target.value) })}>
+          {[0.5, 1, 2, 5, 10].map((mm) => <option key={mm} value={mm}>{mm} mm</option>)}
+        </select>
+        <button type="button" className={`hud-btn${guides.snap ? " on" : ""}`} aria-pressed={!!guides.snap} onClick={() => onGuides({ snap: !guides.snap })}>Snap</button>
+        <label className="hud-field">Margin
+          <input type="number" min={0} max={10} step={0.5} value={guides.marginMm ?? 0} onChange={(e) => onGuides({ marginMm: Math.max(0, Number(e.target.value) || 0) })} /> mm
+        </label>
         <button type="button" className="icon-btn" aria-label="Undo" disabled={!canUndo} onClick={onUndo}><Icon name="undo" /></button>
         <button type="button" className="icon-btn" aria-label="Redo" disabled={!canRedo} onClick={onRedo}><Icon name="redo" /></button>
         {error && <span className="warn">{error}</span>}
@@ -161,11 +253,12 @@ const MIN_HIT = 10;
 const DOING: Record<Drag["mode"], string> = { move: "moving", rotate: "rotating", nw: "resizing", ne: "resizing", sw: "resizing", se: "resizing" };
 
 function ElementBox({
-  el, scale, selected, doing, mark, onPointerDown,
+  el, scale, selected, single, doing, mark, onPointerDown,
 }: {
   el: Element;
   scale: number;
   selected: boolean;
+  single: boolean;
   doing: Drag["mode"] | null;
   mark?: string;
   onPointerDown: (event: ReactPointerEvent, el: Element, mode: Drag["mode"]) => void;
@@ -187,10 +280,10 @@ function ElementBox({
       data-id={el.id}
       onPointerDown={(event) => onPointerDown(event, el, "move")}
     >
-      {selected && (["nw", "ne", "sw", "se"] as const).map((handle) => (
+      {selected && single && (["nw", "ne", "sw", "se"] as const).map((handle) => (
         <i key={handle} className={`handle ${handle}`} onPointerDown={(event) => onPointerDown(event, el, handle)} />
       ))}
-      {selected && <i className="handle rotate" title="Rotate" onPointerDown={(event) => onPointerDown(event, el, "rotate")} />}
+      {selected && single && <i className="handle rotate" title="Rotate" onPointerDown={(event) => onPointerDown(event, el, "rotate")} />}
       {doing && <span className="tag-note you">You · {DOING[doing]}</span>}
       {mark && !doing && <span className="tag-note agent">{mark}</span>}
     </div>

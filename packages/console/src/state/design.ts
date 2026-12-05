@@ -30,8 +30,46 @@ export const updateElement = (design: Design, pageIndex: number, id: string, pat
 
 export const addElement = (design: Design, pageIndex: number, el: Element) => mapElements(design, pageIndex, (els) => [...els, el]);
 
-export const removeElement = (design: Design, pageIndex: number, id: string) =>
-  mapElements(design, pageIndex, (els) => els.filter((el) => el.id !== id));
+export const removeElement = (design: Design, pageIndex: number, id: string) => removeElements(design, pageIndex, [id]);
+
+export const removeElements = (design: Design, pageIndex: number, ids: string[]) =>
+  mapElements(design, pageIndex, (els) => els.filter((el) => !ids.includes(el.id)));
+
+export const moveElements = (design: Design, pageIndex: number, ids: string[], dx: number, dy: number) =>
+  mapElements(design, pageIndex, (els) => els.map((el) => (ids.includes(el.id) ? ({ ...el, x: round(el.x + dx), y: round(el.y + dy) } as Element) : el)));
+
+export type Edge = "left" | "center" | "right" | "top" | "middle" | "bottom";
+
+/**
+ * Line up elements. One element lines up with the label's margin box; several
+ * line up with the box around all of them.
+ */
+export function alignElements(design: Design, pageIndex: number, ids: string[], edge: Edge, label: Size, marginMm = 0): Design {
+  const els = design.pages[pageIndex].elements.filter((el) => ids.includes(el.id));
+  if (!els.length) return design;
+  const box = els.length === 1
+    ? { x: marginMm, y: marginMm, r: label.w - marginMm, b: label.h - marginMm }
+    : { x: Math.min(...els.map((e) => e.x)), y: Math.min(...els.map((e) => e.y)), r: Math.max(...els.map((e) => e.x + e.w)), b: Math.max(...els.map((e) => e.y + e.h)) };
+  const place = (el: Element): Partial<Element> => {
+    switch (edge) {
+      case "left": return { x: round(box.x) };
+      case "center": return { x: round((box.x + box.r - el.w) / 2) };
+      case "right": return { x: round(box.r - el.w) };
+      case "top": return { y: round(box.y) };
+      case "middle": return { y: round((box.y + box.b - el.h) / 2) };
+      case "bottom": return { y: round(box.b - el.h) };
+    }
+  };
+  return mapElements(design, pageIndex, (all) => all.map((el) => (ids.includes(el.id) ? ({ ...el, ...place(el) } as Element) : el)));
+}
+
+/** Round to the grid when snapping is on. */
+export const snapTo = (value: number, gridMm: number | undefined) => (gridMm ? Math.round(value / gridMm) * gridMm : value);
+
+/** Elements whose box touches a rectangle (mm), for drag-to-select. */
+export function elementsInRect(els: Element[], r: { x: number; y: number; w: number; h: number }): string[] {
+  return els.filter((el) => el.x <= r.x + r.w && el.x + el.w >= r.x && el.y <= r.y + r.h && el.y + Math.max(el.h, 0.1) >= r.y).map((el) => el.id);
+}
 
 /** step +1 brings the element one layer up (drawn later), -1 one layer down. */
 export function moveLayer(design: Design, pageIndex: number, id: string, step: 1 | -1) {
@@ -110,7 +148,7 @@ export function retarget(design: Design, printer: PrinterId): { design: Design; 
       if ((next.type === "shape" || next.type === "path") && next.strokeMm) next.strokeMm = Math.max(0.15, round(next.strokeMm * s, 0.05));
       if (s < 1 && next.type === "qr" && next.w < 10) notes.add("QR gets small and may not scan");
       if (s < 1 && next.type === "text" && (next.sizePt ? next.sizePt < 6 : next.h < 2.5)) notes.add("Small text gets hard to read");
-      if (s !== 1 && next.type === "path") notes.add("Pieces change size");
+      if (s !== 1 && next.type === "path" && !next.viewW) notes.add("Pieces change size");
       return next;
     });
     return { ...page, heightMm: printer === "pm290" ? to.h : undefined, elements };
@@ -125,6 +163,28 @@ export function retarget(design: Design, printer: PrinterId): { design: Design; 
   return { design: next, notes: [...notes] };
 }
 
+/**
+ * A freehand stroke as a path element. Points are mm on the label; the curve
+ * runs through the midpoints between samples so a shaky hand reads smooth.
+ */
+export function freehandElement(points: { x: number; y: number }[], strokeMm: number): Element | null {
+  const kept = points.filter((p, i) => i === 0 || Math.hypot(p.x - points[i - 1].x, p.y - points[i - 1].y) >= 0.25);
+  if (!kept.length) return null;
+  const minX = Math.min(...kept.map((p) => p.x));
+  const minY = Math.min(...kept.map((p) => p.y));
+  const w = Math.max(0.5, Math.max(...kept.map((p) => p.x)) - minX);
+  const h = Math.max(0.5, Math.max(...kept.map((p) => p.y)) - minY);
+  const f = (v: number) => Number(v.toFixed(2));
+  const pts = kept.map((p) => ({ x: f(p.x - minX), y: f(p.y - minY) }));
+  let d = `M${pts[0].x} ${pts[0].y}`;
+  if (pts.length === 1) d += `L${f(pts[0].x + 0.01)} ${pts[0].y}`; // a tap leaves a dot
+  for (let i = 1; i < pts.length - 1; i++) {
+    d += `Q${pts[i].x} ${pts[i].y} ${f((pts[i].x + pts[i + 1].x) / 2)} ${f((pts[i].y + pts[i + 1].y) / 2)}`;
+  }
+  if (pts.length > 1) d += `L${pts.at(-1)!.x} ${pts.at(-1)!.y}`;
+  return { id: newId("draw"), type: "path", x: f(minX), y: f(minY), w: f(w), h: f(h), viewW: f(w), viewH: f(h), d, strokeMm };
+}
+
 export function elementName(el: Element): string {
   switch (el.type) {
     case "text": return el.text.split("\n").filter(Boolean).join(" ").trim() || "Empty text";
@@ -132,7 +192,7 @@ export function elementName(el: Element): string {
     case "shape": return { rect: "Rectangle", ellipse: "Ellipse", line: "Line" }[el.shape];
     case "qr": return `QR · ${el.value}`;
     case "barcode": return `Barcode · ${el.value}`;
-    case "path": return "Piece";
+    case "path": return el.viewW ? "Drawing" : "Piece";
   }
 }
 

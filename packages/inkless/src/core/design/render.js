@@ -129,7 +129,11 @@ function drawPath(el, kit, w, h) {
   const ctx = drawing(kit, local.lw, local.lh);
   ctx.translate(local.pad, local.pad);
   ctx.scale(DOTS_PER_MM, DOTS_PER_MM);
-  ctx.lineWidth = stroke;
+  // Freehand drawings stretch with their box; the pen keeps its width.
+  const sx = el.viewW ? w / DOTS_PER_MM / el.viewW : 1;
+  const sy = el.viewH ? h / DOTS_PER_MM / el.viewH : 1;
+  ctx.scale(sx, sy);
+  ctx.lineWidth = stroke / Math.sqrt(sx * sy);
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
   const path = new PathClass(el.d);

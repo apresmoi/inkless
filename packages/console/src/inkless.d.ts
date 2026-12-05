@@ -24,7 +24,8 @@ declare module "inkless" {
   export type ShapeElement = Base & { type: "shape"; shape: "rect" | "ellipse" | "line"; strokeMm?: number; fill?: boolean; radiusMm?: number };
   export type QrElement = Base & { type: "qr"; value: string };
   export type BarcodeElement = Base & { type: "barcode"; value: string };
-  export type PathElement = Base & { type: "path"; d: string; strokeMm?: number; fill?: boolean };
+  export type PathElement = Base & { type: "path"; d: string; strokeMm?: number; fill?: boolean; viewW?: number; viewH?: number };
+  export type Guides = { gridMm?: number; showGrid?: boolean; snap?: boolean; marginMm?: number };
   export type Element = TextElement | ImageElement | ShapeElement | QrElement | BarcodeElement | PathElement;
 
   export type Page = { id: string; name?: string; heightMm?: number; elements: Element[] };
@@ -32,6 +33,7 @@ declare module "inkless" {
     version: 1;
     title?: string;
     printer: PrinterId;
+    guides?: Guides;
     size: { widthMm: number; heightMm: number };
     pages: Page[];
     blueprint?: object;

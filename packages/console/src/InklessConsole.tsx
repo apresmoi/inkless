@@ -38,7 +38,7 @@ export function InklessConsole({ connection, initialTool = "label", initialDesig
   const [tool, setTool] = useState<Tool>(initialTool);
   const [visited, setVisited] = useState<Set<Tool>>(() => new Set([initialTool]));
   const [history, dispatch] = useReducer(historyReducer, initialDesign ?? EXAMPLE_DESIGN, (d) => startHistory(normalizeDesign(d)));
-  const [selection, setSelection] = useState<string | null>(null);
+  const [selection, setSelection] = useState<string[]>([]);
   const [pageIndex, setPageIndex] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const [marks, setMarks] = useState<Mark[]>([]);
@@ -82,14 +82,14 @@ export function InklessConsole({ connection, initialTool = "label", initialDesig
   function addToLabel(el: Element) {
     const fitted = fitElement(el, pageSize(design, design.pages[page]));
     set(addElement(design, page, fitted));
-    setSelection(fitted.id);
+    setSelection([fitted.id]);
     switchTool("label");
   }
 
   function openLabels(next: Design) {
     set(next);
     setPageIndex(0);
-    setSelection(null);
+    setSelection([]);
     switchTool("label");
   }
 
