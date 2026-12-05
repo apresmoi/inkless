@@ -1,4 +1,4 @@
-# pm290
+# inkless
 
 Print images, text, and glyphcss artwork on a PM290 / Labelnize / TYPONOS thermal sticker printer (**384 dots, 48 mm** on 54 mm stock) or on an HP6-C label maker (**36 x 12 mm** labels on 12 mm tape).
 
@@ -11,8 +11,8 @@ Print images, text, and glyphcss artwork on a PM290 / Labelnize / TYPONOS therma
 Pair PM290 in Mac Bluetooth settings, turn it on, and close the phone's printer app. Install Apple's command-line developer tools before building. Allow the background helper's Bluetooth permission when prompted; rebuilding its signature can prompt again.
 
 ```sh
-git clone https://github.com/apresmoi/pm290.git
-cd pm290
+git clone https://github.com/apresmoi/inkless.git
+cd inkless
 make
 ./pm290 print test/fixtures/labelnize/card.png --dry
 ./pm290 spp
@@ -33,23 +33,23 @@ HP6-C speaks a framed binary protocol over the same Classic SPP transport, so on
 ## Website
 
 ```sh
-git clone https://github.com/apresmoi/pm290.git
-cd pm290/site
+git clone https://github.com/apresmoi/inkless.git
+cd inkless/site
 npm ci
 npm run dev
 ```
 
-Open the local URL with `/pm290/` appended. Load an image or render artwork, adjust the one-bit paper preview, then save a PNG or connect and print. Browser printing requires Web Serial with Bluetooth RFCOMM support, a paired printer, and HTTPS (localhost also works). Chrome's [Serial over Bluetooth documentation](https://developer.chrome.com/blog/serial-over-bluetooth) describes device support.
+Open the local URL with `/inkless/` appended. Load an image or render artwork, adjust the one-bit paper preview, then save a PNG or connect and print. Browser printing requires Web Serial with Bluetooth RFCOMM support, a paired printer, and HTTPS (localhost also works). Chrome's [Serial over Bluetooth documentation](https://developer.chrome.com/blog/serial-over-bluetooth) describes device support.
 
 In **Scene** mode, combine shapes, WordArt, and local OBJ, GLB, glTF, or STL models under one camera. Select each object to change its position, rotation, and scale; text also supports extrusion profiles and warps. Include companion `.bin` files when importing glTF. Drag the paper to orbit and scroll to zoom.
 
-The static site is configured for `https://apresmoi.github.io/pm290/`. The Pages workflow builds and validates the `/pm290/` artifact before uploading it. The deployment is configured locally; publishing remains a separate action. There is no server, account, or upload step in the print pipeline. Google font loading uses Fontsource's public CDN.
+The static site is configured for `https://apresmoi.github.io/inkless/`. The Pages workflow builds and validates the `/inkless/` artifact before uploading it. The deployment is configured locally; publishing remains a separate action. There is no server, account, or upload step in the print pipeline. Google font loading uses Fontsource's public CDN.
 
 ## Verification
 
 ```sh
-git clone https://github.com/apresmoi/pm290.git
-cd pm290
+git clone https://github.com/apresmoi/inkless.git
+cd inkless
 make check
 cd site
 npm ci

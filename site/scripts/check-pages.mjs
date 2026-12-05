@@ -4,7 +4,7 @@ import { extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const origin = "https://apresmoi.github.io";
-const base = "/pm290/";
+const base = "/inkless/";
 const root = resolve(fileURLToPath(new URL("../dist", import.meta.url)));
 const failures = [];
 

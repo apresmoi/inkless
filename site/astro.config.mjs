@@ -5,12 +5,12 @@ import react from "@astrojs/react";
 
 export default defineConfig({
   site: "https://apresmoi.github.io",
-  base: "/pm290",
+  base: "/inkless",
   devToolbar: { enabled: false },
   integrations: [
     react(),
     starlight({
-      title: "pm290",
+      title: "inkless",
       description:
         "Talk to a PM290 / Labelnize / TYPONOS Bluetooth thermal sticker printer without the vendor app — reverse-engineered protocol, a Swift CLI, and an in-browser printer.",
       components: {
@@ -19,7 +19,7 @@ export default defineConfig({
         SiteTitle: "./src/components/SiteTitle.astro",
       },
       social: [
-        { icon: "github", label: "GitHub", href: "https://github.com/apresmoi/pm290" },
+        { icon: "github", label: "GitHub", href: "https://github.com/apresmoi/inkless" },
       ],
       customCss: ["./src/styles/custom.css"],
       sidebar: [

@@ -98,7 +98,7 @@ Retained findings: `RESEARCH.md`.
 ## Website and checks
 
 Use published glyphcss packages, never imports from the parent checkout.
-The Astro site uses `/pm290/` as its GitHub Pages base. Internal links must
+The Astro site uses `/inkless/` as its GitHub Pages base. Internal links must
 use `withBase`. The local build and Pages artifact checker must pass.
 
 `make check` verifies native lifecycle, raster output and captured parity

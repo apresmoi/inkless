@@ -49,7 +49,7 @@ const topLinks = [
   <div class="header-spacer print:hidden">
     <a
       class="github-social github-social--compact"
-      href="https://github.com/apresmoi/pm290"
+      href="https://github.com/apresmoi/inkless"
       target="_blank"
       rel="noopener noreferrer"
       aria-label="View pm290 on GitHub"
@@ -68,7 +68,7 @@ const topLinks = [
 {fetchLiveStars && <script>
   async function fetchStars() {
     try {
-      const res = await fetch("https://api.github.com/repos/apresmoi/pm290");
+      const res = await fetch("https://api.github.com/repos/apresmoi/inkless");
       if (!res.ok) return;
       const json = await res.json();
       if (typeof json?.stargazers_count === "number") {
