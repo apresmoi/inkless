@@ -1,8 +1,10 @@
 import ts from "typescript";
+import { base } from "../site.config.mjs";
 
 // A successful HTML response does not prove that a client-only island can load.
 // Follow the URLs emitted by the running server, including optimized dependencies.
-const pageURL = new URL(process.argv[2] ?? "http://127.0.0.1:4325/inkless/");
+// Default: a tool page, since the console is the site's client island.
+const pageURL = new URL(process.argv[2] ?? `http://127.0.0.1:4325${base.replace(/\/$/, "")}/label/`);
 const queue = [];
 const visited = new Set();
 const failures = [];

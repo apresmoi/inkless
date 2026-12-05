@@ -1,0 +1,48 @@
+---
+title: Console and agents
+description: Let Claude Code or Codex draft a label, edit it together, and print only when you approve.
+---
+
+import { withBase } from "../../../lib/base.js";
+
+`inkless console` opens the same console as this website, on your computer. It adds a chat panel and a link to your coding agent. Prints go through your computer's Bluetooth.
+
+## Set up the agent
+
+```sh
+npx inkless skill install                 # Claude Code and Codex
+npx inkless skill install --agent claude  # or just one
+```
+
+The skill teaches the agent to preview, design, show, wait and print.
+
+## The loop
+
+1. **Show.** The agent writes a design and runs `inkless console show design.json`. The console opens in your browser with the draft.
+2. **Edit.** You move, resize and retype things. You can chat with the agent in the panel.
+3. **Wait.** The agent runs `inkless console wait`. It sees your edits and messages as they happen and can answer or change the design.
+4. **Approve.** You click **Approve & print**. Nothing prints before that.
+5. **Done.** The computer prints it and the agent gets the final design.
+
+## Commands for agents
+
+| Command | What it does |
+| --- | --- |
+| `inkless console show <design.json\|image\|text>` | Push a design; starts the console if needed |
+| `inkless console say "<text>"` | Post a chat message |
+| `inkless console wait [--until approved\|any] [--timeout 600]` | Block until you approve, or until anything changes; prints JSON |
+| `inkless console get [--out design.json]` | The current design |
+| `inkless console stop` | Stop the console |
+
+`wait` prints `{ event, rev, status, design, messages }`. Status moves from `editing` to `approved`, then `printing`, then `printed` or `error`.
+
+## Run it yourself
+
+```sh
+npx inkless console                # opens http://127.0.0.1:4380
+npx inkless console label.json --printer hp6
+```
+
+`--port` picks another port and `--no-open` skips opening the browser. The running console is recorded in `~/.inkless/console.json`.
+
+The HTTP API behind it is in the <a href={withBase("/reference/cli/")}>CLI reference</a>.

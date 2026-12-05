@@ -1,0 +1,262 @@
+// The inkless console: label designer, image studio and blueprints over one
+// connection (the CLI's agent server or Web Serial in the browser).
+import { lazy, Suspense, useEffect, useReducer, useRef, useState } from "react";
+import { EXAMPLE_DESIGN, normalizeDesign, renderDesign, type Design, type Element, type PrinterId } from "inkless";
+import type { Connection, ConnectionState } from "./connection";
+import { errorText } from "./connections/store";
+import { useConnectionState } from "./hooks";
+import { browserKit, savePng } from "./kit";
+import { historyReducer, startHistory, type History, type HistoryAction } from "./state/history";
+import { PRINTER_NAMES, addElement, fitElement, pageSize, retarget } from "./state/design";
+import { LabelDesigner } from "./label/LabelDesigner";
+import type { Mark } from "./label/LabelCanvas";
+import { ImageStudio } from "./image/ImageStudio";
+import { AgentPanel } from "./ui/AgentPanel";
+import { PrintBar } from "./ui/PrintBar";
+import { Logo } from "./ui/controls";
+
+export type Tool = "label" | "image" | "blueprint";
+// three.js only loads when someone opens the blueprint tool.
+const BlueprintTool = lazy(() => import("./blueprint/BlueprintTool").then((m) => ({ default: m.BlueprintTool })));
+
+const TOOLS: { id: Tool; label: string }[] = [
+  { id: "label", label: "Label" },
+  { id: "image", label: "Image" },
+  { id: "blueprint", label: "Blueprint" },
+];
+
+export type ConsoleProps = {
+  connection: Connection;
+  initialTool?: Tool;
+  initialDesign?: Design;
+  showAgentPanel?: boolean;
+  onToolChange?: (tool: Tool) => void;
+};
+
+export function InklessConsole({ connection, initialTool = "label", initialDesign, showAgentPanel = false, onToolChange }: ConsoleProps) {
+  const state = useConnectionState(connection);
+  const [tool, setTool] = useState<Tool>(initialTool);
+  const [visited, setVisited] = useState<Set<Tool>>(() => new Set([initialTool]));
+  const [history, dispatch] = useReducer(historyReducer, initialDesign ?? EXAMPLE_DESIGN, (d) => startHistory(normalizeDesign(d)));
+  const [selection, setSelection] = useState<string | null>(null);
+  const [pageIndex, setPageIndex] = useState(0);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [marks, setMarks] = useState<Mark[]>([]);
+  const design = history.present;
+  const page = Math.min(pageIndex, design.pages.length - 1);
+  const agentName = state.session?.agentName || "Agent";
+
+  const flush = useAgentSync(connection, history, dispatch, (remote) => {
+    setMarks(changedElements(history.present, remote).map(({ id, added }) => ({ id, text: `${agentName} · ${added ? "added" : "changed"}` })));
+  });
+
+  useEffect(() => {
+    if (!marks.length) return;
+    const timer = setTimeout(() => setMarks([]), 5000);
+    return () => clearTimeout(timer);
+  }, [marks]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 6000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  function switchTool(next: Tool) {
+    setTool(next);
+    setVisited((seen) => new Set(seen).add(next));
+    onToolChange?.(next);
+  }
+
+  /** Errors also land in the connection state; the notice covers the rest. */
+  const attempt = (work: () => Promise<unknown>) => work().catch((error) => setNotice(errorText(error)));
+  const print = (target: Design) => attempt(() => connection.print(target));
+  const save = (target: Design) =>
+    attempt(async () => {
+      const pages = await renderDesign(target, browserKit);
+      const name = (target.title || "inkless").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "inkless";
+      pages.forEach((p, i) => savePng(p, pages.length > 1 ? `${name}-${i + 1}` : name));
+    });
+  const set = (next: Design) => dispatch({ type: "set", design: next });
+
+  function addToLabel(el: Element) {
+    const fitted = fitElement(el, pageSize(design, design.pages[page]));
+    set(addElement(design, page, fitted));
+    setSelection(fitted.id);
+    switchTool("label");
+  }
+
+  function openLabels(next: Design) {
+    set(next);
+    setPageIndex(0);
+    setSelection(null);
+    switchTool("label");
+  }
+
+  const footer = showAgentPanel ? (
+    <AgentPanel
+      state={state}
+      onSend={(text) => connection.sendMessage?.(text) ?? Promise.resolve()}
+      onApprove={() => attempt(async () => { await flush(); await connection.approve?.({ print: true }); })}
+      onSave={() => save(design)}
+    />
+  ) : (
+    <PrintBar state={state} onPrint={() => print(design)} onSave={() => save(design)} />
+  );
+
+  return (
+    <div className="inkless-console" data-tool={tool}>
+      <TopBar
+        tool={tool}
+        onTool={switchTool}
+        state={state}
+        design={design}
+        showLive={showAgentPanel}
+        onPrinter={(printer) => set(retarget(design, printer).design)}
+        onConnect={() => attempt(() => connection.connect(design.printer))}
+      />
+      {visited.has("label") && (
+        <div className="tool-pane" hidden={tool !== "label"}>
+          <LabelDesigner
+            history={history}
+            dispatch={dispatch}
+            pageIndex={page}
+            setPageIndex={setPageIndex}
+            selection={selection}
+            setSelection={setSelection}
+            marks={marks}
+            footer={footer}
+          />
+        </div>
+      )}
+      {visited.has("image") && (
+        <div className="tool-pane" hidden={tool !== "image"}>
+          <ImageStudio printer={design.printer} state={state} onUse={addToLabel} onPrint={print} onSave={save} />
+        </div>
+      )}
+      {visited.has("blueprint") && (
+        <div className="tool-pane" hidden={tool !== "blueprint"}>
+          <Suspense fallback={null}>
+            <BlueprintTool printer={design.printer} state={state} onPrint={print} onSave={save} onEdit={openLabels} />
+          </Suspense>
+        </div>
+      )}
+      {notice && <div className="toast" role="alert" onClick={() => setNotice(null)}>{notice}</div>}
+    </div>
+  );
+}
+
+function TopBar({
+  tool, onTool, state, design, showLive, onPrinter, onConnect,
+}: {
+  tool: Tool;
+  onTool: (tool: Tool) => void;
+  state: ConnectionState;
+  design: Design;
+  showLive: boolean;
+  onPrinter: (printer: PrinterId) => void;
+  onConnect: () => void;
+}) {
+  const { status, message } = state.printer;
+  const session = state.session;
+  const length = design.printer === "pm290" ? ` · ${design.size.heightMm} mm long` : "";
+  const statusText = {
+    disconnected: state.kind === "agent" ? "Check printer" : "Connect",
+    connecting: "Connecting…",
+    connected: "Ready",
+    printing: "Printing…",
+    error: "Try again",
+  }[status];
+  return (
+    <header className="topbar">
+      <Logo />
+      <nav className="tabs" role="tablist">
+        {TOOLS.map((t) => (
+          <button key={t.id} type="button" role="tab" aria-selected={tool === t.id} className={`tab${tool === t.id ? " on" : ""}`} onClick={() => onTool(t.id)}>
+            {t.label}
+          </button>
+        ))}
+      </nav>
+      <div className="spacer" />
+      {showLive && (
+        <div className={`live${session?.live ? "" : " off"}`}>
+          <b />
+          {session?.live ? `Live with ${session.agentName || "your agent"}` : "Waiting for the console server"}
+        </div>
+      )}
+      <label className="printer">
+        <select aria-label="Printer" value={design.printer} onChange={(event) => onPrinter(event.target.value as PrinterId)}>
+          <option value="pm290">{PRINTER_NAMES.pm290} · 48 mm roll{length}</option>
+          <option value="hp6">{PRINTER_NAMES.hp6} · 36×12 mm labels</option>
+        </select>
+      </label>
+      {state.canPrint && (
+        <button type="button" className={`link-status ${status}`} title={message} onClick={onConnect} disabled={status === "connecting" || status === "printing"}>
+          <b />
+          {statusText}
+        </button>
+      )}
+    </header>
+  );
+}
+
+/**
+ * Keep the design in step with the agent: load it, push human edits (debounced),
+ * take the agent's pushes. Returns a flush for "approve" so the host prints
+ * exactly what is on screen.
+ */
+function useAgentSync(connection: Connection, history: History, dispatch: (action: HistoryAction) => void, onRemote: (design: Design) => void) {
+  const synced = useRef<Design>(history.present);
+  const onRemoteRef = useRef(onRemote);
+  onRemoteRef.current = onRemote;
+  const design = history.present;
+
+  useEffect(() => {
+    // The first design to arrive, loaded or streamed, starts the session.
+    let alive = true;
+    let started = false;
+    const start = (design: Design) => {
+      started = true;
+      synced.current = normalizeDesign(design);
+      dispatch({ type: "reset", design: synced.current });
+    };
+    connection.loadDesign?.().then((loaded) => {
+      if (alive && loaded && !started) start(loaded);
+    }).catch(() => {});
+    const stop = connection.onRemoteDesign?.((remote) => {
+      if (!started) return start(remote);
+      const next = normalizeDesign(remote);
+      synced.current = next;
+      onRemoteRef.current(next);
+      dispatch({ type: "set", design: next });
+    });
+    return () => {
+      alive = false;
+      stop?.();
+    };
+  }, [connection, dispatch]);
+
+  useEffect(() => {
+    if (!connection.pushDesign || design === synced.current) return;
+    const timer = setTimeout(() => {
+      synced.current = design;
+      connection.pushDesign!(design).catch(() => {});
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [connection, design]);
+
+  return async () => {
+    if (!connection.pushDesign || design === synced.current) return;
+    synced.current = design;
+    await connection.pushDesign(design);
+  };
+}
+
+/** Elements the agent added or changed, by comparing every page. */
+function changedElements(before: Design, after: Design) {
+  const old = new Map(before.pages.flatMap((p) => p.elements).map((el) => [el.id, JSON.stringify(el)]));
+  return after.pages
+    .flatMap((p) => p.elements)
+    .filter((el) => old.get(el.id) !== JSON.stringify(el))
+    .map((el) => ({ id: el.id, added: !old.has(el.id) }));
+}

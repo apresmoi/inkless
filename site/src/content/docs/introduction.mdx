@@ -1,16 +1,34 @@
 ---
 title: Introduction
-description: Image and glyphcss printing over Classic Bluetooth.
+description: What inkless is, what it prints on, and the three ways to use it.
 ---
 
 import { withBase } from "../../lib/base.js";
 
-**inkless** prints images, text, and glyphcss artwork on cheap Bluetooth thermal printers, without their phone apps. Today that is the PM290 / Labelnize / TYPONOS sticker printer (**384 dots**, 48 mm on 54 mm stock) and the HP6-C label maker (36 x 12 mm labels). See <a href={withBase("/printers/")}>supported printers</a>, or <a href={withBase("/add-a-printer/")}>add yours</a>.
+inkless prints stickers and labels on cheap Bluetooth thermal printers. No ink, no vendor app, no account.
 
-- The macOS CLI uses Classic Bluetooth SPP and prints on both printers. Reference labels were physically verified against the phone apps.
-- The website (PM290 only for now) edits images and renders glyphcss shapes and WordArt into the same paper preview. **Scene** mode combines multiple shapes, text objects, and imported models with a shared camera. You can save a PNG or use its Web Serial SPP connection. Browser hardware validation is pending.
-- The maintained transport preserves every raster byte. Failed BLE experiments were removed after horizontal wrapping persisted.
+These printers are small, fast and cheap, but they only work through their phone apps. inkless talks to them directly over Bluetooth instead.
 
-Start with the <a href={withBase("/quickstart/")}>quickstart</a> or <a href={withBase("/gallery/")}>sticker gallery</a>. See <a href={withBase("/protocol/transports/")}>transports</a> for connection details.
+## Three ways to use it
 
-This project began as printing a [glyphcss](https://github.com/apresmoi/glyphcss) render on a sticker. Its CLI takes bitmaps; its standalone website uses published glyphcss packages.
+- **Website.** Open the <a href={withBase("/label/")}>label designer</a>, <a href={withBase("/image/")}>image studio</a> or <a href={withBase("/blueprint/")}>Blueprint</a> in Chrome or Edge and print over Bluetooth.
+- **Terminal.** `npx inkless print photo.jpg` on macOS or Linux.
+- **Coding agent.** Claude Code or Codex drafts a label in the console, you edit it, you approve, it prints. See <a href={withBase("/tools/console/")}>console and agents</a>.
+
+## What it prints on
+
+| Printer | Paper |
+| --- | --- |
+| **PM290** (also Labelnize, TYPONOS) | 48 mm wide sticker roll, any length |
+| **HP6-C** | 36 × 12 mm labels on 12 mm tape |
+
+Details in <a href={withBase("/printers/")}>supported printers</a>. Have another one? <a href={withBase("/reference/add-a-printer/")}>Add it</a>.
+
+## How a print works
+
+1. Your image, text or design becomes a black and white picture at the printer's real size: 8 dots per millimetre.
+2. That picture is packed into the printer's own job format.
+3. The job goes over Classic Bluetooth in small, paced chunks.
+4. inkless waits until the printer says it is done. A failed print is never retried on its own.
+
+Next: the <a href={withBase("/quickstart/")}>quickstart</a>.

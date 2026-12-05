@@ -1,0 +1,6 @@
+{
+  "name": "inkless",
+  "owner": { "name": "apresmoi", "url": "https://github.com/apresmoi" },
+  "metadata": { "description": "Print stickers and labels on cheap Bluetooth thermal printers: design, preview, review live with the user in a browser console, then print." },
+  "plugins": [{ "name": "inkless", "source": "./" }]
+}

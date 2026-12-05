@@ -1,0 +1,11 @@
+---
+// A Code 128 barcode drawn with inkless's own encoder.
+import { code128Bars } from "inkless";
+
+interface Props { value: string; class?: string }
+const { value, class: className } = Astro.props;
+const widths = code128Bars(value);
+let x = 0;
+const d = widths.map((w, i) => { const bar = i % 2 === 0 ? `M${x} 0h${w}v1h-${w}z` : ""; x += w; return bar; }).join("");
+---
+<svg class={className} viewBox={`0 0 ${x} 1`} preserveAspectRatio="none" shape-rendering="crispEdges" aria-hidden="true"><path d={d} fill="currentColor" /></svg>

@@ -1,0 +1,21 @@
+{
+  "name": "inkless",
+  "description": "Print stickers and labels on cheap Bluetooth thermal printers: design, preview, review live with the user in a browser console, then print.",
+  "version": "0.1.0",
+  "author": { "name": "apresmoi", "url": "https://github.com/apresmoi" },
+  "homepage": "https://github.com/apresmoi/inkless",
+  "repository": "https://github.com/apresmoi/inkless",
+  "license": "MIT",
+  "keywords": ["thermal printer", "labels", "stickers", "bluetooth", "pm290", "hp6-c"],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "inkless",
+    "shortDescription": "Design and print stickers and labels",
+    "longDescription": "Design a label, preview it at real size, review it live with the user in a browser console, and print it on a PM290 or HP6-C Bluetooth thermal printer.",
+    "developerName": "apresmoi",
+    "category": "Productivity",
+    "capabilities": ["Read", "Write"],
+    "websiteURL": "https://github.com/apresmoi/inkless",
+    "defaultPrompt": ["Make a label for my spice jar and show it to me before printing.", "Turn this photo into a sticker."]
+  }
+}

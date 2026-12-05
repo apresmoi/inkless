@@ -1,0 +1,80 @@
+/* Starlight, restyled to the inkless look: near-black, Instrument Sans and
+   IBM Plex Mono, one orange accent. Unlayered, so it beats Starlight's own. */
+:root,
+::backdrop,
+:root[data-theme="dark"] {
+  --sl-font: var(--sans);
+  --sl-font-mono: var(--mono);
+  --sl-color-white: #ffffff;
+  --sl-color-gray-1: #eceae4;
+  --sl-color-gray-2: #c9c5bc;
+  --sl-color-gray-3: #8c8880;
+  --sl-color-gray-4: #5d5a54;
+  --sl-color-gray-5: #34373d;
+  --sl-color-gray-6: #1b1d21;
+  --sl-color-black: #0b0c0d;
+  --sl-color-accent-low: #3a1a0e;
+  --sl-color-accent: #ff5a1f;
+  --sl-color-accent-high: #ffb08f;
+  --sl-color-text-accent: #ff8a5c;
+  --sl-color-bg-nav: #0b0c0d;
+  --sl-color-bg-sidebar: #0b0c0d;
+  --sl-color-bg-inline-code: #1b1d21;
+  --sl-color-hairline: #26282d;
+  --sl-color-hairline-light: #26282d;
+  --sl-color-hairline-shade: #26282d;
+  --sl-color-orange-low: #3a1a0e;
+  --sl-color-orange: #ff5a1f;
+  --sl-color-orange-high: #ffb08f;
+  --sl-color-green-low: #10281c;
+  --sl-color-green: #3fbf7a;
+  --sl-color-green-high: #a6ecc5;
+  --sl-color-blue-low: #141d3d;
+  --sl-color-blue: #5b7cff;
+  --sl-color-blue-high: #c3cfff;
+  --sl-text-h1: 2.5rem;
+  --sl-line-height: 1.7;
+}
+
+body { -webkit-font-smoothing: antialiased; }
+
+/* Headings: tight sans, like the landing page. */
+.sl-markdown-content :is(h1, h2, h3, h4, h5),
+h1#_top {
+  font-family: var(--sans);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--sl-color-white);
+}
+h1#_top { letter-spacing: -0.03em; }
+
+/* Header */
+.header { border-bottom-color: var(--line); }
+
+/* Sidebar */
+.sidebar-content .group-label .large { font: 600 11px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.sidebar-content a { border-radius: 8px; font-size: 14.5px; }
+.sidebar-content a[aria-current="page"],
+.sidebar-content a[aria-current="page"]:hover {
+  background: var(--field);
+  color: var(--sl-color-white);
+  font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+/* Search box */
+site-search button[data-open-modal] { border-radius: 9px; background: var(--panel); border-color: var(--line); }
+site-search button[data-open-modal]:hover { border-color: var(--line-strong); }
+
+/* Content */
+.sl-markdown-content a { text-underline-offset: 3px; }
+.sl-markdown-content :not(pre) > code { border-radius: 5px; padding: 0.1em 0.35em; border: 1px solid var(--line); }
+.sl-markdown-content table { font-size: 0.92em; }
+.sl-markdown-content th { color: var(--sl-color-white); font-weight: 600; }
+.sl-markdown-content :is(th, td) { border-color: var(--line); }
+.sl-markdown-content kbd { font-family: var(--mono); }
+
+/* Pagination and table of contents */
+.pagination-links a { border-radius: 12px; border-color: var(--line); box-shadow: none; }
+.pagination-links a:hover { border-color: var(--line-strong); }
+starlight-toc a[aria-current="true"] { color: var(--accent); }

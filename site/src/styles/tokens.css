@@ -1,0 +1,25 @@
+/* The inkless palette, shared by the landing page, tool pages and docs.
+   Same values as the console: near-black panels, a green cutting mat,
+   white paper and one orange accent. */
+:root {
+  --bg: #0b0c0d;
+  --panel: #111214;
+  --panel-2: #17191c;
+  --field: #1b1d21;
+  --line: #26282d;
+  --line-strong: #34373d;
+  --ink: #eceae4;
+  --ink-soft: #bdb9b0;
+  --muted: #8c8880;
+  --accent: #ff5a1f;
+  --accent-hover: #ff7440;
+  --accent-soft: rgba(255, 90, 31, 0.16);
+  --ok: #6fdca0;
+  --mat: #163629;
+  --mat-line: rgba(255, 255, 255, 0.05);
+  --mat-line-major: rgba(255, 255, 255, 0.12);
+  --paper: #fffefa;
+  --paper-ink: #111214;
+  --sans: "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}

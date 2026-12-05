@@ -1,0 +1,56 @@
+/* Base styles for the landing page and the tool pages (the docs use docs.css). */
+*, *::before, *::after { box-sizing: border-box; }
+html { color-scheme: dark; scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 16px/1.55 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; }
+img, svg { max-width: 100%; }
+h1, h2, h3, p { margin: 0; }
+code, kbd, pre { font-family: var(--mono); }
+
+.wrap { width: min(1200px, 100% - 32px); margin-inline: auto; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  font: 600 15px/1 var(--sans); text-decoration: none; white-space: nowrap;
+  padding: 13px 18px; border-radius: 10px;
+  color: var(--ink); background: var(--field); border: 1px solid var(--line-strong);
+  transition: background 120ms, border-color 120ms;
+}
+.btn:hover { border-color: #4a4d55; background: #212328; }
+.btn--primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn--primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+.btn--small { font-size: 14px; padding: 10px 14px; }
+.btn svg { flex: none; }
+
+.kicker { font: 500 12px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+
+/* The green cutting mat with a millimetre grid: --mm is one millimetre on screen. */
+.mat {
+  --mm: 8px;
+  background-color: var(--mat);
+  background-image:
+    linear-gradient(var(--mat-line-major) 1px, transparent 1px),
+    linear-gradient(90deg, var(--mat-line-major) 1px, transparent 1px),
+    linear-gradient(var(--mat-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--mat-line) 1px, transparent 1px);
+  background-size: calc(10 * var(--mm)) calc(10 * var(--mm)), calc(10 * var(--mm)) calc(10 * var(--mm)), var(--mm) var(--mm), var(--mm) var(--mm);
+}
+.paper { background: var(--paper); color: var(--paper-ink); box-shadow: 0 14px 28px rgba(0, 0, 0, 0.35); }
+
+/* A dark terminal window. */
+.term {
+  background: #0e0f11; border: 1px solid var(--line); border-radius: 12px;
+  font: 400 13.5px/1.7 var(--mono); color: var(--ink-soft); overflow: hidden;
+}
+.term__bar { display: flex; gap: 6px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.term__bar i { width: 10px; height: 10px; border-radius: 50%; background: #2c2e33; }
+.term__body { padding: 14px 16px; overflow-x: auto; white-space: pre; }
+.term .c { color: var(--muted); }
+.term .p { color: var(--accent); user-select: none; }
+.term .k { color: var(--ink); }

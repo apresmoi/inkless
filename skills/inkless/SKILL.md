@@ -1,0 +1,172 @@
+---
+name: inkless
+description: Design, preview and print stickers and labels on Bluetooth thermal printers (PM290 / Labelnize / TYPONOS, HP6-C) with the inkless CLI. Use when the user wants a physical sticker or label, wants to design one together in a browser console, or wants a 3D model cut into flat pieces for a 3D pen.
+---
+
+# inkless: stickers and labels
+
+inkless prints black-and-white stickers on cheap Bluetooth thermal printers. You
+write a **design** (a small JSON file, or just an image or some text), look at a
+**preview**, optionally review it live with the user in a **console** in their
+browser, and only then **print**.
+
+Run it as `npx inkless ...` (or `inkless ...` if installed). Needs Node 22+.
+
+## The one rule
+
+Printing uses real paper. **Never print unless the user asked for it**, and never
+retry a failed print on your own. Always preview first and show the user.
+
+## Printers
+
+| Printer | Flag | Paper | Label |
+| --- | --- | --- | --- |
+| PM290 (Labelnize, TYPONOS) | default | 48 mm wide roll | 48 mm wide, 5 to 500 mm long (30 is a good default) |
+| HP6-C | `--printer hp6` or `"printer": "hp6"` | 12 mm tape | fixed 36 x 12 mm |
+
+Everything is 8 dots per millimetre, black or white only. Thin gray lines vanish;
+bold, high-contrast art prints best. Text under about 6 pt gets hard to read.
+`npx inkless printers` lists what is paired. For the HP6-C add `--address <MAC>`.
+
+## Quick paths
+
+```
+npx inkless preview art.png --out /tmp/inkless/preview.png   # look at it first
+npx inkless print art.png                                    # then print (only when asked)
+npx inkless print "line one\nline two"                       # plain text
+npx inkless preview label.json                               # a design file
+npx inkless check                                            # is the printer there? prints nothing
+```
+
+The preview PNG is exactly what the printer burns, one pixel per dot. A design
+with several pages makes `preview-1.png`, `preview-2.png`, ... and prints one
+label per page. Plain images take `--style floyd|atkinson|ordered|threshold`
+(photos default to floyd), `--level 0-255`, `--invert`, `--size 48x30`, and
+`--dark` / `--light` to burn harder or softer.
+
+## The console loop (best for anything the user wants to tweak)
+
+The console is a web page where the user edits the label by hand while you chat
+with them. You push a design, they edit it, you read their edits, they approve.
+
+1. Push the design (starts a console and opens the browser the first time):
+   `npx inkless console show label.json`
+2. Tell the user what you made: `npx inkless console say "Made a 48x30 spice label. Change anything you like, then press Approve."`
+3. Wait for them: `npx inkless console wait --timeout 600`
+   It prints one JSON line: `{ "event", "rev", "status", "design", "messages" }`
+   and exits 0 when the user approves, 2 on timeout (just wait again or ask).
+   Use `--until any` to wake on every change, such as a chat message.
+4. Read the result. `design` holds the user's edits; `messages` holds their chat.
+   If they asked for changes, edit the design, `console show` it again, `say` what
+   changed, and `wait` again. Each `show` resets the status to editing.
+5. Print only when the user pressed "Approve and print" in the console, or told you
+   in chat to print. The console prints it itself and posts "Printed 2 labels" or the
+   error into the chat. Run `console wait --until any` to see that message.
+
+Other commands: `console get [--out file.json]` (the current design),
+`console stop`. Plain images or text also work: `console show photo.png`.
+The server lives on `127.0.0.1` only; its state is kept in `~/.inkless/`.
+
+## Design JSON
+
+Units are millimetres, origin top-left. `"version": 1` is required.
+
+```json
+{
+  "version": 1,
+  "title": "Smoked paprika",
+  "printer": "pm290",
+  "size": { "widthMm": 48, "heightMm": 30 },
+  "pages": [ { "id": "page-1", "elements": [ ... ] } ]
+}
+```
+
+HP6-C is always `{ "widthMm": 36, "heightMm": 12 }`. A page may set its own
+`heightMm` (PM290 only). Every element has `type`, `x`, `y`, `w`, `h`, and
+optionally `id`, `rotation` (degrees clockwise) and `invert` (white on black).
+
+| type | extra fields |
+| --- | --- |
+| `text` | `text` (`\n` for new lines; it never wraps by itself), `font` sans, serif, mono or display, `sizePt` (omit to fit the box), `weight` 400 or 700, `align` left, center or right, `lineHeight` |
+| `image` | `src` (a file path next to the design, an http(s) URL or a data URL), `fit` contain, cover or stretch, `filter` |
+| `shape` | `shape` rect, ellipse or line, `strokeMm`, `fill`, `radiusMm` |
+| `qr` | `value` (keep it short; 10 mm square is the smallest that scans) |
+| `barcode` | `value` (Code 128) |
+| `path` | `d` (SVG path data in mm relative to x, y), `strokeMm`, `fill` |
+
+### Image filters
+
+An image becomes black and white through `filter: { mode, ... }`:
+
+- `dither` (photos): `style` floyd, atkinson (crisper, lighter) or ordered (patterned)
+- `threshold`: one cut-off, for line art and scans
+- `edges`: edge detection lines; `outline`: traced shapes drawn as strokes
+- `halftone`: round dots of varying size; `cellMm` sets the dot pitch (default 1)
+- Any mode: `level` 0 to 255, `brightness`, `contrast` (-255 to 255), `gamma`,
+  `invert`, and `lineMm` (stroke width for edges and outline, default 0.25).
+
+### Example: spice jar label
+
+```json
+{
+  "version": 1, "title": "Smoked paprika", "printer": "pm290",
+  "size": { "widthMm": 48, "heightMm": 30 },
+  "pages": [{ "id": "p1", "elements": [
+    { "type": "text", "x": 3, "y": 3, "w": 42, "h": 10, "text": "SMOKED\nPAPRIKA", "font": "sans", "weight": 700 },
+    { "type": "text", "x": 3, "y": 14, "w": 42, "h": 3, "text": "pimenton de la vera", "font": "mono", "sizePt": 7 },
+    { "type": "shape", "shape": "line", "x": 3, "y": 18, "w": 42, "h": 0, "strokeMm": 0.3 },
+    { "type": "text", "x": 3, "y": 20, "w": 28, "h": 7, "text": "OPENED 05 DEC 2026", "font": "mono", "weight": 700 }
+  ]}]
+}
+```
+
+### Example: address label with a QR code
+
+```json
+{
+  "version": 1, "title": "Return address", "printer": "pm290",
+  "size": { "widthMm": 48, "heightMm": 25 },
+  "pages": [{ "id": "p1", "elements": [
+    { "type": "text", "x": 3, "y": 3, "w": 30, "h": 19, "text": "Ana Ruiz\n12 Calle Mayor\n28013 Madrid\nSpain", "font": "sans", "sizePt": 9, "align": "left" },
+    { "type": "qr", "x": 35, "y": 6, "w": 10, "h": 10, "value": "https://example.com/ana" }
+  ]}]
+}
+```
+
+### Example: photo sticker
+
+```json
+{
+  "version": 1, "title": "Cat", "printer": "pm290",
+  "size": { "widthMm": 48, "heightMm": 36 },
+  "pages": [{ "id": "p1", "elements": [
+    { "type": "image", "src": "cat.jpg", "x": 0, "y": 0, "w": 48, "h": 36, "fit": "cover",
+      "filter": { "mode": "dither", "style": "atkinson", "contrast": 30 } }
+  ]}]
+}
+```
+
+Check any design with `npx inkless preview file.json` and look at the PNG before
+showing it to the user. For several labels, add more entries to `pages`.
+
+## Blueprints (3D model to flat pieces for a 3D pen)
+
+```
+npx inkless blueprint model.stl --method slotted --fill outline --height 120 --out rocket.json --preview /tmp/inkless/bp
+npx inkless blueprint --demo rocket --console
+```
+
+It cuts the model into numbered flat pieces (`slotted`: interlocking cross
+sections; `stacked`: parallel layers), draws each as `outline`, `solid` or `ribs`
+for the pen, tiles big pieces over several labels with alignment marks, and
+prints the assembly steps. Output is an ordinary design, so preview, `console
+show` and print work on it. Demos: rocket, chair, dino. Models are `.stl` or `.obj`.
+
+## When it fails
+
+- "no paired Bluetooth device matches": pair the printer in system settings, or pass `--address`.
+- A timeout on the hello: the printer is off, asleep, or held by its phone app. Ask the user to close the app.
+- "almost empty": the design has no ink; check colors, sizes and positions in the preview.
+- "no console is running": start one with `console show`.
+- A failed print may still have used paper. Tell the user and let them decide.
+- macOS: the Bluetooth helper may ask for permission the first time. The user must allow it.

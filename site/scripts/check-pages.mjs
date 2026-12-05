@@ -2,9 +2,9 @@ import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { origin, base as siteBase } from "../site.config.mjs";
 
-const origin = "https://apresmoi.github.io";
-const base = "/inkless/";
+const base = `${siteBase.replace(/\/$/, "")}/`;
 const root = resolve(fileURLToPath(new URL("../dist", import.meta.url)));
 const failures = [];
 
@@ -91,7 +91,7 @@ for (const path of files.filter((entry) => extname(entry) === ".css")) {
   }
 }
 
-for (const required of ["index.html", "gallery/index.html", "introduction/index.html", "favicon.svg"]) {
+for (const required of ["index.html", "label/index.html", "image/index.html", "blueprint/index.html", "introduction/index.html", "favicon.svg", "og.png"]) {
   if (!existsSync(join(root, required))) failures.push(`missing required artifact: ${required}`);
 }
 

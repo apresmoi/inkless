@@ -6,9 +6,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "test": "npm run test:unit && npm run test:ui",
-    "test:unit": "node --test test/*.test.js",
-    "test:ui": "vitest run test/*.test.ts test/*.test.tsx",
+    "test": "vitest run",
     "check": "astro check",
     "check:pages": "node scripts/check-pages.mjs",
     "check:dev": "node scripts/check-dev.mjs"
@@ -16,15 +14,12 @@
   "dependencies": {
     "@astrojs/react": "^6.0.5",
     "@astrojs/starlight": "^0.42.0",
-    "@glyphcss/core": "^0.1.6",
-    "@glyphcss/fonts": "^0.1.6",
-    "@glyphcss/react": "^0.1.6",
     "astro": "^7.3.2",
-    "glyphcss": "^0.1.6",
-    "lil-gui": "^0.20.0",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
-    "@astrojs/markdown-remark": "^7.3.0"
+    "@astrojs/markdown-remark": "^7.3.0",
+    "@inkless/console": "0.1.0",
+    "inkless": "0.1.0"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.10",

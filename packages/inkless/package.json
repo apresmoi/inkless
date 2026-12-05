@@ -4,21 +4,47 @@
   "description": "Print stickers and labels on cheap Bluetooth thermal printers from your terminal, browser or coding agent.",
   "license": "MIT",
   "type": "module",
-  "repository": { "type": "git", "url": "git+https://github.com/apresmoi/inkless.git", "directory": "packages/inkless" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/apresmoi/inkless.git",
+    "directory": "packages/inkless"
+  },
   "homepage": "https://github.com/apresmoi/inkless",
-  "bin": { "inkless": "bin/inkless.js" },
+  "bin": {
+    "inkless": "bin/inkless.js"
+  },
   "exports": {
     ".": "./src/core/index.js",
     "./node": "./src/node/index.js"
   },
-  "files": ["bin", "src", "native/linux", "native/macos/build/InklessBluetooth.app"],
+  "files": [
+    "bin",
+    "src",
+    "console-dist",
+    "skills",
+    "native/linux",
+    "native/macos/build/InklessBluetooth.app"
+  ],
   "scripts": {
     "test": "node --test test/*.test.js",
-    "build:macos": "sh native/macos/build.sh"
+    "build:macos": "sh native/macos/build.sh",
+    "prepack": "rm -rf skills console-dist && cp -R ../../skills skills && if [ -d ../console/dist ]; then cp -R ../console/dist console-dist; fi",
+    "postpack": "rm -rf skills console-dist"
   },
   "dependencies": {
-    "@napi-rs/canvas": "1.1.1"
+    "@napi-rs/canvas": "1.1.1",
+    "qrcode-generator": "2.0.4"
   },
-  "engines": { "node": ">=22" },
-  "keywords": ["thermal printer", "label printer", "sticker printer", "bluetooth", "tspl", "pm290", "cli"]
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "thermal printer",
+    "label printer",
+    "sticker printer",
+    "bluetooth",
+    "tspl",
+    "pm290",
+    "cli"
+  ]
 }

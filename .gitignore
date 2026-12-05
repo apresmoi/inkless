@@ -16,3 +16,10 @@ btsnoop_hci.log
 
 # Legacy local Bluetooth state
 .state.json
+
+# Build output
+packages/console/dist/
+packages/inkless/console-dist/
+packages/inkless/skills/
+site/dist/
+site/.astro/

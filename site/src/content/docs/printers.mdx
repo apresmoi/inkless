@@ -1,32 +1,40 @@
 ---
 title: Supported printers
-description: The thermal printers inkless can print on, and how far each one is tested.
+description: The printers inkless prints on, their paper, and how far each one is tested.
 ---
 
 import { withBase } from "../../lib/base.js";
 
-| Printer | Paper | Terminal (macOS) | Browser |
-| --- | --- | --- | --- |
-| **PM290** (also sold as Labelnize, TYPONOS) | 384 dots, 48 mm print on 54 mm sticker rolls | Prints | Built, not yet tried on hardware |
-| **HP6-C** | 36 x 12 mm labels on 12 mm tape | Prints | Not yet |
+Both printers use Classic Bluetooth and need no app or account. Pair the printer in your Bluetooth settings and close its phone app first.
 
-Both use Classic Bluetooth SPP and need no app login. Pair the printer in your Bluetooth settings and close its phone app first: only one of them can hold the printer.
+| | PM290 | HP6-C |
+| --- | --- | --- |
+| Paper | 54 mm sticker roll | 12 mm tape |
+| Print area | 48 mm wide, 5 to 500 mm long | 36 × 12 mm |
+| Dots | 384 wide, 8 per mm | 288 × 96 |
+| Terminal (macOS, Linux) | Prints | Prints |
+| Browser (Chrome, Edge) | Early, not yet tested on the printer | Early, not yet tested on the printer |
+| Find one | [Amazon search](https://www.amazon.com/s?k=PM290+thermal+sticker+printer) | [Amazon search](https://www.amazon.com/s?k=HP6-C+label+maker) |
+
+The Amazon links are plain searches, not affiliate links. Check the model name before you buy.
 
 ## PM290
 
-Prints a strip 384 dots wide at 203 dpi, as long as the artwork. The job is TSPL text with a binary bitmap; see <a href={withBase("/protocol/tspl-job/")}>the TSPL job</a>. It is the default printer, so no flag is needed.
+A pocket sticker printer, also sold as Labelnize and TYPONOS. It is the default, so no flag is needed. It prints a strip as long as the artwork, or a fixed size with `--size 48x30`.
+
+Its job is TSPL text with a bitmap inside. See <a href={withBase("/protocol/tspl-job/")}>the TSPL job</a>.
 
 ## HP6-C
 
-A handheld 12 mm label maker with its own framed binary protocol. Artwork is fitted to the 288 x 96 dot label and turned a quarter turn.
+A handheld 12 mm label maker with its own binary job format. Artwork is fitted to the 36 × 12 mm label and turned a quarter turn, so it reads along the tape.
 
 ```sh
 npx inkless check --printer hp6 --address <MAC>
 npx inkless print art.png --printer hp6 --address <MAC>
 ```
 
-Select it by address. It forgets its pairing whenever the phone app connects, and macOS pairs it again on connect.
+Pick it by address. It forgets its pairing whenever the phone app connects, so your computer may show it as not paired while it still answers.
 
 ## Yours next
 
-Most cheap thermal printers share this transport, so a new one is mostly its job format. See <a href={withBase("/add-a-printer/")}>add a printer</a>.
+Most cheap thermal printers share this Bluetooth link, so a new one is mostly its job format. See <a href={withBase("/reference/add-a-printer/")}>add a printer</a>.

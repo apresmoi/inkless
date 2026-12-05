@@ -1,10 +1,9 @@
 ---
 title: The TSPL job
-description: The TSPL2 subset the printer accepts, byte for byte, and the ways to get it wrong.
+description: The PM290 job, byte for byte, and the ways to get it wrong.
 ---
 
-The printer speaks a **TSPL2** subset. 203&nbsp;dpi, 384 printable dots = 48
-bytes per row = 48&nbsp;mm on 54&nbsp;mm stock.
+The PM290 speaks a small part of **TSPL2**. 203 dpi, 384 dots across = 48 bytes per row = 48 mm on 54 mm paper.
 
 ```
 SIZE 54.0 mm,<height/8> mm
@@ -12,27 +11,20 @@ DIRECTION 0,0
 DENSITY 10
 CLS
 PRINT 1
-BITMAP 0,0,48,<height>,1,<width_bytes * height raw bytes>ALLEND
+BITMAP 0,0,48,<height>,1,<48 * height raw bytes>ALLEND
 ```
 
-Hard-won details:
+The job ends with `ALLEND\r\n\r\n`. This matches the captured app jobs byte for byte.
 
-- **`PRINT 1` comes before `BITMAP`, once.** `BITMAP` itself starts the print
-  head; a trailing `PRINT` fires it a second time.
-- **`SIZE` height must equal `bitmap dots / 8` exactly.** Anything taller and
-  the buffer replays, printing part of the image twice.
-- **Bit polarity is `0 = burn, 1 = skip`** — the same convention on both BLE
-  and classic SPP. There is no per-transport difference. Rasters are authored
-  1&nbsp;=&nbsp;black and inverted exactly once on the way out.
-- `ALLEND` follows the bitmap bytes directly, with no separator.
-- `GAP 0 mm,0 mm` and a trailing `\r\n` before `ALLEND` are both tolerated but
-  not what the vendor app sends — omit them.
+## Rules learned the hard way
+
+- **`PRINT 1` comes before `BITMAP`, once.** `BITMAP` itself starts the head; a `PRINT` after it prints a second copy.
+- **`SIZE` height must equal `bitmap rows / 8` exactly.** Anything taller and the buffer replays, printing part of the picture twice.
+- **0 = burn, 1 = skip.** Pictures are made with 1 = black and flipped exactly once on the way out.
+- **No separator before `ALLEND`** and no `GAP` command. Both are tolerated, but the app does not send them.
+- **Density** is `DENSITY 10` by default; `--dark` sends 15.
 
 ## Don't
 
-- Send RCSP opcode 11 (`switch-device`). It parks the printer classic-only and
-  BLE advertising stops until a power cycle.
-- Bother with the USB CDC port. It answers `ERROR0` to everything — it's a
-  charging stub.
-- Send a trailing `PRINT` after `BITMAP` — it fires the head a second time.
-- Size the label taller than the bitmap — the buffer replays and prints twice.
+- Send RCSP opcode 11 (switch device). The printer stops advertising Bluetooth Low Energy until you power cycle it.
+- Use the USB port for data. It answers `ERROR0` to everything; it only charges.

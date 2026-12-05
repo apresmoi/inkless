@@ -1,8 +1,9 @@
 ---
-// Shared <head> for the hand-rolled Astro pages (the print app, gallery) —
-// mirrors glyphcss's BaseHead.astro, trimmed of the Analytics/OG-image
-// machinery inkless doesn't have (no scripts/generate-og.mjs here).
+// <head> for the pages outside the docs: the landing page and the tools.
 import { withBase } from "../lib/base.js";
+import { fontsHref } from "../lib/meta.js";
+import "../styles/tokens.css";
+import "../styles/site.css";
 
 interface Props {
   title: string;
@@ -11,16 +12,22 @@ interface Props {
 }
 
 const { title, description, path } = Astro.props;
-const canonical = new URL(withBase(path), Astro.site).toString();
+const canonical = new URL(withBase(path), Astro.site).href;
+const image = new URL(withBase("/og.png"), Astro.site).href;
 ---
-
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>{title}</title>
 <meta name="description" content={description} />
+<meta name="theme-color" content="#0b0c0d" />
 <link rel="canonical" href={canonical} />
+<link rel="icon" href={withBase("/favicon.svg")} type="image/svg+xml" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href={fontsHref} />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="inkless" />
 <meta property="og:title" content={title} />
 <meta property="og:description" content={description} />
 <meta property="og:url" content={canonical} />
-<meta property="og:type" content="website" />
-<link rel="icon" href={withBase("/favicon.svg")} type="image/svg+xml" />
+<meta property="og:image" content={image} />
+<meta name="twitter:card" content="summary_large_image" />

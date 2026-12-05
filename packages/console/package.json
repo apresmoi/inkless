@@ -1,0 +1,33 @@
+{
+  "name": "@inkless/console",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The inkless console: label designer, image studio and 3D pen blueprints, for the CLI and the website.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./styles.css": "./src/styles/console.css"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "inkless": "0.1.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@testing-library/react": "^16.3.0",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "@types/three": "0.187.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "jsdom": "^26.1.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.3.0",
+    "vitest": "^4.1.11"
+  }
+}

@@ -67,8 +67,20 @@ Open the local URL with `/inkless/` appended.
 
 ## Print from your coding agent
 
-[`skill/inkless`](skill/inkless/SKILL.md) teaches Claude Code, Codex and other agents to
-preview, check and print with the CLI. Copy or symlink it into your agent's skills folder.
+```sh
+npx inkless skill install
+```
+
+The [inkless skill](skills/inkless/SKILL.md) teaches Claude Code, Codex and other agents
+to design, preview and print. Ask for a label and your agent opens the console for you:
+
+```sh
+npx inkless console show label.json   # the agent puts its label on a local page
+npx inkless console wait              # and waits while you edit it and press Approve
+```
+
+You change the label in the browser, the agent sees every edit, and nothing prints until
+you approve. The same console runs on the website, connected straight to your printer.
 
 ## How it works
 

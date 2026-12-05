@@ -1,0 +1,33 @@
+---
+title: Image studio
+description: Turn a photo into something a 1-bit thermal printer can burn.
+---
+
+import { withBase } from "../../../lib/base.js";
+
+A thermal printer burns a dot or leaves it white. There is no gray. The image studio turns a photo into black and white dots that still look like the photo. <a href={withBase("/image/")}>Open it</a>.
+
+## Looks
+
+| Look | Best for |
+| --- | --- |
+| Dither: Floyd | Photos, smooth shading |
+| Dither: Atkinson | Photos with more contrast and cleaner whites |
+| Dither: ordered | A regular crosshatch pattern |
+| Threshold | Logos, text and line art: one cut-off from 0 to 255 |
+| Edges | Only the outlines of shapes, as lines |
+| Outline | Traced shapes drawn as strokes, like a drawing |
+| Halftone | Round dots of different sizes, like a newspaper |
+
+## Adjust
+
+- **Brightness** and **contrast** from -255 to 255.
+- **Gamma** lifts or darkens the middle grays.
+- **Invert** swaps black and white.
+- **Line width** for edges and outline, **dot size** for halftone, in millimetres.
+
+## Real size
+
+The result is shown at the printer's real size, so you see how fine the dots really are. Then print it as is, or send it to the <a href={withBase("/tools/label-designer/")}>label designer</a> to add text.
+
+From the terminal, `--style floyd|atkinson|ordered|threshold` picks the look. See the <a href={withBase("/reference/cli/")}>CLI reference</a>.

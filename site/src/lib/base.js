@@ -1,6 +1,5 @@
-// Astro's BASE_URL is not guaranteed to carry a trailing slash across
-// versions/configs — normalize once so every internal link joins cleanly
-// under both localhost and a GitHub Pages project path.
+// Astro's BASE_URL may or may not end in "/"; normalize it once so every
+// internal link joins cleanly at "/" or under a sub-path like "/inkless".
 export const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 export function withBase(path) {

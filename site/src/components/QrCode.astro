@@ -1,0 +1,10 @@
+---
+// A QR code drawn with inkless's own encoder, as crisp SVG modules.
+import { qrModules } from "inkless";
+
+interface Props { value: string; class?: string }
+const { value, class: className } = Astro.props;
+const modules = qrModules(value);
+const d = modules.flatMap((row, y) => row.map((dark, x) => (dark ? `M${x} ${y}h1v1h-1z` : ""))).join("");
+---
+<svg class={className} viewBox={`0 0 ${modules.length} ${modules.length}`} shape-rendering="crispEdges" aria-hidden="true"><path d={d} fill="currentColor" /></svg>

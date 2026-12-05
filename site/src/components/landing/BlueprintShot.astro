@@ -1,0 +1,82 @@
+---
+// A still picture of Blueprint: a rocket model on the left, its flat pieces
+// tiled on labels on the right, numbered and marked for alignment.
+---
+<figure class="bp" role="img" aria-label="Blueprint: a rocket model cut into flat pieces, numbered A1, B1 and C1, printed on labels for a 3D pen.">
+  <div class="bp__model">
+    <span class="bp__chip">rocket.stl · 120 mm tall</span>
+    <svg viewBox="0 0 200 250" aria-hidden="true">
+      <ellipse cx="100" cy="232" rx="78" ry="12" fill="rgba(0,0,0,.45)" />
+      <path d="M68 172 L38 226 L68 214 Z M132 172 L162 226 L132 214 Z" fill="#24272c" stroke="#eceae4" stroke-width="1.5" stroke-linejoin="round" />
+      <path d="M100 16 C126 58 132 108 132 168 L132 214 L68 214 L68 168 C68 108 74 58 100 16 Z" fill="#1d2024" stroke="#eceae4" stroke-width="1.8" stroke-linejoin="round" />
+      <path d="M100 28 V206" stroke="#eceae4" stroke-width="1" stroke-dasharray="3 4" opacity=".7" />
+      <ellipse cx="100" cy="150" rx="40" ry="9" fill="none" stroke="#eceae4" stroke-width="1.2" stroke-dasharray="4 4" />
+      <ellipse cx="100" cy="104" rx="35" ry="8" fill="rgba(255,90,31,.18)" stroke="#ff5a1f" stroke-width="2" />
+      <path d="M100 214 V236" stroke="#eceae4" stroke-width="1.5" />
+      <text x="142" y="108" fill="#ff5a1f" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="600">B1</text>
+      <text x="146" y="154" fill="#eceae4" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="600">B2</text>
+      <text x="88" y="78" fill="#eceae4" font-family="IBM Plex Mono, monospace" font-size="11" opacity=".75">A1</text>
+      <text x="22" y="222" fill="#eceae4" font-family="IBM Plex Mono, monospace" font-size="11" opacity=".75">C1</text>
+    </svg>
+  </div>
+  <div class="bp__sheets mat">
+    <span class="bp__hud">4 labels · 48 mm wide</span>
+    <div class="piece paper" style="--h: 50">
+      <svg viewBox="0 0 48 50" aria-hidden="true">
+        <path d="M2 2h3M2 2v3M46 2h-3M46 2v3" stroke="#111" stroke-width=".35" fill="none" />
+        <path d="M24 4 C32 14 34 24 34 34 L34 44 L14 44 L14 34 C14 24 16 14 24 4 Z" fill="none" stroke="#111" stroke-width=".6" />
+        <path d="M24 5 V24" stroke="#ff5a1f" stroke-width=".5" stroke-dasharray="1 1" />
+        <path d="M18 36h12M17 40h14" stroke="#111" stroke-width=".35" />
+      </svg>
+      <b style="top: 52%">A1</b><small>A1 · slot from top</small>
+    </div>
+    <div class="piece paper" style="--h: 34">
+      <svg viewBox="0 0 48 34" aria-hidden="true">
+        <circle cx="24" cy="16" r="12" fill="none" stroke="#111" stroke-width=".6" />
+        <circle cx="24" cy="16" r="8.5" fill="none" stroke="#111" stroke-width=".35" stroke-dasharray=".8 1" />
+        <path d="M24 4v3M24 25v3M12 16h3M33 16h3" stroke="#111" stroke-width=".6" />
+      </svg>
+      <b class="hot" style="top: 47%">B1</b><small>B1 · at 60 mm</small>
+    </div>
+    <div class="piece paper" style="--h: 30">
+      <svg viewBox="0 0 48 30" aria-hidden="true">
+        <path d="M6 24 L14 5 L40 22 L40 24 Z" fill="none" stroke="#111" stroke-width=".6" stroke-linejoin="round" />
+        <path d="M40 2 L42 5 L44 2" stroke="#111" stroke-width=".35" fill="none" />
+        <path d="M41 5 V24" stroke="#ff5a1f" stroke-width=".35" stroke-dasharray="1 1" />
+      </svg>
+      <b style="top: 55%; left: 52%">C1</b><small>C1 · 1 of 2 · align ▸</small>
+    </div>
+    <div class="piece paper" style="--h: 30">
+      <svg viewBox="0 0 48 30" aria-hidden="true">
+        <path d="M4 22 L4 5 L18 16 L42 22 Z" fill="none" stroke="#111" stroke-width=".6" stroke-linejoin="round" />
+        <path d="M2 2 L4 5 L6 2" stroke="#111" stroke-width=".35" fill="none" />
+      </svg>
+      <b style="top: 55%; left: 30%">C1</b><small>C1 · 2 of 2 · ◂ align</small>
+    </div>
+  </div>
+</figure>
+
+<style>
+  .bp { margin: 0; display: grid; grid-template-columns: 0.8fr 1fr; border-radius: 14px; overflow: hidden; box-shadow: 0 0 0 1px var(--line); }
+  .bp__model {
+    position: relative; display: grid; place-items: center; padding: 40px 16px 16px;
+    background-color: #15171a; background-image: radial-gradient(#2a2d32 1px, transparent 1px); background-size: 16px 16px;
+  }
+  .bp__model svg { width: 100%; max-width: 220px; }
+  .bp__chip { position: absolute; left: 14px; top: 14px; font: 500 11px var(--mono); padding: 5px 9px; border-radius: 7px; background: var(--field); border: 1px solid var(--line); }
+  .bp__sheets { --mm: 3.6px; position: relative; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 14px; padding: 44px 16px 20px; }
+  .bp__hud { position: absolute; left: 14px; top: 14px; font: 500 11px var(--mono); color: rgba(255, 255, 255, 0.8); }
+  .piece { position: relative; width: calc(48 * var(--mm)); height: calc(var(--h) * var(--mm)); border-radius: 3px; }
+  .piece:nth-child(odd) { transform: rotate(-1.2deg); }
+  .piece:nth-child(even) { transform: rotate(0.8deg); }
+  .piece svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .piece b { position: absolute; left: 50%; transform: translate(-50%, -50%); font: 700 12px var(--mono); }
+  .piece b.hot { color: var(--accent); }
+  .piece small { position: absolute; left: 6px; bottom: 3px; font: 600 8px var(--mono); color: #444; }
+  @media (max-width: 760px) {
+    .bp { grid-template-columns: 1fr; }
+    .bp__model { padding-top: 44px; }
+    .bp__model svg { max-width: 150px; }
+    .bp__sheets { --mm: 3px; }
+  }
+</style>

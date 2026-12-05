@@ -1,0 +1,161 @@
+---
+// A still picture of the console: the agent drafted a label, the person is
+// editing it. Plain HTML so it stays sharp; nothing in it is clickable.
+import QrCode from "../QrCode.astro";
+import { github } from "../../lib/meta.js";
+
+const tools = [
+  { label: "Text", icon: "M4 5h12M10 5v11" },
+  { label: "Image", icon: "M3 4h14v12H3zM3 13l4-4 4 4 2-2 4 4" },
+  { label: "Shape", icon: "M10 4a6 6 0 1 0 0 12a6 6 0 1 0 0-12" },
+  { label: "QR", icon: "M3 3h5v5H3zM12 3h5v5h-5zM3 12h5v5H3zM12 12h2v2h-2zM15 15h2v2h-2z" },
+  { label: "Barcode", icon: "M4 4v12M7 4v12M9 4v12M12 4v12M15 4v12M16 4v12" },
+  { label: "Line", icon: "M3 10h14" },
+];
+const layers = [
+  { icon: "T", name: "Smoked paprika", note: "26 pt", on: true },
+  { icon: "T", name: "Pimentón de la Vera", note: "9 pt" },
+  { icon: "T", name: "Opened date", note: "8 pt" },
+  { icon: "▣", name: "QR to the recipe", note: "" },
+  { icon: "─", name: "Rule", note: "" },
+];
+---
+<figure class="shot" role="img" aria-label="The inkless console: a 48 by 30 mm spice jar label on a green cutting mat, with layers on the left and a chat with Claude Code on the right.">
+  <div class="shot__top">
+    <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="4" width="26" height="8" rx="2" fill="#f4f4f5"/><rect x="6" y="8" width="20" height="2.5" rx="1" fill="#111214"/><path d="M8.5 10.5h15v17l-2.5-2-2.5 2-2.5-2-2.5 2-2.5-2-2.5 2v-17z" fill="#fff"/><rect x="13" y="15" width="2" height="2" fill="#ff5a1f"/><rect x="17" y="15" width="2" height="2" fill="#ff5a1f"/></svg>
+    <div class="shot__tabs"><span class="on">Label</span><span>Image</span><span>Blueprint</span></div>
+    <span class="shot__live"><b></b>Live with Claude Code</span>
+    <span class="shot__chip">PM290 <em>· 48 mm roll · 30 mm long</em></span>
+  </div>
+  <div class="shot__main">
+    <aside class="shot__side">
+      <h4>Add</h4>
+      <div class="shot__tools">
+        {tools.map((tool, i) => (
+          <span class:list={{ on: i === 0 }}><svg viewBox="0 0 20 20" aria-hidden="true"><path d={tool.icon} /></svg>{tool.label}</span>
+        ))}
+      </div>
+      <h4>Layers</h4>
+      <ul class="shot__layers">
+        {layers.map((layer) => (
+          <li class:list={{ on: layer.on }}><i>{layer.icon}</i>{layer.name}<small>{layer.note}</small></li>
+        ))}
+      </ul>
+      <h4>Label size</h4>
+      <div class="shot__seg"><span class="on">48×30</span><span>48×48</span><span>Free</span></div>
+    </aside>
+
+    <div class="shot__mat mat">
+      <span class="shot__ruler">0 ── 10 ── 20 ── 30 ── 40 mm</span>
+      <div class="shot__stage">
+        <span class="shot__dim">48 mm · 384 dots</span>
+        <div class="label paper">
+          <div class="label__title">SMOKED<br />PAPRIKA</div>
+          <div class="label__sel" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <span class="tag tag--you">You · resizing</span>
+          <div class="label__sub">pimentón de la vera · dulce</div>
+          <div class="label__rule"></div>
+          <div class="label__date"><b>OPENED</b><span>05 DEC 2026</span><small>best before 06/27</small></div>
+          <QrCode class="label__qr" value={github} />
+          <span class="tag tag--agent">Claude · added QR</span>
+        </div>
+      </div>
+      <span class="shot__zoom"><span>actual size</span><span>−</span><span>+</span></span>
+    </div>
+
+    <aside class="shot__side shot__side--right">
+      <h4>With your agent</h4>
+      <div class="msg"><p class="who">Claude Code</p>Made a label for the paprika jar: 48 × 30 mm on the PM290. Want the date bigger?</div>
+      <p class="event">you resized the title 22 → 26 pt</p>
+      <div class="msg msg--you"><p class="who">You</p>Add a QR to the recipe</div>
+      <p class="event"><b>✓</b> Claude saw your changes</p>
+      <div class="msg"><p class="who">Claude Code</p>Added it bottom right. Ready when you are.</div>
+      <div class="shot__actions"><span class="b">Save PNG</span><span class="b b--go">Approve &amp; print</span></div>
+    </aside>
+  </div>
+</figure>
+
+<style>
+  .shot {
+    margin: 0; border-radius: 16px; overflow: hidden; background: var(--panel); text-align: left;
+    box-shadow: 0 40px 80px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--line);
+    user-select: none;
+  }
+  .shot__top { display: flex; align-items: center; gap: 14px; height: 52px; padding: 0 16px; border-bottom: 1px solid var(--line); }
+  .shot__tabs { display: flex; gap: 4px; margin-right: auto; }
+  .shot__tabs span { font: 500 13px var(--sans); padding: 6px 11px; border-radius: 8px; color: var(--muted); }
+  .shot__tabs .on { background: var(--ink); color: var(--panel); }
+  .shot__live { display: flex; align-items: center; gap: 8px; font: 500 12px var(--mono); padding: 6px 11px; border-radius: 999px; background: rgba(31, 157, 85, 0.14); color: var(--ok); }
+  .shot__live b { width: 7px; height: 7px; border-radius: 50%; background: #1f9d55; box-shadow: 0 0 0 3px rgba(31, 157, 85, 0.25); }
+  .shot__chip { font: 500 12px var(--mono); padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--field); }
+  .shot__chip em { font-style: normal; color: var(--muted); }
+
+  .shot__main { display: grid; grid-template-columns: 210px 1fr 290px; height: 500px; }
+  .shot__side { padding: 16px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+  .shot__side--right { border-right: 0; border-left: 1px solid var(--line); }
+  h4 { margin: 6px 0 2px; font: 600 10.5px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+  .shot__tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .shot__tools span { display: grid; justify-items: center; gap: 3px; padding: 8px 0 6px; border: 1px solid var(--line); border-radius: 9px; background: var(--field); font: 500 10.5px var(--sans); color: var(--muted); }
+  .shot__tools svg { width: 17px; height: 17px; fill: none; stroke: var(--ink); stroke-width: 1.5; }
+  .shot__tools .on { border-color: var(--ink); color: var(--ink); }
+  .shot__layers { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+  .shot__layers li { display: flex; align-items: center; gap: 8px; font-size: 12.5px; padding: 6px 7px; border-radius: 8px; white-space: nowrap; }
+  .shot__layers li.on { background: var(--accent-soft); }
+  .shot__layers i { flex: none; width: 16px; height: 16px; border-radius: 4px; background: var(--panel-2); font: normal 600 9px/16px var(--mono); text-align: center; }
+  .shot__layers small { margin-left: auto; font: 10.5px var(--mono); color: var(--muted); }
+  .shot__seg { display: flex; padding: 3px; gap: 2px; border-radius: 9px; background: var(--panel-2); }
+  .shot__seg span { flex: 1; text-align: center; font: 500 12px var(--sans); padding: 5px 0; border-radius: 7px; color: var(--muted); }
+  .shot__seg .on { background: var(--field); color: var(--ink); }
+
+  .shot__mat { position: relative; overflow: hidden; display: grid; place-items: center; }
+  .shot__ruler { position: absolute; left: 16px; top: 12px; font: 500 11px var(--mono); color: rgba(255, 255, 255, 0.55); }
+  .shot__zoom { position: absolute; right: 14px; bottom: 14px; display: flex; gap: 6px; }
+  .shot__zoom span { font: 500 12px var(--mono); color: #fff; background: rgba(0, 0, 0, 0.35); padding: 6px 10px; border-radius: 8px; }
+  .shot__stage { position: relative; }
+  .shot__dim { position: absolute; bottom: 100%; left: 0; right: 0; margin-bottom: 8px; text-align: center; font: 500 11px var(--mono); color: rgba(255, 255, 255, 0.7); }
+
+  /* 48 x 30 mm, laid out in millimetres like the design file. */
+  .label { position: relative; width: calc(48 * var(--mm)); height: calc(30 * var(--mm)); border-radius: 5px; }
+  .label > * { position: absolute; }
+  .label__title { left: calc(3 * var(--mm)); top: calc(3 * var(--mm)); font: 700 calc(4.6 * var(--mm))/0.92 var(--sans); letter-spacing: -0.03em; }
+  .label__sel { left: calc(2.2 * var(--mm)); top: calc(2.2 * var(--mm)); width: calc(31 * var(--mm)); height: calc(10.6 * var(--mm)); border: 1.5px solid var(--accent); }
+  .label__sel i { position: absolute; width: 8px; height: 8px; background: #fff; border: 1.5px solid var(--accent); }
+  .label__sel i:nth-child(1) { left: -5px; top: -5px; }
+  .label__sel i:nth-child(2) { right: -5px; top: -5px; }
+  .label__sel i:nth-child(3) { left: -5px; bottom: -5px; }
+  .label__sel i:nth-child(4) { right: -5px; bottom: -5px; }
+  .label__sub { left: calc(3 * var(--mm)); top: calc(13.4 * var(--mm)); font: 500 calc(1.45 * var(--mm)) var(--mono); }
+  .label__rule { left: calc(3 * var(--mm)); top: calc(17 * var(--mm)); width: calc(42 * var(--mm)); height: 2px; background: var(--paper-ink); }
+  .label__date { left: calc(3 * var(--mm)); top: calc(19 * var(--mm)); display: grid; gap: calc(0.4 * var(--mm)); font: 500 calc(1.35 * var(--mm)) var(--mono); }
+  .label__date b { font-weight: 600; }
+  .label__date span { font-size: calc(2.2 * var(--mm)); }
+  .label__date small { font-size: calc(1.2 * var(--mm)); }
+  .label__qr { left: calc(36 * var(--mm)); top: calc(18.6 * var(--mm)); width: calc(9 * var(--mm)); height: calc(9 * var(--mm)); }
+  .tag { font: 600 11px var(--sans); color: #fff; padding: 3px 8px; border-radius: 6px; white-space: nowrap; }
+  .tag--you { background: #2b59ff; left: calc(22 * var(--mm)); top: calc(-1.4 * var(--mm)); }
+  .tag--agent { background: var(--accent); right: calc(1 * var(--mm)); bottom: calc(-1.4 * var(--mm)); }
+
+  .msg { font-size: 12.5px; line-height: 1.45; padding: 9px 11px; border-radius: 11px; background: var(--field); border: 1px solid var(--line); }
+  .who { display: flex; align-items: center; gap: 6px; font: 600 10.5px var(--mono); color: var(--muted); margin-bottom: 3px; }
+  .who::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+  .msg--you { background: rgba(43, 89, 255, 0.14); border-color: rgba(43, 89, 255, 0.38); }
+  .msg--you .who::before { background: #2b59ff; }
+  .event { display: flex; align-items: center; gap: 8px; font: 500 10.5px var(--mono); color: var(--muted); }
+  .event::before { content: ""; flex: 0 0 12px; height: 1px; background: var(--line-strong); }
+  .event b { color: var(--ok); }
+  .shot__actions { margin-top: auto; display: flex; gap: 8px; }
+  .b { flex: 1; text-align: center; font: 600 13px var(--sans); padding: 11px 0; border-radius: 10px; border: 1px solid var(--line); background: var(--field); }
+  .b--go { display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--ink); color: var(--panel); border-color: var(--ink); }
+  .b--go::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--accent); }
+
+  @media (max-width: 1100px) {
+    .shot__main { grid-template-columns: 1fr 280px; }
+    .shot__side:not(.shot__side--right) { display: none; }
+  }
+  @media (max-width: 760px) {
+    .shot__main { grid-template-columns: 1fr; height: 330px; }
+    .shot__side--right, .shot__live, .shot__chip em, .shot__ruler, .shot__zoom { display: none; }
+    .shot__top { gap: 10px; }
+    .shot__mat { --mm: 6.4px; }
+  }
+</style>

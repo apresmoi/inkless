@@ -1,0 +1,29 @@
+---
+title: Blueprints for 3D pens
+description: Cut a 3D model into flat pieces, print them on labels and trace them with a 3D pen.
+---
+
+import { withBase } from "../../../lib/base.js";
+
+A 3D pen draws in plastic. Blueprint turns a 3D model into flat pieces you trace on printed labels, then join into the model. <a href={withBase("/blueprint/")}>Open it</a>.
+
+## Steps
+
+1. **Load a model.** An STL or OBJ file, or one of the built-in demos.
+2. **Set the real height** in millimetres.
+3. **Pick a cut.**
+   - *Slotted:* a few cross sections with slots, so they slide into each other.
+   - *Stacked:* many thin layers you stack and weld.
+4. **Pick a fill** for each piece: *outline*, *solid* or *ribs* (an outline with cross ribs for strength).
+5. **Print.** Each piece is numbered in its middle and laid out across as many labels as it needs. Pieces larger than one label are split, with alignment marks to line them up.
+6. **Build it.** The 3D view and the numbered steps show where each piece goes.
+
+## From the terminal
+
+```sh
+npx inkless blueprint rocket.stl --method slotted --fill ribs --height 120 --out rocket.json
+npx inkless preview rocket.json   # every label as a PNG
+npx inkless print rocket.json
+```
+
+The result is a normal <a href={withBase("/reference/design-format/")}>design file</a> with one page per label.

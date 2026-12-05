@@ -1,35 +1,41 @@
 ---
 title: Quickstart
-description: Prepare a label and print over Classic Bluetooth.
+description: Print your first label from the website, the terminal or a coding agent.
 ---
 
 import { withBase } from "../../lib/base.js";
 
+Before anything else:
+
+1. Turn the printer on and pair it in your computer's Bluetooth settings.
+2. Close the printer's phone app. Only one of them can hold the printer.
+
 ## Website
 
-1. Pair PM290 in your system Bluetooth settings, turn it on, and close the phone's printer app.
-2. Open <a href={withBase("/")}>the print app</a> in a browser with Web Serial Bluetooth support.
-3. Load an image or create glyphcss artwork. Use **Scene** to combine shapes, WordArt, and imported models. Check the paper preview; it is the actual one-bit output.
-4. Select **connect**, choose the paired printer, then select **print**. **Save PNG** also works without a printer connection.
+1. Open the <a href={withBase("/label/")}>label designer</a> in Chrome or Edge on a computer.
+2. Add some text or an image. The preview shows the exact dots.
+3. Click **Connect**, pick the paired printer, then **Print**.
 
-Browser printing uses Classic SPP through Web Serial. Its job bytes match the captured phone references, but a physical browser print still needs validation. If Web Serial is unavailable, export PNG and use the CLI. See [Chrome's Bluetooth Serial documentation](https://developer.chrome.com/blog/serial-over-bluetooth).
+Printing from the browser uses Web Serial over Bluetooth. Safari and Firefox do not have it; use the terminal there. Browser printing is new and not yet tested on every printer.
 
-### Compose a scene
+## Terminal
 
-1. Select **Scene**, then add shapes, text, or a local model. Supported model formats are OBJ, GLB, glTF, and STL; select companion `.bin` files alongside a glTF file.
-2. Select an object in the list. Adjust its position, rotation, and scale in the controls. For text, choose a font, extrusion profile, and warp.
-3. Drag the paper to orbit the shared camera and scroll to zoom. Save or print the resulting one-bit preview.
-
-## Command line
-
-Node 22 or newer, on macOS or Linux. Pair the printer and close the phone app first. On macOS, allow the inkless helper's Bluetooth access when prompted.
+Node 22 or newer, on macOS or Linux.
 
 ```sh
-npx inkless preview test/fixtures/labelnize/card.png
-npx inkless check
-npx inkless print test/fixtures/labelnize/card.png
+npx inkless preview photo.jpg   # the exact dots, saved as a PNG, no printer needed
+npx inkless check               # the printer answers, nothing prints
+npx inkless print photo.jpg     # print, and wait until the printer is done
 ```
 
-`preview` writes `/tmp/inkless/preview.png` without connecting. `check` asks the printer to answer without printing. Failed print jobs are never retried automatically.
+On macOS the first run asks for Bluetooth permission for a small helper app. On Linux, pair with `bluetoothctl` first.
 
-See the <a href={withBase("/reference/cli/")}>CLI reference</a> for image, text, and export options.
+For the HP6-C, add `--printer hp6 --address <MAC>`. See <a href={withBase("/printers/")}>supported printers</a>.
+
+## Coding agent
+
+```sh
+npx inkless skill install
+```
+
+Then ask Claude Code or Codex for a label, for example "make a label for the paprika jar and print it". The agent opens the console with a draft, waits for you to approve it, and prints. See <a href={withBase("/tools/console/")}>console and agents</a>.

@@ -13,9 +13,19 @@ sticker printer and the HP6-C label maker.
   Unix socket. `native/linux/rfcomm.py`: the same pipe over stdio with BlueZ.
 - Helper frames: `[type][uint32 BE length][payload]`; W write, Q quit, O opened,
   A ack, D printer bytes, L device list, E error.
+- `src/core/design`: the design document (`schema.js`) and its renderer, filters,
+  QR and Code 128. `src/core/blueprint`: 3D model to numbered pen pieces on labels.
+- `src/node/console`: the `inkless console` server (localhost, SSE, long-poll
+  `wait`); it serves `packages/console/dist`.
+- `packages/console`: the React console (label designer, image studio,
+  blueprint) with two connections: agent (CLI server) and browser (Web Serial).
+- `site/`: Astro + Starlight website that embeds the console for browser
+  printing. Base path from `SITE_BASE` (default `/`; Pages deploy sets `/inkless`).
+- `skills/inkless`: the agent skill; `.claude-plugin`, `.codex-plugin`,
+  `install.mjs` package it. `design/CONTRACT.md` records the module contracts.
 
 **Scope.** This project is its own thing. It was born inside `glyphcss` as "print
-a glyphcss render on a sticker", and that is still the reference use case — but
+a glyphcss render on a sticker", and that is still the reference use case, but
 the printer is a general 1-bit thermal target and nothing here depends on
 glyphcss. It currently lives at `glyphcss/printer` with its own git repo and
 has a standalone public repository. Do not couple it to glyphcss
@@ -47,8 +57,8 @@ and a `34 12` magic before the terminator. A job is speed `0a 19`, density
 `09 <5|9|13>`, start `03 02 20 03`, `02 0b 00`, the raster in `00` frames of
 288 bytes, then end `03 01 20 03`.
 
-- The raster is 96 dots (12 bytes) per row, **1 = burn** — no inversion, unlike
-  TSPL — and the label reads a quarter turn from the row order.
+- The raster is 96 dots (12 bytes) per row, **1 = burn** (no inversion, unlike
+  TSPL), and the label reads a quarter turn from the row order.
 - 288 rows = 36 mm. Longer rasters print past the label's end; the printer adds
   its own ~2 mm margin at each end and ~1 mm along each edge.
 - Select it by `--address`: it forgets its link key when the phone app
@@ -103,7 +113,7 @@ and a copy of the package live in `~/inkless-test` there.
 
 ## Gotchas
 
-- Do **not** send RCSP opcode 11 (switch-device) — kills BLE advertising until power cycle.
+- Do **not** send RCSP opcode 11 (switch-device): it kills BLE advertising until power cycle.
 - USB CDC answers `ERROR0` to everything. It is a charging stub.
 - The phone app and host cannot hold the printer together.
 - Release the printer connection when finished.

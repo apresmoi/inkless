@@ -1,0 +1,9 @@
+---
+// The docs' phone menu ends with the site links the header hides.
+import Nav from "./Nav.astro";
+---
+<div class="mobile-links"><Nav current="docs" /></div>
+<style>
+  .mobile-links { border-top: 1px solid var(--line); padding: 0.75rem 0; }
+  .mobile-links :global(.site-nav) { flex-wrap: wrap; overflow: visible; }
+</style>

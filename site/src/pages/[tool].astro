@@ -1,0 +1,48 @@
+---
+// /label/, /image/ and /blueprint/: the console, full screen, printing from the browser.
+import "@inkless/console/styles.css";
+import BaseHead from "../components/BaseHead.astro";
+import ToolConsole from "../components/tools/ToolConsole.tsx";
+import { withBase } from "../lib/base.js";
+import { github } from "../lib/meta.js";
+import { tools, toolTitle } from "../lib/tools.js";
+
+export function getStaticPaths() {
+  return Object.keys(tools).map((tool) => ({ params: { tool } }));
+}
+
+const tool = Astro.params.tool as keyof typeof tools;
+---
+<html lang="en">
+  <head>
+    <BaseHead title={toolTitle(tool)} description={tools[tool].description} path={`/${tool}/`} />
+  </head>
+  <body>
+    <nav class="strip" aria-label="Site">
+      <a href={withBase("/")} class="strip__home">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
+        inkless home
+      </a>
+      <a href={withBase("/introduction/")}>Docs</a>
+      <a href={github} rel="noopener">GitHub</a>
+    </nav>
+    <main class="console">
+      <ToolConsole client:only="react" tool={tool}>
+        <p slot="fallback" class="console__loading">Loading the {tools[tool].name.toLowerCase()}…</p>
+      </ToolConsole>
+    </main>
+    <noscript><p class="console__loading">The console needs JavaScript.</p></noscript>
+  </body>
+</html>
+
+<style>
+  :global(body) { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+  .strip { flex: none; display: flex; align-items: center; gap: 4px; height: 34px; padding: 0 10px; border-bottom: 1px solid var(--line); background: var(--bg); font-size: 12.5px; }
+  .strip a { color: var(--muted); text-decoration: none; padding: 4px 8px; border-radius: 6px; }
+  .strip a:hover { color: var(--ink); background: var(--field); }
+  .strip__home { display: inline-flex; align-items: center; gap: 7px; margin-right: auto; }
+  .console { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .console :global(astro-island) { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .console :global(astro-island > *) { flex: 1; min-height: 0; }
+  .console__loading { margin: auto; color: var(--muted); font: 500 13px var(--mono); }
+</style>

@@ -1,23 +1,29 @@
 ---
 title: CLI
-description: The inkless command for macOS and Linux.
+description: Every inkless command and option.
 ---
 
-Node 22 or newer. Pair the printer first and close its phone app.
+import { withBase } from "../../../lib/base.js";
+
+Node 22 or newer, on macOS or Linux. Pair the printer and close its phone app first. Every command works with `npx inkless`.
+
+## Print and preview
 
 ```sh
-npx inkless preview art.png      # exact black-and-white PNG, no printer
-npx inkless check                # the printer answers, nothing prints
-npx inkless print art.png        # print, then wait for the printer to finish
-npx inkless printers             # supported printers and paired devices
+inkless preview <file|text>    # the exact black and white result as a PNG; no printer
+inkless check                  # the printer answers; nothing prints
+inkless print <file|text>      # print, then wait until the printer is done
+inkless printers               # supported printers and the ones you paired
 ```
+
+`print` and `preview` take an image, a text file, quoted text (`"line one\nline two"`), `-` for stdin, or a design file (`*.json` with `"version": 1`). A design prints every page.
 
 | Option | Effect |
 | --- | --- |
 | `--printer pm290\|hp6` | Which printer; default PM290 |
 | `--style floyd\|atkinson\|ordered\|threshold` | How grays become dots; photos default to floyd, text to threshold |
 | `--level <0-255>` | Lightness cut-off; default 128, text 160 |
-| `--size <W>x<H>` | Fixed label size in mm on the PM290 roll |
+| `--size <W>x<H>` | Fixed label size in mm on the PM290 roll, e.g. `48x30` |
 | `--width <dots>` | PM290 print width, 1 to 384 |
 | `--invert` | Swap black and white |
 | `--dark` / `--light` | Burn harder or softer |
@@ -25,8 +31,51 @@ npx inkless printers             # supported printers and paired devices
 | `--export-job <file>` | `print` saves the printer bytes and sends nothing |
 | `--address <MAC>` / `--name <text>` | Pick the printer |
 
-Every print also saves `/tmp/inkless/last.png`. An almost empty artwork is refused. A failed
-print is never retried.
+Every print also saves `/tmp/inkless/last.png`. An almost empty picture is refused. A failed print is never retried.
 
-On macOS a small background app holds the Bluetooth connection and asks for permission on
-first use. On Linux, inkless uses BlueZ through Python; pair with `bluetoothctl` first.
+## Console
+
+```sh
+inkless console [design.json|image|text] [--port N] [--no-open] [--printer ..]
+inkless console show <design.json|image|text>
+inkless console say "<text>"
+inkless console wait [--until approved|any] [--timeout 600]
+inkless console get [--out design.json]
+inkless console stop
+```
+
+See <a href={withBase("/tools/console/")}>console and agents</a> for the loop.
+
+## Blueprint
+
+```sh
+inkless blueprint <model.stl|obj> [--method slotted|stacked] [--fill outline|solid|ribs] [--height 120] [--out design.json] [--preview dir]
+```
+
+Writes a design file with one page per label. `--preview` also saves each label as a PNG.
+
+## Skill
+
+```sh
+inkless skill install [--agent claude|codex|all]
+```
+
+Copies the inkless skill into the agent's skills folder.
+
+## Console HTTP API
+
+The console listens on `http://127.0.0.1:4380` (the next free port if taken). The running port is in `~/.inkless/console.json`.
+
+| Method | Path | Does |
+| --- | --- | --- |
+| GET | `/api/state` | Design, messages, status and printer |
+| GET | `/api/events` | Server-sent `state` events on every change |
+| PUT | `/api/design` | Replace the design: `{ design, from }` |
+| POST | `/api/messages` | Post a message: `{ from, text }` |
+| POST | `/api/approve` | Approve, and print with `{ print: true }` |
+| POST | `/api/printer/check` | Ask the printer to answer |
+| GET | `/api/wait?since=<rev>&until=approved\|any&timeout=<s>` | Wait for a change; 204 on timeout |
+
+## Bluetooth
+
+On macOS a small background app holds the Bluetooth connection and asks for permission on first use. On Linux, inkless uses BlueZ RFCOMM; pair with `bluetoothctl` first.

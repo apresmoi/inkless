@@ -6,6 +6,9 @@ on:
       - main
     paths:
       - "site/**"
+      - "packages/console/**"
+      - "packages/inkless/src/core/**"
+      - "package-lock.json"
       - ".github/workflows/deploy-website.yml"
   workflow_dispatch:
 
@@ -25,6 +28,9 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      # GitHub Pages serves project sites under /inkless/ until a custom domain is set.
+      SITE_BASE: /inkless
     defaults:
       run:
         working-directory: site
@@ -37,10 +43,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: site/package-lock.json
 
       - name: Install dependencies
         run: npm ci
+        working-directory: .
 
       - name: Run website tests
         run: npm test

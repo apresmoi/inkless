@@ -1,0 +1,62 @@
+---
+import Logo from "./Logo.astro";
+import { withBase } from "../lib/base.js";
+import { contributing, github } from "../lib/meta.js";
+
+const columns = [
+  {
+    title: "Tools",
+    links: [
+      { href: withBase("/label/"), label: "Label designer" },
+      { href: withBase("/image/"), label: "Image studio" },
+      { href: withBase("/blueprint/"), label: "Blueprint" },
+    ],
+  },
+  {
+    title: "Docs",
+    links: [
+      { href: withBase("/quickstart/"), label: "Quickstart" },
+      { href: withBase("/printers/"), label: "Supported printers" },
+      { href: withBase("/tools/console/"), label: "Console and agents" },
+      { href: withBase("/reference/cli/"), label: "CLI reference" },
+    ],
+  },
+  {
+    title: "Project",
+    links: [
+      { href: github, label: "GitHub" },
+      { href: contributing, label: "Add your printer" },
+      { href: `${github}/blob/main/LICENSE`, label: "MIT licence" },
+    ],
+  },
+];
+---
+<footer class="footer">
+  <div class="wrap footer__grid">
+    <div class="footer__brand">
+      <Logo height={26} />
+      <p>Print stickers and labels on cheap Bluetooth thermal printers. No ink, no vendor app.</p>
+    </div>
+    {columns.map((column) => (
+      <div>
+        <h2>{column.title}</h2>
+        <ul>{column.links.map((link) => <li><a href={link.href}>{link.label}</a></li>)}</ul>
+      </div>
+    ))}
+  </div>
+  <p class="wrap footer__note">MIT licensed. Not made by or affiliated with the printer makers.</p>
+</footer>
+<style>
+  .footer { border-top: 1px solid var(--line); padding: 56px 0 32px; margin-top: 40px; }
+  .footer__grid { display: grid; grid-template-columns: 2fr repeat(3, 1fr); gap: 32px; }
+  .footer__brand p { margin-top: 14px; max-width: 30ch; color: var(--muted); font-size: 14px; }
+  h2 { font: 600 11px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-bottom: 12px; }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  a { color: var(--ink-soft); text-decoration: none; font-size: 14px; }
+  a:hover { color: var(--ink); }
+  .footer__note { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+  @media (max-width: 760px) {
+    .footer__grid { grid-template-columns: 1fr 1fr; }
+    .footer__brand { grid-column: 1 / -1; }
+  }
+</style>

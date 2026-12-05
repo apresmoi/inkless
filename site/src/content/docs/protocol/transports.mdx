@@ -1,25 +1,35 @@
 ---
 title: Transports
-description: Classic Bluetooth SPP from macOS and the browser.
+description: How the job reaches the printer from the terminal and the browser.
 ---
 
-Both maintained senders use **Classic Bluetooth SPP**, a binary-safe RFCOMM stream. Pair the printer in system settings and close any phone app holding it. No Jieli app authentication is needed.
+import { withBase } from "../../../lib/base.js";
 
-| Sender | Connection | Verification |
-|---|---|---|
-| macOS CLI | LaunchServices background app, native IOBluetooth | Physical reference labels verified |
-| Website | Web Serial, standard Bluetooth SPP service | Automated transport and byte-parity tests; physical validation pending |
+Every path uses **Classic Bluetooth SPP**, a plain byte stream over RFCOMM (channel 1 on the tested printers). It carries the picture bytes unchanged and needs no login.
 
-The native helper needs an `NSApplication` main run loop. Launching equivalent code directly from a terminal, or opening `/dev/cu.PM290`, did not establish the working path. `make` builds the helper; the CLI launches it automatically. Grant its Bluetooth permission when requested. Rebuilding its ad-hoc signature may prompt again.
+| Where | How |
+| --- | --- |
+| macOS | A small background app (`InklessBluetooth.app`) holds the connection with IOBluetooth and pipes bytes to the CLI |
+| Linux | BlueZ RFCOMM sockets through a small Python script |
+| Browser | Web Serial with the Bluetooth serial port service (Chrome, Edge) |
 
-## Flow control and completion
+The CLI starts the macOS helper itself. It needs a real app run loop, which is why opening `/dev/cu.*` or calling Bluetooth straight from a terminal does not work. The first run asks for Bluetooth permission; rebuilding the helper may ask again.
 
-The native sender caps each write at the negotiated RFCOMM MTU and waits 3 ms between chunks. The browser sends small paced chunks through Web Serial's writable stream; the browser owns RFCOMM framing.
+## One print session
 
-Both require a complete CONFIG response before sending a job, then all writes plus a new standalone `63 00` completion. A matching byte pair inside a progress or CONFIG frame is not completion. No sender automatically retries a failed job.
+All three paths share the same session:
 
-Web Serial requires HTTPS or localhost and browser Bluetooth RFCOMM support. See [Chrome's implementation notes](https://developer.chrome.com/blog/serial-over-bluetooth). Browser availability alone does not prove printer compatibility.
+1. **Hello.** Send the printer's hello and wait for its answer: the `CONFIG` reply on the PM290, the serial number on the HP6-C.
+2. **Job.** Send the job in 512 byte chunks, 3 ms apart, never more than the link's MTU at once.
+3. **Done.** Wait for the printer's own "finished" signal: a new `63 00` on the PM290, a status frame that goes from printing to idle on the HP6-C.
 
-## Retired paths
+A print is only reported as done when the printer says so. If anything times out, inkless stops and says so. It never retries a print on its own.
 
-BLE FF02 altered binary bytes and produced horizontal wrapping. The sanitizer did not fix that transport defect, so BLE and its authentication experiments were removed. USB CDC answered `ERROR0` and was not a usable print transport.
+## Good to know
+
+- Only one device can hold the printer. Close the phone app first.
+- Web Serial needs HTTPS or localhost, and a browser with Bluetooth serial support.
+- The HP6-C needs its baseband link opened before RFCOMM, and it forgets its pairing when the phone app connects. Pick it with `--address`.
+- Bluetooth Low Energy was tried and dropped: it changed bytes and wrapped the picture sideways.
+
+The job formats: <a href={withBase("/protocol/tspl-job/")}>the TSPL job</a> for the PM290. The HP6-C format is in [RESEARCH.md](https://github.com/apresmoi/inkless/blob/main/RESEARCH.md#hp6-c).

@@ -1,0 +1,38 @@
+---
+title: Label designer
+description: Lay out text, images, shapes, QR codes and barcodes on a label at its real size.
+---
+
+import { withBase } from "../../../lib/base.js";
+
+The label designer puts your label on a cutting mat at its real size, with a millimetre grid. What you see is what the printer burns. <a href={withBase("/label/")}>Open it</a>.
+
+## Add things
+
+| Element | What it is |
+| --- | --- |
+| Text | Sans, serif, mono or display; fixed size in points or fitted to its box |
+| Image | A picture, turned into dots with the same looks as the <a href={withBase("/tools/image-studio/")}>image studio</a> |
+| Shape | Rectangle, ellipse or line; outline or filled |
+| QR code | Any text or link |
+| Barcode | Code 128 |
+| Line | A straight rule |
+
+Everything can be moved, resized, turned and drawn white on black.
+
+## Layers
+
+Elements stack in the layers list. The top of the list is drawn last. Select a layer to edit it.
+
+## Label size
+
+- **PM290:** 48 mm wide, any length from 5 to 500 mm. Each page can have its own length.
+- **HP6-C:** always 36 × 12 mm.
+
+A design can have many pages. They print one after another.
+
+## Preview and print
+
+The preview is the exact black and white picture at 8 dots per millimetre. Click **Connect** to pick the paired printer, then **Print**. You can also save a PNG or the design file.
+
+The same designer runs on your computer with `inkless console`, where an agent can edit it with you. See <a href={withBase("/tools/console/")}>console and agents</a>.
