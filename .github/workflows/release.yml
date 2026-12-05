@@ -1,0 +1,37 @@
+name: Release
+
+# Publishing a GitHub release (tag vX.Y.Z) publishes the inkless package to npm.
+# Runs on macOS because the package ships the macOS Bluetooth helper, built here.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  id-token: write # npm provenance: the package links back to this commit
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  npm:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          cache: npm
+          registry-url: https://registry.npmjs.org
+      - name: Tag matches the package version
+        run: |
+          version=$(node -p "require('./packages/inkless/package.json').version")
+          test "${GITHUB_REF_NAME}" = "v${version}" || { echo "tag ${GITHUB_REF_NAME} is not v${version}"; exit 1; }
+      - run: npm ci -w inkless -w @inkless/console
+      - run: npm test -w inkless
+      # prepack builds the console and the macOS helper into the package.
+      - run: npm publish -w inkless --access public --provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
