@@ -42,10 +42,10 @@ enum SPP {
         var timeout: TimeInterval = 45
 
         static func live() -> Configuration {
-            let root = ProcessInfo.processInfo.environment["PM290_HOME"]
+            let root = ProcessInfo.processInfo.environment["INKLESS_HOME"]
                 ?? FileManager.default.currentDirectoryPath
             return Configuration(appURL: URL(fileURLWithPath: root)
-                .appendingPathComponent(".build/Pm290SPP.app"))
+                .appendingPathComponent(".build/InklessSPP.app"))
         }
     }
 
@@ -86,7 +86,7 @@ enum SPP {
             throw PrinterError("SPP helper is missing; run make")
         }
         let id = UUID().uuidString
-        let directory = configuration.temporaryRoot.appendingPathComponent("pm290-spp-\(id)")
+        let directory = configuration.temporaryRoot.appendingPathComponent("inkless-spp-\(id)")
         try manager.createDirectory(at: directory, withIntermediateDirectories: false,
                                     attributes: [.posixPermissions: 0o700])
         defer { try? manager.removeItem(at: directory) }

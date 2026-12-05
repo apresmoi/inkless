@@ -15,21 +15,21 @@ import { withBase } from "../../../lib/base.js";
 |---|---|
 | `--address <MAC>` | Select a paired device by Bluetooth address |
 | `--name <text>` | Match a paired device by name; default PM290 |
-| `--dry` | Write `/tmp/pm290/last.pbm` without connecting or printing |
+| `--dry` | Write `/tmp/inkless/last.pbm` without connecting or printing |
 | `--export-job <path>` | Export the complete SPP job without connecting |
 | `--dark` / `--light` | Select density 15 / 6 instead of 10 |
 | `--invert` | Invert the source image |
 | `--width <dots>` | Set raster width, padded to a byte boundary, up to 384 dots |
 
-Set `PM290_PBM_OUTPUT` to change the preview destination. Output failures make the command fail; they never fall through to printing.
+Set `INKLESS_PBM_OUTPUT` to change the preview destination. Output failures make the command fail; they never fall through to printing.
 
 ```sh
 git clone https://github.com/apresmoi/inkless.git
 cd inkless
 make
-./pm290 print test/fixtures/labelnize/card.png --dry
-./pm290 spp
-./pm290 print test/fixtures/labelnize/card.png
+./inkless print test/fixtures/labelnize/card.png --dry
+./inkless spp
+./inkless print test/fixtures/labelnize/card.png
 ```
 
 Pair PM290 in Mac Bluetooth settings first, close the phone app, and allow the helper's Bluetooth permission. Images are dithered to one bit. Inspect a dry run before printing generated artwork.

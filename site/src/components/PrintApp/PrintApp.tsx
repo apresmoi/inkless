@@ -47,7 +47,7 @@ import {
 import { PaperStage, type ZoomMode, type PaperOrbitHandlers } from "./PaperStage";
 import { loadStickerTiles, useShapeTiles, type StickerTile } from "./galleryTray";
 
-// pm290's workbench: a left rail for SOURCE configuration (mode switcher +
+// inkless's workbench: a left rail for SOURCE configuration (mode switcher +
 // per-mode fields), a center stage whose ONLY visible surface is the true
 // 1:1-dot paper preview (the 3D/WordArt glyphcss scenes are hidden RASTER
 // ENGINES, not a second view — see ThreeDMode.tsx/WordArtMode.tsx's
@@ -543,7 +543,7 @@ export default function PrintApp() {
     const canvas = previewCanvasRef.current;
     if (!canvas || !bitsRef.current) return;
     const link = document.createElement("a");
-    link.download = "pm290-label.png";
+    link.download = "inkless-label.png";
     link.href = canvas.toDataURL("image/png");
     link.click();
   }, []);
@@ -784,7 +784,7 @@ export default function PrintApp() {
           )}
           {!webSerialSupported && (
             <p className="dn-note dn-note--error">
-              Bluetooth printing needs a browser with Web Serial support. You can save the image and print it with the <code>pm290</code> CLI.
+              Bluetooth printing needs a browser with Web Serial support. You can save the image and print it with the <code>inkless</code> CLI.
             </p>
           )}
           <div className="pm-log" ref={logRef}>
@@ -811,7 +811,7 @@ export default function PrintApp() {
         ))}
       </PrintTray>
 
-      <PrintMobileTabs label="pm290 panels" items={[
+      <PrintMobileTabs label="inkless panels" items={[
         { id: "rail", label: "Source", controls: "pm-rail-panel", expanded: mobilePanel === "rail", onClick: () => setMobilePanel((c) => c === "rail" ? null : "rail") },
         { id: "controls", label: "Controls", controls: "pm-controls-panel", expanded: mobilePanel === "controls", onClick: () => setMobilePanel((c) => c === "controls" ? null : "controls") },
         { id: "presets", label: "Gallery", controls: "pm-presets-panel", expanded: mobilePanel === "presets", onClick: () => setMobilePanel((c) => c === "presets" ? null : "presets") },

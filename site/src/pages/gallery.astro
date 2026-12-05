@@ -4,7 +4,7 @@
 // what actually fits a handful of preset stickers. Follows the reference
 // gallery's visual language (dark cards, cyan/orange terminal accents, one
 // action row per tile) without porting its full 3D mesh workbench, which
-// pm290 has no use for — these are pregenerated, static ASCII files.
+// inkless has no use for — these are pregenerated, static ASCII files.
 import DocsHeader from "../components/DocsHeader.astro";
 import BaseHead from "../components/BaseHead.astro";
 import { withBase } from "../lib/base.js";
@@ -34,7 +34,7 @@ const stickers = ORDER.map((slug) => {
   return { slug, label: LABELS[slug] ?? slug, art: entry[1].replace(/\s+$/, "") };
 });
 
-const title = "Gallery — ready-to-print glyph art | pm290";
+const title = "Gallery — ready-to-print glyph art | inkless";
 const description = "Pregenerated ASCII glyph art, ready to print straight to a PM290 thermal sticker printer or load into the app to dither and tune first.";
 ---
 <html lang="en">

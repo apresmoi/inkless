@@ -1,4 +1,4 @@
-/* pm290-specific styles. Shared workbench styles provide the rail, stage,
+/* inkless-specific styles. Shared workbench styles provide the rail, stage,
    dock, footer, and mobile layout; this file owns mode controls and paper. */
 
 :root { --sl-nav-height: 72px; }

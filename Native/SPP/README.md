@@ -4,7 +4,7 @@ This background app gives IOBluetooth its required main application run loop.
 Launch it through LaunchServices with one private request file:
 
 ```text
-open -W -n .build/Pm290SPP.app --args --request /absolute/request.json
+open -W -n .build/InklessSPP.app --args --request /absolute/request.json
 ```
 
 The JSON request is version 1 and contains `id`, `action`, `name`, optional

@@ -3,7 +3,7 @@
 // query param: the art can be a few KB and would round-trip through the URL
 // bar and history for no reason.
 
-const KEY = "pm290:pending-preset";
+const KEY = "inkless:pending-preset";
 
 export function queuePresetForApp(art) {
   sessionStorage.setItem(KEY, art);

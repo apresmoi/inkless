@@ -1,6 +1,6 @@
-# pm290 — operator notes
+# inkless — operator notes
 
-Bluetooth CLI for the PM290 / Jieli thermal sticker printer.
+Bluetooth CLI for 1-bit thermal printers: the PM290 / Jieli sticker printer and the HP6-C label maker.
 
 **Scope.** This project is its own thing. It was born inside `glyphcss` as "print
 a glyphcss render on a sticker", and that is still the reference use case — but
@@ -74,13 +74,13 @@ BITMAP 0,0,48,<height>,1,<data>ALLEND
 
 ```
 make
-./pm290 help
-./pm290 spp                    # Classic CONFIG query, no print
-./pm290 spp --printer hp6 --address <MAC>   # HP6-C serial query, no print
-./pm290 print img.png --printer hp6         # 36x12 mm label
-./pm290 print img.png --dry      # raster only -> /tmp/pm290/last.pbm
-./pm290 print img.png --dark     # DENSITY 15
-./pm290 print img.png --export-job /tmp/pm290/job.bin  # SPP bytes; no connection
+./inkless help
+./inkless spp                    # Classic CONFIG query, no print
+./inkless spp --printer hp6 --address <MAC>   # HP6-C serial query, no print
+./inkless print img.png --printer hp6         # 36x12 mm label
+./inkless print img.png --dry      # raster only -> /tmp/inkless/last.pbm
+./inkless print img.png --dark     # DENSITY 15
+./inkless print img.png --export-job /tmp/inkless/job.bin  # SPP bytes; no connection
 make check-parity               # compare two captured app jobs; no printing
 ```
 

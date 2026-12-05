@@ -1,6 +1,6 @@
 # Build output
 .build/
-/pm290
+/inkless
 
 # Legacy local Bluetooth state
 .state.json

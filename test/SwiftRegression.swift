@@ -80,14 +80,14 @@ private enum SwiftRegression {
         let fixtures = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
             .appendingPathComponent("test/fixtures/labelnize")
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("pm290-export-\(UUID().uuidString)")
+            .appendingPathComponent("inkless-export-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
         for name in ["card", "ruler"] {
             let destination = root.appendingPathComponent("jobs/\(name).bin")
             let result = try runCLI(
                 ["print", fixtures.appendingPathComponent("\(name).png").path,
                  "--export-job", destination.path],
-                environment: ["PM290_PBM_OUTPUT": root.appendingPathComponent("last.pbm").path],
+                environment: ["INKLESS_PBM_OUTPUT": root.appendingPathComponent("last.pbm").path],
                 timeout: 3
             )
             try require(result.status == 0 && result.output.contains("no Bluetooth"),
@@ -106,7 +106,7 @@ private enum SwiftRegression {
         let failure = try runCLI(
             ["print", fixtures.appendingPathComponent("card.png").path,
              "--export-job", blocker.appendingPathComponent("job.bin").path],
-            environment: ["PM290_PBM_OUTPUT": root.appendingPathComponent("last.pbm").path]
+            environment: ["INKLESS_PBM_OUTPUT": root.appendingPathComponent("last.pbm").path]
         )
         try require(failure.status != 0 && !failure.output.contains("exported"),
                     "failed export was reported as successful")
@@ -190,7 +190,7 @@ private enum SwiftRegression {
         let destination = root.appendingPathComponent("label.bin")
         let result = try runCLI(
             ["print", fixture, "--printer", "hp6", "--export-job", destination.path],
-            environment: ["PM290_PBM_OUTPUT": root.appendingPathComponent("last.pbm").path],
+            environment: ["INKLESS_PBM_OUTPUT": root.appendingPathComponent("last.pbm").path],
             timeout: 10
         )
         try require(result.status == 0, "HP6 export failed: \(result.output)")
@@ -203,7 +203,7 @@ private enum SwiftRegression {
         let rejected = try runCLI(
             ["print", fixture, "--printer", "hp6", "--width", "288",
              "--export-job", root.appendingPathComponent("rejected.bin").path],
-            environment: ["PM290_PBM_OUTPUT": root.appendingPathComponent("rejected.pbm").path],
+            environment: ["INKLESS_PBM_OUTPUT": root.appendingPathComponent("rejected.pbm").path],
             timeout: 10
         )
         try require(rejected.status != 0 && rejected.output.contains("--width"),
@@ -214,7 +214,7 @@ private enum SwiftRegression {
 
         let unknown = try runCLI(
             ["print", fixture, "--printer", "hp7", "--dry"],
-            environment: ["PM290_PBM_OUTPUT": root.appendingPathComponent("unknown.pbm").path],
+            environment: ["INKLESS_PBM_OUTPUT": root.appendingPathComponent("unknown.pbm").path],
             timeout: 10
         )
         try require(unknown.status != 0 && unknown.output.contains("--printer"),
@@ -223,7 +223,7 @@ private enum SwiftRegression {
 
     private static func testPBMWriteCreatesParent() throws {
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("pm290-swift-\(UUID().uuidString)")
+            .appendingPathComponent("inkless-swift-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
         let output = root.appendingPathComponent("missing/nested/last.pbm")
         let raster = (bytesPerRow: 1, height: 2, data: Data([0x80, 0x01]))
@@ -299,7 +299,7 @@ private enum SwiftRegression {
 
     private static func testSPPLaunchLifecycle() async throws {
         let manager = FileManager.default
-        let root = manager.temporaryDirectory.appendingPathComponent("pm290-launch-test-\(UUID().uuidString)")
+        let root = manager.temporaryDirectory.appendingPathComponent("inkless-launch-test-\(UUID().uuidString)")
         try manager.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? manager.removeItem(at: root) }
         let app = root.appendingPathComponent("Fake.app")
@@ -326,7 +326,7 @@ private enum SwiftRegression {
             }
             let observed = try Data(contentsOf: app.appendingPathComponent("observed-job.bin"))
             try require(observed == job, "SPP launch altered the captured binary job")
-            let leftovers = try manager.contentsOfDirectory(atPath: root.path).filter { $0.hasPrefix("pm290-spp-") }
+            let leftovers = try manager.contentsOfDirectory(atPath: root.path).filter { $0.hasPrefix("inkless-spp-") }
             try require(leftovers.isEmpty, "SPP leaked request directory after \(mode)")
         }
         try Data("success".utf8).write(to: app.appendingPathComponent("mode"))
@@ -365,7 +365,7 @@ private enum SwiftRegression {
     ) throws -> (status: Int32, output: String, elapsed: TimeInterval) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-            .appendingPathComponent("pm290")
+            .appendingPathComponent("inkless")
         process.arguments = arguments
         process.environment = ProcessInfo.processInfo.environment.merging(environment) { _, new in new }
         let pipe = Pipe()
@@ -388,13 +388,13 @@ private enum SwiftRegression {
 
     private static func testCLIEntrypoints() throws {
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("pm290-cli-\(UUID().uuidString)")
+            .appendingPathComponent("inkless-cli-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
         let good = root.appendingPathComponent("new/last.pbm")
         let fixture = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
             .appendingPathComponent("test/fixtures/labelnize/card.png").path
         let dry = try runCLI(
-            ["print", fixture, "--dry"], environment: ["PM290_PBM_OUTPUT": good.path]
+            ["print", fixture, "--dry"], environment: ["INKLESS_PBM_OUTPUT": good.path]
         )
         try require(dry.status == 0 && FileManager.default.fileExists(atPath: good.path),
                     "dry-run CLI did not create its PBM side effect")
@@ -404,7 +404,7 @@ private enum SwiftRegression {
         try Data([0x00]).write(to: blocker)
         let bad = try runCLI(
             ["print", fixture, "--dry"],
-            environment: ["PM290_PBM_OUTPUT": blocker.appendingPathComponent("last.pbm").path]
+            environment: ["INKLESS_PBM_OUTPUT": blocker.appendingPathComponent("last.pbm").path]
         )
         try require(bad.status != 0 && !bad.output.contains("dry run — wrote"),
                     "dry-run CLI swallowed its PBM write failure")
@@ -412,7 +412,7 @@ private enum SwiftRegression {
 
     private static func testCLIRejectsInvalidOptionsBeforeSideEffects() throws {
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("pm290-invalid-options-\(UUID().uuidString)")
+            .appendingPathComponent("inkless-invalid-options-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let fixture = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
@@ -423,7 +423,7 @@ private enum SwiftRegression {
             let job = root.appendingPathComponent("width-\(value).bin")
             let result = try runCLI(
                 ["print", fixture, "--width", value, "--export-job", job.path],
-                environment: ["PM290_PBM_OUTPUT": preview.path]
+                environment: ["INKLESS_PBM_OUTPUT": preview.path]
             )
             try require(result.status != 0 && result.output.contains("--width"),
                         "invalid width \(value) did not fail clearly")
@@ -436,7 +436,7 @@ private enum SwiftRegression {
         let missingPreview = root.appendingPathComponent("missing-width.pbm")
         let missingWidth = try runCLI(
             ["print", fixture, "--width"],
-            environment: ["PM290_PBM_OUTPUT": missingPreview.path]
+            environment: ["INKLESS_PBM_OUTPUT": missingPreview.path]
         )
         try require(missingWidth.status != 0 && missingWidth.output.contains("--width needs a value") &&
                     !FileManager.default.fileExists(atPath: missingPreview.path) &&
@@ -450,7 +450,7 @@ private enum SwiftRegression {
             let preview = root.appendingPathComponent("unknown-\(option.dropFirst(2)).pbm")
             let result = try runCLI(
                 ["print", fixture, option] + trailing,
-                environment: ["PM290_PBM_OUTPUT": preview.path, "PM290_HOME": root.path]
+                environment: ["INKLESS_PBM_OUTPUT": preview.path, "INKLESS_HOME": root.path]
             )
             try require(result.status != 0 && result.output.contains("unknown option \(option)") &&
                         !FileManager.default.fileExists(atPath: preview.path) &&
@@ -463,7 +463,7 @@ private enum SwiftRegression {
             let preview = root.appendingPathComponent("missing-\(option.dropFirst(2)).pbm")
             let printResult = try runCLI(
                 ["print", fixture, option],
-                environment: ["PM290_PBM_OUTPUT": preview.path, "PM290_HOME": root.path]
+                environment: ["INKLESS_PBM_OUTPUT": preview.path, "INKLESS_HOME": root.path]
             )
             try require(printResult.status != 0 && printResult.output.contains("\(option) needs a value") &&
                         !FileManager.default.fileExists(atPath: preview.path) &&
@@ -472,7 +472,7 @@ private enum SwiftRegression {
                         "missing print value for \(option) reached raster or transport setup")
 
             let sppResult = try runCLI(
-                ["spp", option], environment: ["PM290_HOME": root.path]
+                ["spp", option], environment: ["INKLESS_HOME": root.path]
             )
             try require(sppResult.status != 0 && sppResult.output.contains("\(option) needs a value") &&
                         !sppResult.output.contains("helper is missing"),

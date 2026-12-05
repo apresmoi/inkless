@@ -2,11 +2,11 @@ import type { ReactNode, Ref } from "react";
 import "../../styles/instrument-workbench.css";
 import "../../styles/gallery-workbench.css";
 
-// Layout primitives for the pm290 app shell — a straight port of the
+// Layout primitives for the inkless app shell — a straight port of the
 // reference site's InstrumentWorkbench.tsx (website/src/components/
 // InstrumentWorkbench/InstrumentWorkbench.tsx), which SynthWorkbench and
 // GenerativeWorkbench both compose against. Ported rather than imported
-// because pm290 is a standalone site (no monorepo aliases) — but the class
+// because inkless is a standalone site (no monorepo aliases) — but the class
 // names (`synth-shell`, `synth-body`, `synth-voices`, `synth-main`,
 // `synth-viewport`, `synth-presets`, `dn-mobile-tabs`) are UNCHANGED, so
 // instrument-workbench.css (copied verbatim into ../../styles/) styles this
@@ -18,10 +18,10 @@ function classes(...values: Array<string | false | null | undefined>): string {
 }
 
 export function PrintShell({ children }: { readonly children: ReactNode }) {
-  // "generative" (not a made-up "pm290" modifier) — instrument-workbench.css's
+  // "generative" (not a made-up "inkless" modifier) — instrument-workbench.css's
   // mobile-collapse rules for .synth-voices/.dn-floating-controls/.synth-presets
   // are scoped to `:is(.dn-root--synth, .dn-root--generative)` (see that file,
-  // e.g. line ~496). A bespoke `dn-root--pm290` class matches NEITHER selector,
+  // e.g. line ~496). A bespoke `dn-root--inkless` class matches NEITHER selector,
   // so the rail and Dock never collapsed into drawers on mobile — they sat
   // permanently open, overlapping the stage (found live). Reusing one of the
   // two names the verbatim (byte-identical, uneditable) CSS already recognizes

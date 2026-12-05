@@ -1,5 +1,5 @@
 ---
-name: pm290
+name: inkless
 description: Prepare and print images or text on a PM290 / Labelnize / TYPONOS thermal sticker printer or an HP6-C label maker using the macOS Classic Bluetooth SPP CLI. Use for requested physical labels, stickers, or glyphcss renders.
 ---
 
@@ -20,13 +20,13 @@ From the repository root, replace the sample fixture with the intended image:
 
 ```sh
 make
-./pm290 print test/fixtures/labelnize/card.png --dry
-./pm290 spp
-./pm290 print test/fixtures/labelnize/card.png
+./inkless print test/fixtures/labelnize/card.png --dry
+./inkless spp
+./inkless print test/fixtures/labelnize/card.png
 ```
 
-Inspect `/tmp/pm290/last.pbm` after the dry run and before the physical print.
-`PM290_PBM_OUTPUT` overrides the preview destination. A failed preview/export
+Inspect `/tmp/inkless/last.pbm` after the dry run and before the physical print.
+`INKLESS_PBM_OUTPUT` overrides the preview destination. A failed preview/export
 write fails the command before it connects.
 
 ## Inputs and options

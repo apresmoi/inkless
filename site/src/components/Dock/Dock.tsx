@@ -10,7 +10,7 @@ export interface DockProps {
   className?: string;
   id?: string;
   /**
-   * Plain (non-lil-gui) content rendered ABOVE the lil-gui host — pm290's
+   * Plain (non-lil-gui) content rendered ABOVE the lil-gui host — inkless's
    * addition to the reference Dock (website/src/components/Dock/Dock.tsx),
    * which has no such slot because none of its consumers need one. lil-gui
    * folder rows can't hold a badge + two full-width action buttons at the

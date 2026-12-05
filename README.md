@@ -14,18 +14,18 @@ Pair PM290 in Mac Bluetooth settings, turn it on, and close the phone's printer 
 git clone https://github.com/apresmoi/inkless.git
 cd inkless
 make
-./pm290 print test/fixtures/labelnize/card.png --dry
-./pm290 spp
-./pm290 print test/fixtures/labelnize/card.png
+./inkless print test/fixtures/labelnize/card.png --dry
+./inkless spp
+./inkless print test/fixtures/labelnize/card.png
 ```
 
-`print` accepts images, text files, and stdin (`-`). Use `--dry` for a PBM preview or `--export-job <path>` for the complete job; neither connects to the printer. Use `--dark` for density 15. Run `./pm290 help` for all options.
+`print` accepts images, text files, and stdin (`-`). Use `--dry` for a PBM preview or `--export-job <path>` for the complete job; neither connects to the printer. Use `--dark` for density 15. Run `./inkless help` for all options.
 
 ### HP6-C
 
 ```sh
-./pm290 spp --printer hp6 --address 03:02:F9:5E:D3:23
-./pm290 print art.png --printer hp6
+./inkless spp --printer hp6 --address 03:02:F9:5E:D3:23
+./inkless print art.png --printer hp6
 ```
 
 HP6-C speaks a framed binary protocol over the same Classic SPP transport, so only `--printer hp6` changes. Artwork is fitted to the 288 x 96 dot label and turned a quarter turn, which makes `--width` a PM290-only option. This printer drops its Bluetooth link key when the phone app re-pairs, so select it by `--address`; macOS re-pairs on connect.

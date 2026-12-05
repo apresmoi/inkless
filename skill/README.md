@@ -1,6 +1,6 @@
 # Printer skill
 
-`pm290/SKILL.md` describes the CLI workflow for coding agents. Copy or symlink
+`inkless/SKILL.md` describes the CLI workflow for coding agents. Copy or symlink
 that directory into the skill location used by your agent. The CLI and native
 helper still run from this repository on macOS.
 

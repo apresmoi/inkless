@@ -1,23 +1,23 @@
-BIN := .build/pm290-cli
+BIN := .build/inkless-cli
 SRCS := $(wildcard Sources/*.swift)
 TEST_SRCS := $(filter-out Sources/main.swift,$(SRCS)) test/SwiftRegression.swift
 TEST_BIN := .build/SwiftRegression
-SPP_APP := .build/Pm290SPP.app
-SPP_BIN := $(SPP_APP)/Contents/MacOS/Pm290SPPHelper
+SPP_APP := .build/InklessSPP.app
+SPP_BIN := $(SPP_APP)/Contents/MacOS/InklessSPPHelper
 SDK := $(shell xcrun --show-sdk-path)
 
 .PHONY: all check check-parity clean
 
-all: pm290
+all: inkless
 
-check: pm290 $(TEST_BIN)
+check: inkless $(TEST_BIN)
 	$(SPP_BIN) --selftest
-	./pm290 print test/fixtures/labelnize/card.png --dry
-	test -s "$${PM290_PBM_OUTPUT:-/tmp/pm290/last.pbm}"
+	./inkless print test/fixtures/labelnize/card.png --dry
+	test -s "$${INKLESS_PBM_OUTPUT:-/tmp/inkless/last.pbm}"
 	$(TEST_BIN)
 
 # Captured vendor jobs and exported CLI bytes; never connects to Bluetooth.
-check-parity: pm290 $(TEST_BIN)
+check-parity: inkless $(TEST_BIN)
 	$(TEST_BIN) --parity-only
 	node --test site/test/parity.test.js
 
@@ -42,12 +42,12 @@ $(SPP_BIN): Native/SPP/main.m Native/SPP/Info.plist
 		-framework AppKit -framework IOBluetooth -o $(SPP_BIN) Native/SPP/main.m
 	codesign --force --sign - $(SPP_APP)
 
-pm290: $(BIN) $(SPP_BIN)
+inkless: $(BIN) $(SPP_BIN)
 	printf '%s\n' '#!/bin/sh' \
 		'DIR=$$(cd "$$(dirname "$$0")" && pwd)' \
-		'export PM290_HOME="$$DIR"' \
-		'exec "$$DIR/.build/pm290-cli" "$$@"' > pm290
-	chmod +x pm290
+		'export INKLESS_HOME="$$DIR"' \
+		'exec "$$DIR/.build/inkless-cli" "$$@"' > inkless
+	chmod +x inkless
 
 clean:
-	rm -rf .build pm290
+	rm -rf .build inkless

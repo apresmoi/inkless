@@ -22,17 +22,17 @@ Browser printing uses Classic SPP through Web Serial. Its job bytes match the ca
 
 ## macOS CLI
 
-Pair the printer and close the phone app first. Install Apple's command-line developer tools if needed. Allow `Pm290SPPHelper` Bluetooth access when prompted.
+Pair the printer and close the phone app first. Install Apple's command-line developer tools if needed. Allow `InklessSPPHelper` Bluetooth access when prompted.
 
 ```sh
 git clone https://github.com/apresmoi/inkless.git
 cd inkless
 make
-./pm290 print test/fixtures/labelnize/card.png --dry
-./pm290 spp
-./pm290 print test/fixtures/labelnize/card.png
+./inkless print test/fixtures/labelnize/card.png --dry
+./inkless spp
+./inkless print test/fixtures/labelnize/card.png
 ```
 
-The dry run writes `/tmp/pm290/last.pbm` without connecting. The `spp` command checks CONFIG without printing. Failed print jobs are never retried automatically.
+The dry run writes `/tmp/inkless/last.pbm` without connecting. The `spp` command checks CONFIG without printing. Failed print jobs are never retried automatically.
 
 See the <a href={withBase("/reference/cli/")}>CLI reference</a> for image, text, and export options.

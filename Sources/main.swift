@@ -2,7 +2,7 @@ import Darwin
 import Foundation
 
 @main
-enum Pm290 {
+enum Inkless {
     static func main() async {
         setbuf(stdout, nil)
         setbuf(stderr, nil)
@@ -54,13 +54,13 @@ enum Pm290 {
     static func printUsage() {
         print(
             """
-            pm290 — PM290 and HP6-C label printers over Classic Bluetooth SPP
+            inkless — PM290 and HP6-C label printers over Classic Bluetooth SPP
 
-            ./pm290 spp [--printer pm290|hp6] [--address XX:XX:XX:XX:XX:XX] [--name PM290]
-            ./pm290 print <file.png|file.txt|-|text> [--dark|--light] [--width 384] [--invert]
-            ./pm290 print <file.png|file.txt|-|text> --printer hp6 [--dark|--light] [--invert]
-            ./pm290 print <file.png|file.txt|-|text> --dry
-            ./pm290 print <file.png|file.txt|-|text> --export-job <output.bin>
+            ./inkless spp [--printer pm290|hp6] [--address XX:XX:XX:XX:XX:XX] [--name PM290]
+            ./inkless print <file.png|file.txt|-|text> [--dark|--light] [--width 384] [--invert]
+            ./inkless print <file.png|file.txt|-|text> --printer hp6 [--dark|--light] [--invert]
+            ./inkless print <file.png|file.txt|-|text> --dry
+            ./inkless print <file.png|file.txt|-|text> --export-job <output.bin>
 
             --printer hp6 prints the 36x12 mm HP6-C label; artwork is fitted and
             turned a quarter turn, so --width does not apply.
@@ -113,8 +113,8 @@ enum Pm290 {
         let ink = Raster.blackCount(raster)
         let total = raster.bytesPerRow * 8 * raster.height
         print("raster \(raster.bytesPerRow * 8)x\(raster.height)  \(raster.data.count) bytes  black=\(ink)/\(total)")
-        let rasterOutput = ProcessInfo.processInfo.environment["PM290_PBM_OUTPUT"]
-            ?? "/tmp/pm290/last.pbm"
+        let rasterOutput = ProcessInfo.processInfo.environment["INKLESS_PBM_OUTPUT"]
+            ?? "/tmp/inkless/last.pbm"
         try Raster.writePBM(raster, to: rasterOutput)
         if ink < 80 {
             throw PrinterError("raster is almost empty (\(ink) black pixels) — not sending")
@@ -162,8 +162,8 @@ enum Pm290 {
         let landscape = try Raster.fromInput(input, width: width, invert: invert)
         let ink = Raster.blackCount(landscape)
         print("raster \(landscape.bytesPerRow * 8)x\(landscape.height)  black=\(ink)")
-        let rasterOutput = ProcessInfo.processInfo.environment["PM290_PBM_OUTPUT"]
-            ?? "/tmp/pm290/last.pbm"
+        let rasterOutput = ProcessInfo.processInfo.environment["INKLESS_PBM_OUTPUT"]
+            ?? "/tmp/inkless/last.pbm"
         try Raster.writePBM(landscape, to: rasterOutput)
         if ink < 80 {
             throw PrinterError("raster is almost empty (\(ink) black pixels) — not sending")

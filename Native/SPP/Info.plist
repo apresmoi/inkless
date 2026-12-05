@@ -3,11 +3,11 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleExecutable</key>
-    <string>Pm290SPPHelper</string>
+    <string>InklessSPPHelper</string>
     <key>CFBundleIdentifier</key>
-    <string>local.glyphcss.pm290.spp</string>
+    <string>local.inkless.spp</string>
     <key>CFBundleName</key>
-    <string>Pm290SPPHelper</string>
+    <string>InklessSPPHelper</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleVersion</key>
@@ -19,8 +19,8 @@
     <key>LSUIElement</key>
     <true/>
     <key>NSBluetoothAlwaysUsageDescription</key>
-    <string>pm290 sends labels to a paired PM290 printer over Bluetooth.</string>
+    <string>inkless sends labels to a paired thermal printer over Bluetooth.</string>
     <key>NSBluetoothPeripheralUsageDescription</key>
-    <string>pm290 sends labels to a paired PM290 printer over Bluetooth.</string>
+    <string>inkless sends labels to a paired thermal printer over Bluetooth.</string>
 </dict>
 </plist>

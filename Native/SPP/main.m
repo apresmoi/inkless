@@ -234,7 +234,7 @@ static NSDictionary *ReadJSON(NSString *path, NSError **error) {
     id object = [NSJSONSerialization JSONObjectWithData:data options:0 error:error];
     if (![object isKindOfClass:NSDictionary.class]) {
         if (error) {
-            *error = [NSError errorWithDomain:@"Pm290SPP" code:1
+            *error = [NSError errorWithDomain:@"InklessSPP" code:1
                                      userInfo:@{NSLocalizedDescriptionKey: @"request must be a JSON object"}];
         }
         return nil;
@@ -393,7 +393,7 @@ static SPPController *gController;
         _job = job;
         _requestPath = [requestPath copy];
         _configBytes = [NSMutableData data];
-        _writeQueue = dispatch_queue_create("local.glyphcss.pm290.spp.write", DISPATCH_QUEUE_SERIAL);
+        _writeQueue = dispatch_queue_create("local.inkless.spp.write", DISPATCH_QUEUE_SERIAL);
         _phase = SPPPhaseOpening;
         _statusParser = (StatusParser){0};
     }
