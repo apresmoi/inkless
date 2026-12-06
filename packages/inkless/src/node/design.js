@@ -100,7 +100,10 @@ export async function printPages(design, pages, { openTransport, address, name, 
     for (const i of order) {
       const job = printer.buildJob({ ...pages[i], density: design.density ?? density ?? printer.density({}) });
       try {
-        await runSession({ transport, printer, job, onStatus: onStatus && ((m) => onStatus(order.length > 1 ? `label ${i + 1}: ${m}` : m)) });
+        // One hello per link. Before each later label, give the printer the pause it
+        // needs after finishing one, or it silently drops the next job.
+        if (printed.length) await new Promise((resolve) => setTimeout(resolve, printer.settleMs ?? 0));
+        await runSession({ transport, printer, job, hello: printed.length === 0, onStatus: onStatus && ((m) => onStatus(order.length > 1 ? `label ${i + 1}: ${m}` : m)) });
       } catch (error) {
         const remaining = order.slice(order.indexOf(i));
         throw Object.assign(new Error(

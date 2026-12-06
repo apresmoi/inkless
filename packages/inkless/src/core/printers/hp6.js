@@ -143,6 +143,8 @@ export const hp6 = {
   /** It forgets its link key when the phone app pairs; macOS re-pairs on connect, and RFCOMM needs baseband first. */
   connect: { requirePaired: false, openBasebandFirst: true },
   handshakeName: "serial-number reply",
+  /** Pause between labels; not measured on this printer yet, kept like the PM290's. */
+  settleMs: 1500,
   handshake: frame(0x12, 1),
   density: ({ dark = false, light = false } = {}) => (dark ? 13 : light ? 5 : 9),
   /** Fit inside the 288 x 96 landscape label, keeping the aspect ratio. */

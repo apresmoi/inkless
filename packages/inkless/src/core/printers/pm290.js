@@ -98,6 +98,8 @@ export const pm290 = {
   /** The PM290 keeps its link key; it must be paired before connecting. */
   connect: { requirePaired: true, openBasebandFirst: false },
   handshakeName: "CONFIG reply",
+  /** After reporting a label done, it ignores a new job for about a second (measured: 0.5 s fails, 1 s works). */
+  settleMs: 1500,
   handshake: encode("CONFIG?\r\n"),
   density: ({ dark = false, light = false } = {}) => (dark ? 15 : light ? 6 : 10),
   /** Raster size for artwork of this aspect: full width, height follows. */

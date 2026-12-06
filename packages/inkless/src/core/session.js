@@ -11,9 +11,11 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * @typedef {{ write(bytes: Uint8Array): Promise<void>, onData(listener: (bytes: Uint8Array) => void): void, mtu?: number }} Transport
- * @param {{ transport: Transport, printer: any, job?: Uint8Array, timeouts?: Partial<typeof TIMEOUTS>, onStatus?: (message: string) => void }} options
+ * @param {{ transport: Transport, printer: any, job?: Uint8Array, hello?: boolean, timeouts?: Partial<typeof TIMEOUTS>, onStatus?: (message: string) => void }} options
+ *   hello: false skips the handshake, for the next label on a link that already
+ *   answered. Right after a print the PM290 can be too busy to answer CONFIG?.
  */
-export async function runSession({ transport, printer, job, timeouts = {}, onStatus = () => {} }) {
+export async function runSession({ transport, printer, job, hello = true, timeouts = {}, onStatus = () => {} }) {
   const limits = { ...TIMEOUTS, ...timeouts };
   const replies = printer.createReplies();
   let wake = () => {};
@@ -33,9 +35,11 @@ export async function runSession({ transport, printer, job, timeouts = {}, onSta
       };
     });
 
-  onStatus(`asking for the ${printer.handshakeName}`);
-  await transport.write(printer.handshake);
-  await until(() => replies.handshake, limits.handshakeMs, printer.handshakeName);
+  if (hello) {
+    onStatus(`asking for the ${printer.handshakeName}`);
+    await transport.write(printer.handshake);
+    await until(() => replies.handshake, limits.handshakeMs, printer.handshakeName);
+  }
   if (!job) return { handshake: true, bytesWritten: 0, completed: false };
 
   replies.arm();

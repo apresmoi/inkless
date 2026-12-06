@@ -109,9 +109,11 @@ describe("browser connection", () => {
   it("prints every page as its own job and waits for each to finish", async () => {
     const fake = fakePrinter();
     const c = createBrowserConnection(fake.serial, noCanvas, undefined, noBridge);
+    const started = Date.now();
     await c.print(qrDesign);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(1500); // the PM290's pause between labels
     const configs = fake.written.filter((w) => new TextDecoder().decode(w) === "CONFIG?\r\n");
-    expect(configs).toHaveLength(3); // connect, then once per label
+    expect(configs).toHaveLength(1); // one hello when connecting; labels go straight out after it
     const jobs = fake.written.map((w) => new TextDecoder().decode(w)).join("").match(/SIZE 54.0 mm,10.0 mm/g);
     expect(jobs).toHaveLength(2);
     expect(fake.written.every((w) => w.length <= 512)).toBe(true);

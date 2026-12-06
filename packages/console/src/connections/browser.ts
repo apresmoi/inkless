@@ -222,7 +222,9 @@ export function createBrowserConnection(
           const prefix = pages.length > 1 ? `Label ${i + 1} of ${pages.length}: ` : "";
           const job = printer.buildJob({ ...page, density });
           try {
-            await runSession({ transport: link!.transport, printer, job, onStatus: (message) => store.setPrinter({ status: "printing", message: prefix + message }) });
+            // connect() already got the printer's hello; between labels the printer needs a pause.
+            if (i > 0) await new Promise((resolve) => setTimeout(resolve, printer.settleMs ?? 0));
+            await runSession({ transport: link!.transport, printer, job, hello: false, onStatus: (message) => store.setPrinter({ status: "printing", message: prefix + message }) });
           } catch (error) {
             // Which labels did not come out, so the console can print only those.
             throw Object.assign(new Error(prefix + errorText(error)), { remaining: pages.map((_, j) => j).slice(i) });

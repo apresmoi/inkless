@@ -92,13 +92,15 @@ declare module "inkless" {
   export type Printer = {
     id: PrinterId;
     name: string;
+    /** Pause the printer needs after one label before it takes the next. */
+    settleMs?: number;
     density(options?: { dark?: boolean; light?: boolean }): number;
     buildJob(page: { bits: Uint8Array; width: number; height: number; density?: number }): Uint8Array;
   };
   export function getPrinter(id?: string): Printer;
   export type Transport = { write(bytes: Uint8Array): Promise<void>; onData(listener: (bytes: Uint8Array) => void): void; mtu?: number };
   export function runSession(options: {
-    transport: Transport; printer: Printer; job?: Uint8Array;
+    transport: Transport; printer: Printer; job?: Uint8Array; hello?: boolean;
     timeouts?: { handshakeMs?: number; completionMs?: number }; onStatus?: (message: string) => void;
   }): Promise<{ handshake: boolean; bytesWritten: number; completed: boolean }>;
 
