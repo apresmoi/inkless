@@ -167,3 +167,12 @@ test("dither styles keep size, and PBM round-trips", () => {
     assert.deepEqual(packRows(back.bits, 64, 8), packRows(bits, 64, 8));
   }
 });
+
+test("label lists: 1-based ranges in, 0-based indexes out, and back", async () => {
+  const { parsePageList, formatPageList } = await import("../src/core/pages.js");
+  assert.deepEqual(parsePageList("4-5", 6), [3, 4]);
+  assert.deepEqual(parsePageList("5, 1,2-3,2", 6), [0, 1, 2, 4]);
+  assert.equal(formatPageList([0, 1, 2, 4, 6, 7]), "1-3,5,7-8");
+  assert.throws(() => parsePageList("7", 6), /from 1 to 6/);
+  assert.throws(() => parsePageList("a", 6), /not a label number/);
+});

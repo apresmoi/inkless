@@ -40,6 +40,10 @@ npx inkless check                                            # every paired prin
 With one supported printer paired, `print` uses it. With several, `print` stops and lists
 them: pass `--printer <id> --address <MAC>` from that list. Never guess a printer.
 
+If a multi-label print fails, the error says which labels printed and which are
+left, ending with `--pages 3-5`: run the same print with that flag to print only
+those. Tell the user first; a failed label may still have used paper.
+
 
 The preview PNG is exactly what the printer burns, one pixel per dot. A design
 with several pages makes `preview-1.png`, `preview-2.png`, ... and prints one

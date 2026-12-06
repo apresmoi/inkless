@@ -31,11 +31,12 @@ const accept = MODEL_TYPES.map((t) => `.${t}`).join(",");
 export const pagePart = (page: Page, ids: string[]) => ids.find((id) => page.id === id || page.id.startsWith(`${id}-`)) ?? null;
 
 export function BlueprintTool({
-  printer, state, onPrint, onSave, onEdit,
+  printer, state, onPrint, leftoverFor, onSave, onEdit,
 }: {
   printer: PrinterId;
   state: ConnectionState;
-  onPrint: (design: Design) => void;
+  onPrint: (design: Design, pages?: string) => void;
+  leftoverFor?: (design: Design) => string | undefined;
   onSave: (design: Design) => void;
   onEdit: (design: Design) => void;
 }) {
@@ -207,7 +208,7 @@ export function BlueprintTool({
           )}
         </div>
         {design && (
-          <PrintBar state={state} printLabel={`Print ${labels} label${labels === 1 ? "" : "s"}`} onPrint={() => onPrint(design)} onSave={() => onSave(design)}>
+          <PrintBar state={state} printLabel={`Print ${labels} label${labels === 1 ? "" : "s"}`} pageCount={design.pages.length} leftover={leftoverFor?.(design)} onPrint={(pages) => onPrint(design, pages)} onSave={() => onSave(design)}>
             <button type="button" className="btn wide" onClick={() => onEdit(design)}>Edit the labels</button>
           </PrintBar>
         )}

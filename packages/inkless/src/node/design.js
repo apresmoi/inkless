@@ -1,5 +1,6 @@
 // @ts-check
 // Designs on the Node side: reading them, printing every page, previews.
+import { formatPageList } from "../core/pages.js";
 import { readFile, stat } from "node:fs/promises";
 import { dirname, resolve, extname } from "node:path";
 import { loadImage } from "@napi-rs/canvas";
@@ -80,20 +81,37 @@ export const renderPages = (design) => renderDesign(normalizeDesign(design), kit
  * Print the rendered pages of a design, one label each, over one connection.
  * @returns {Promise<number>} labels printed
  */
-export async function printPages(design, pages, { openTransport, address, name, density, onStatus, log = () => {} }) {
+/**
+ * Print the chosen labels (all by default) in one connection. If one fails, the
+ * error says which printed and which are left (error.printed, error.remaining,
+ * 0-based), so only those need printing again.
+ * @param {{ only?: number[] } & Record<string, any>} options
+ */
+export async function printPages(design, pages, { openTransport, address, name, density, onStatus, log = () => {}, only }) {
   const printer = getPrinter(design.printer);
-  pages.forEach((p, i) => {
-    if (p.ink < MIN_INK) throw new Error(`label ${i + 1} is almost empty (${p.ink} black dots); nothing sent`);
-  });
+  const order = only ?? pages.map((_, i) => i);
+  for (const i of order) {
+    if (pages[i].ink < MIN_INK) throw new Error(`label ${i + 1} is almost empty (${pages[i].ink} black dots); nothing sent`);
+  }
+  const printed = [];
   const transport = await openTransport({ printer, address, name });
   try {
     log(`connected to ${transport.info?.name || printer.name} ${transport.info?.address ?? ""}`.trim());
-    for (const page of pages) {
-      const job = printer.buildJob({ ...page, density: design.density ?? density ?? printer.density({}) });
-      await runSession({ transport, printer, job, onStatus });
+    for (const i of order) {
+      const job = printer.buildJob({ ...pages[i], density: design.density ?? density ?? printer.density({}) });
+      try {
+        await runSession({ transport, printer, job, onStatus: onStatus && ((m) => onStatus(order.length > 1 ? `label ${i + 1}: ${m}` : m)) });
+      } catch (error) {
+        const remaining = order.slice(order.indexOf(i));
+        throw Object.assign(new Error(
+          `${order.length > 1 ? `label ${i + 1}: ` : ""}${error.message}` +
+          (printed.length ? `. Printed ${printed.length === 1 ? "label" : "labels"} ${formatPageList(printed)}; labels ${formatPageList(remaining)} are left` : ""),
+        ), { printed, remaining });
+      }
+      printed.push(i);
     }
   } finally {
     await transport.close();
   }
-  return pages.length;
+  return printed.length;
 }

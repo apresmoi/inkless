@@ -5,6 +5,7 @@ import { homedir } from "node:os";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, extname, join, resolve } from "node:path";
 import { printers, getPrinter } from "../core/printers/index.js";
+import { formatPageList, parsePageList } from "../core/pages.js";
 import { runSession } from "../core/session.js";
 import { DEMO_MODELS, LABELS, MODEL_TYPES, demoModel, loadModel, makeBlueprint } from "../core/blueprint/index.js";
 import { previewPng } from "./artwork.js";
@@ -46,6 +47,7 @@ Options for print and preview:
   --format <id>            start from a label format instead of a file (see inkless formats)
   --set key=value          fill a format field; repeat it for each field (\\n makes a new line)
   --export-job <file>      print: save the printer bytes instead of printing (one page)
+  --pages 2,4-5            print: only these labels of a multi-label design (after a failed print)
 
 Connection (print, check, console):
   --address <MAC>          pick the printer by Bluetooth address
@@ -107,6 +109,7 @@ const OPTIONS = /** @type {const} */ ({
   light: { type: "boolean", default: false },
   out: { type: "string" },
   "export-job": { type: "string" },
+  pages: { type: "string" },
   address: { type: "string" },
   name: { type: "string" },
   method: { type: "string" },
@@ -137,7 +140,7 @@ const FORMAT = ["format", "set"];
 
 /** Per command: the options it accepts and how many words follow it, so a typo never silently does nothing. */
 const COMMANDS = {
-  print: { accepts: [...ART, "dark", "light", "export-job", ...CONNECT, ...FORMAT], args: [0, 1] },
+  print: { accepts: [...ART, "dark", "light", "export-job", "pages", ...CONNECT, ...FORMAT], args: [0, 1] },
   preview: { accepts: [...ART, "out", ...FORMAT], args: [0, 1] },
   check: { accepts: ["printer", ...CONNECT], args: [0, 0] },
   printers: { accepts: [], args: [0, 0] },
@@ -365,7 +368,8 @@ async function printOrPreview(command, input, values, log) {
   if (command === "preview") return savePreviews(pages, values.out ?? "/tmp/inkless/preview.png", log);
 
   const density = printer.density(values);
-  const empty = pages.findIndex((p) => p.ink < 80);
+  const only = values.pages ? parsePageList(values.pages, pages.length) : undefined;
+  const empty = pages.findIndex((p, i) => p.ink < 80 && (!only || only.includes(i)));
   if (empty >= 0) fail(`${pages.length > 1 ? `label ${empty + 1}` : "the artwork"} is almost empty (${pages[empty].ink} black dots); nothing sent`);
   await save("/tmp/inkless/last.png", previewPng(pages[0]));
   if (values["export-job"]) {
@@ -375,10 +379,17 @@ async function printOrPreview(command, input, values, log) {
   }
   // A design names its printer; find that one among the paired printers.
   const address = values.address ?? (values.name ? undefined : (await choosePrinter(values, log, { model: printer.id }))?.address);
-  const count = await printPages(design, pages, {
-    openTransport, address, name: values.name, density, log,
-    onStatus: (m) => process.env.INKLESS_VERBOSE && log(m),
-  });
+  let count;
+  try {
+    count = await printPages(design, pages, {
+      openTransport, address, name: values.name, density, log, only,
+      onStatus: (m) => process.env.INKLESS_VERBOSE && log(m),
+    });
+  } catch (error) {
+    // Say exactly how to print only what is left.
+    if (error.remaining?.length && pages.length > 1) error.message += `; print them with --pages ${formatPageList(error.remaining)}`;
+    throw error;
+  }
   log(`printed ${count} ${count === 1 ? "label" : "labels"}; the ${printer.name} confirmed it finished`);
 }
 
@@ -510,7 +521,7 @@ export async function main(argv, { log = console.log } = {}) {
     const targets = values.printer || values.address || values.name
       ? [{ printer: getPrinter(values.printer ?? (await choosePrinter(values, log))?.printer.id), address: values.address, name: values.name }]
       : await pairedPrinters();
-    if (!targets.length) fail("no supported printer is paired; pair it in your Bluetooth settings, or pass --printer and --address");
+    if (!targets.length) fail("no supported printer found; pair it in your Bluetooth settings and allow inkless Bluetooth access when macOS asks, or pass --printer and --address");
     let failed = 0;
     for (const t of targets) {
       try {

@@ -345,3 +345,7 @@
 .inkless-console .logo-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .inkless-console .topbar { user-select: none; -webkit-user-select: none; }
 .inkless-console .agent-btn { white-space: nowrap; }
+
+/* Picking labels, and printing the ones a failed print left */
+.inkless-console .pages-pick .field { width: 120px; }
+.inkless-console .leftover { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--warn-bg); border: 1px solid var(--warn-line); color: var(--warn-text); font-size: 12.5px; }

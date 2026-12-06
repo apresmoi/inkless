@@ -139,7 +139,7 @@ export async function startConsoleServer({ port, printerId = "pm290", dir = stat
       try {
         return [200, { ok: true, message: await print(design) }];
       } catch (error) {
-        return [200, { ok: false, message: error.message }];
+        return [200, { ok: false, message: error.message, remaining: error.remaining }];
       } finally {
         bridgeBusy = false;
       }

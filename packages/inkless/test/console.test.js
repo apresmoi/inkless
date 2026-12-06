@@ -224,3 +224,26 @@ test("the inkless website can print through the local server; other sites cannot
     await server.close();
   }
 });
+
+test("a failed label says which printed and which are left; printing only those works", async () => {
+  const { printPages } = await import("../src/node/design.js");
+  const { renderPages } = await import("../src/node/design.js");
+  const design = { ...EXAMPLE_DESIGN, pages: [EXAMPLE_DESIGN.pages[0], { ...EXAMPLE_DESIGN.pages[0], id: "p2" }, { ...EXAMPLE_DESIGN.pages[0], id: "p3" }] };
+  const pages = await renderPages(design);
+  let jobs = 0;
+  const flaky = (failOn) => async () => {
+    const sent = [];
+    const t = fakeTransport(sent);
+    const write = t.write.bind(t);
+    t.write = async (bytes) => { if (Buffer.from(bytes).toString("latin1").startsWith("SIZE") && ++jobs === failOn) throw new Error("the printer went away"); return write(bytes); };
+    return t;
+  };
+  await assert.rejects(printPages(design, pages, { openTransport: flaky(2) }), (e) => {
+    assert.deepEqual([e.printed, e.remaining], [[0], [1, 2]]);
+    assert.match(e.message, /label 2: the printer went away\. Printed label 1; labels 2-3 are left/);
+    return true;
+  });
+  jobs = 0;
+  assert.equal(await printPages(design, pages, { openTransport: flaky(99), only: [1, 2] }), 2);
+  assert.equal(jobs, 2, "only the two left were sent");
+});

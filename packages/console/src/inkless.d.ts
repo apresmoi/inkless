@@ -1,6 +1,8 @@
 // Types for the parts of the `inkless` core (plain JS with JSDoc) the console uses.
 // The source of truth is packages/inkless/src/core/design/schema.js and blueprint/index.js.
 declare module "inkless" {
+  export function parsePageList(spec: string, count: number): number[];
+  export function formatPageList(indexes: number[]): string;
   export type PrinterId = "pm290" | "hp6";
 
   export type ImageFilter = {

@@ -1,10 +1,7 @@
 // The inkless console: label designer, image studio and blueprints over one
 // connection (the CLI's agent server or Web Serial in the browser).
 import { lazy, Suspense, useEffect, useReducer, useRef, useState } from "react";
-import {
-  EXAMPLE_DESIGN, decodeShare, encodeShare, fillFormat, getFormat, listFormats, normalizeDesign, readShareHash, renderDesign,
-  type Design, type Element, type Format, type PrinterId,
-} from "inkless";
+import { EXAMPLE_DESIGN, decodeShare, encodeShare, fillFormat, getFormat, listFormats, normalizeDesign, readShareHash, renderDesign, type Design, type Element, type Format, type PrinterId, formatPageList, parsePageList } from "inkless";
 import type { Connection, ConnectionState } from "./connection";
 import { errorText } from "./connections/store";
 import { useConnectionState } from "./hooks";
@@ -79,7 +76,20 @@ export function InklessConsole({ connection, initialTool = "label", initialDesig
   /** Errors also land in the connection state; the notice covers the rest. */
   const attempt = (work: () => Promise<unknown>) => work().catch((error) => setNotice({ text: errorText(error) }));
   const done = (text: string) => setNotice({ text, ok: true });
-  const print = (target: Design) => attempt(() => connection.print(target));
+  // After a failed print: which labels of which design did not come out.
+  const [leftover, setLeftover] = useState<{ design: Design; pages: number[] } | null>(null);
+  const leftoverFor = (target: Design) => (leftover?.design === target ? formatPageList(leftover.pages) : undefined);
+  const print = (target: Design, pages?: string) => attempt(async () => {
+    const chosen = pages ? parsePageList(pages, target.pages.length) : target.pages.map((_, i) => i);
+    setLeftover(null);
+    try {
+      await connection.print(chosen.length === target.pages.length ? target : { ...target, pages: chosen.map((i) => target.pages[i]) });
+    } catch (error) {
+      const rest = (error as { remaining?: number[] }).remaining;
+      if (rest?.length && target.pages.length > 1) setLeftover({ design: target, pages: rest.map((j) => chosen[j]) });
+      throw error;
+    }
+  });
   const save = (target: Design) =>
     attempt(async () => {
       const pages = await renderDesign(target, browserKit);
@@ -154,7 +164,7 @@ export function InklessConsole({ connection, initialTool = "label", initialDesig
       onSave={() => save(design)}
     />
   ) : (
-    <PrintBar state={state} onPrint={() => print(design)} onSave={() => save(design)}>
+    <PrintBar state={state} pageCount={design.pages.length} leftover={leftoverFor(design)} onPrint={(pages) => print(design, pages)} onSave={() => save(design)}>
       <div className="actions small handoff">
         <button type="button" className="btn small" onClick={copyLink}>Copy link</button>
       </div>
@@ -196,7 +206,7 @@ export function InklessConsole({ connection, initialTool = "label", initialDesig
       {visited.has("blueprint") && (
         <div className="tool-pane" hidden={tool !== "blueprint"}>
           <Suspense fallback={null}>
-            <BlueprintTool printer={design.printer} state={state} onPrint={print} onSave={save} onEdit={openLabels} />
+            <BlueprintTool printer={design.printer} state={state} onPrint={print} leftoverFor={leftoverFor} onSave={save} onEdit={openLabels} />
           </Suspense>
         </div>
       )}

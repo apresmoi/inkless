@@ -94,7 +94,7 @@ describe("label designer", () => {
   it("explains when this browser cannot print", () => {
     render(<InklessConsole connection={fakeConnection({}, { canPrint: false }).connection} />);
     expect((screen.getByRole("button", { name: "Print" }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText(/needs Chrome or Edge on a computer/)).toBeTruthy();
+    expect(screen.getByText(/npx inkless console/)).toBeTruthy();
   });
 });
 
@@ -173,5 +173,25 @@ describe("tools", () => {
     fireEvent.click(screen.getByRole("button", { name: "Edit the labels" }));
     expect(onToolChange).toHaveBeenLastCalledWith("label");
     expect(screen.getByRole("tab", { name: "Label" }).getAttribute("aria-selected")).toBe("true");
+  });
+});
+
+describe("printing some labels", () => {
+  it("prints only the picked labels, then offers to print the ones a failure left", async () => {
+    const three = { ...EXAMPLE_DESIGN, pages: [0, 1, 2].map((i) => ({ ...EXAMPLE_DESIGN.pages[0], id: `p${i}` })) };
+    const printed: string[][] = [];
+    let failNext = true;
+    const { connection } = fakeConnection({
+      print: vi.fn(async (design: Design) => {
+        printed.push(design.pages.map((p) => p.id));
+        if (failNext) { failNext = false; throw Object.assign(new Error("label 2: the printer went away"), { remaining: [1] }); }
+      }),
+    });
+    render(<InklessConsole connection={connection} initialDesign={three} />);
+    fireEvent.change(screen.getByRole("textbox", { name: "Labels to print" }), { target: { value: "1-2" } });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Print labels 1-2" })); });
+    expect(printed[0]).toEqual(["p0", "p1"]);
+    await act(async () => { fireEvent.click(await screen.findByRole("button", { name: "Print labels 2" })); });
+    expect(printed[1]).toEqual(["p1"]);
   });
 });

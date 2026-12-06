@@ -17,6 +17,8 @@ inkless printers               # supported printers and the ones you paired
 ```
 With one supported printer paired, `print` uses it. With several, it asks which one in a terminal, or lists them so you can pass `--printer` and `--address`.
 
+For a design with several labels, `--pages 2,4-5` prints only those. If a print fails partway, the message says which labels are left and the exact `--pages` to print them. In the website, type the labels to print next to Print, or use the button that appears after a failure.
+
 
 `print` and `preview` take an image, a text file, quoted text (`"line one\nline two"`), `-` for stdin, or a design file (`*.json` with `"version": 1`). A design prints every page.
 

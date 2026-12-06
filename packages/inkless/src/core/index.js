@@ -8,6 +8,7 @@ export { buildTsplJob, Pm290Replies } from "./printers/pm290.js";
 export { buildHp6Job, rasterRows, fitWidth, frame as hp6Frame, Hp6Replies } from "./printers/hp6.js";
 export { runSession, CHUNK_BYTES, PACE_MS, TIMEOUTS } from "./session.js";
 export * from "./design/schema.js";
+export { parsePageList, formatPageList } from "./pages.js";
 export { renderDesign, renderPage, designFromArtwork } from "./design/render.js";
 export { applyFilter, FILTER_MODES } from "./design/filters.js";
 export { qrModules, code128Bars } from "./design/codes.js";

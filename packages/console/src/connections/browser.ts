@@ -80,7 +80,7 @@ export function createBrowserConnection(
   const post = async (path: string, body: unknown) => {
     const res = await fetcher(`${bridge!.base}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     const reply = await res.json().catch(() => ({}));
-    if (!res.ok || reply.ok === false) throw new Error(reply.message ?? reply.error ?? `inkless answered ${res.status}`);
+    if (!res.ok || reply.ok === false) throw Object.assign(new Error(reply.message ?? reply.error ?? `inkless answered ${res.status}`), { remaining: reply.remaining });
     return reply;
   };
 
@@ -221,7 +221,12 @@ export function createBrowserConnection(
         for (const [i, page] of pages.entries()) {
           const prefix = pages.length > 1 ? `Label ${i + 1} of ${pages.length}: ` : "";
           const job = printer.buildJob({ ...page, density });
-          await runSession({ transport: link!.transport, printer, job, onStatus: (message) => store.setPrinter({ status: "printing", message: prefix + message }) });
+          try {
+            await runSession({ transport: link!.transport, printer, job, onStatus: (message) => store.setPrinter({ status: "printing", message: prefix + message }) });
+          } catch (error) {
+            // Which labels did not come out, so the console can print only those.
+            throw Object.assign(new Error(prefix + errorText(error)), { remaining: pages.map((_, j) => j).slice(i) });
+          }
         }
         store.setPrinter({ status: "connected", message: pages.length > 1 ? `Printed ${pages.length} labels` : "Printed" });
       } catch (error) {
