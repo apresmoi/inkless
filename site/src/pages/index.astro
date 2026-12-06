@@ -7,6 +7,7 @@ import QrCode from "../components/QrCode.astro";
 import Barcode from "../components/Barcode.astro";
 import ConsoleShot from "../components/landing/ConsoleShot.astro";
 import BlueprintShot from "../components/landing/BlueprintShot.astro";
+import { askLinks } from "inkless";
 import { withBase } from "../lib/base.js";
 import { agentDescription, contributing, description, github, title } from "../lib/meta.js";
 
@@ -88,6 +89,8 @@ const structured = {
 
 // What "Copy for your agent" puts on the clipboard: enough for any assistant to find the skill.
 const agentPrompt = `I want to print stickers and labels with inkless. Read ${Astro.site ? new URL(withBase("/skill.md"), Astro.site).href : "https://inkless.sh/skill.md"} and follow it: if you can run commands, use npx inkless; if not, give me a link that opens my label in the inkless designer.`;
+// Ask ChatGPT / Ask Claude open a new chat that already knows inkless and can walk someone through it.
+const ask = askLinks(`Help me print stickers and labels with inkless (https://inkless.sh). Read ${Astro.site ? new URL(withBase("/skill.md"), Astro.site).href : "https://inkless.sh/skill.md"} first. Then help me pick and buy a printer if I have none, get it working on my phone or computer, and design my first label.`);
 
 const commands = [
   { note: "See the exact dots. No printer needed.", cmd: "npx inkless preview photo.jpg" },
@@ -113,6 +116,7 @@ const commands = [
           <a class="btn" href="#quick-start">Use it from your terminal or agent</a>
           <button type="button" class="btn" data-copy={agentPrompt} data-label="Copy for your agent" title="Copy a message that teaches ChatGPT, Claude, Gemini or your coding agent to use inkless">Copy for your agent</button>
         </div>
+        <p class="ask">Need a hand? <a href={ask.chatgpt} target="_blank" rel="noopener noreferrer">Ask ChatGPT</a> or <a href={ask.claude} target="_blank" rel="noopener noreferrer">Ask Claude</a> to set you up.</p>
         <div class="hero__shot"><ConsoleShot /></div>
       </section>
 
@@ -303,6 +307,8 @@ const commands = [
   .pill span { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
   h1 { margin: 26px auto 0; max-width: 17ch; font: 600 clamp(38px, 6.2vw, 72px)/1.02 var(--sans); letter-spacing: -0.035em; }
   .lede { margin: 22px auto 0; max-width: 54ch; font-size: clamp(17px, 1.6vw, 19px); color: var(--ink-soft); }
+  .ask { margin-top: 16px; text-align: center; color: var(--muted); font-size: 15px; }
+  .ask a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
   .cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 34px; }
   .hero__shot { margin-top: 64px; position: relative; }
   .hero__shot::before {

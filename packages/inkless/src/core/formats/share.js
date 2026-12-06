@@ -80,3 +80,9 @@ export function designFromJson(json) {
   if (!design || typeof design !== "object" || !Array.isArray(design.pages)) throw new Error("this link's JSON is not a label design (it needs pages)");
   return design;
 }
+
+/** Links that open a new ChatGPT or Claude chat with this message already typed in. */
+export const askLinks = (prompt) => ({
+  chatgpt: `https://chatgpt.com/?q=${encodeURIComponent(prompt)}`,
+  claude: `https://claude.ai/new?q=${encodeURIComponent(prompt)}`,
+});

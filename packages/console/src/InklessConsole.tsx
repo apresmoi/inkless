@@ -1,10 +1,10 @@
 // The inkless console: label designer, image studio and blueprints over one
 // connection (the CLI's agent server or Web Serial in the browser).
 import { lazy, Suspense, useEffect, useReducer, useRef, useState } from "react";
-import { EXAMPLE_DESIGN, decodeShare, designFromArtwork, designFromJson, encodeShare, fillFormat, getFormat, listFormats, normalizeDesign, readShareHash, renderDesign, type Design, type Element, type Format, type PrinterId, formatPageList, parsePageList } from "inkless";
+import { EXAMPLE_DESIGN, askLinks, decodeShare, designFromArtwork, designFromJson, shareLink, encodeShare, fillFormat, getFormat, listFormats, normalizeDesign, readShareHash, renderDesign, type Design, type Element, type Format, type PrinterId, formatPageList, parsePageList } from "inkless";
 import type { Connection, ConnectionState } from "./connection";
 import { errorText } from "./connections/store";
-import { useConnectionState } from "./hooks";
+import { useCompact, useConnectionState } from "./hooks";
 import { browserKit, savePng } from "./kit";
 import { historyReducer, startHistory, type History, type HistoryAction } from "./state/history";
 import { PRINTER_NAMES, addElement, fitElement, pageSize, retarget } from "./state/design";
@@ -160,6 +160,7 @@ export function InklessConsole({ connection, initialTool = "label", initialDesig
   });
 
   const copyForAgent = () => copy(agentNote(design), "Copied the label and how to use it. Paste it to your agent.");
+  const ask = useAskLinks(design);
   const handOff = () => attempt(async () => {
     await flush();
     await connection.sendMessage?.(`I am done with the label${design.format ? ` (format ${design.format.name})` : ""}. Take it from here.`);
@@ -193,6 +194,7 @@ export function InklessConsole({ connection, initialTool = "label", initialDesig
         onFeed={changeFeed}
         onConnect={() => attempt(() => connection.connect(design.printer))}
         onAgent={showAgentPanel ? handOff : copyForAgent}
+        ask={ask}
       />
       {visited.has("label") && (
         <div className="tool-pane" hidden={tool !== "label"}>
@@ -244,6 +246,21 @@ export function InklessConsole({ connection, initialTool = "label", initialDesig
   );
 }
 
+/** ChatGPT and Claude links that hand over this label (as an inkless.sh link) and point at the skill. */
+function useAskLinks(design: Design) {
+  const [links, setLinks] = useState<{ chatgpt: string; claude: string } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const timer = setTimeout(() => {
+      shareLink(design).then((link) => {
+        if (alive) setLinks(askLinks(`Here is a label I made in inkless: ${link}\nRead https://inkless.sh/skill.md, then help me with it: changes, which printer to buy if I have none, and how to print it.`));
+      }, () => {});
+    }, 400);
+    return () => { alive = false; clearTimeout(timer); };
+  }, [design]);
+  return links;
+}
+
 const FEED_KEY = "inkless.feedMm";
 /** The PM290's blank paper after each label: what this browser last chose, or 12 mm. */
 function readFeed(): number {
@@ -255,7 +272,7 @@ function readFeed(): number {
 }
 
 function TopBar({
-  tool, onTool, state, design, showLive, onPrinter, feedMm, onFeed, onConnect, onAgent,
+  tool, onTool, state, design, showLive, onPrinter, feedMm, onFeed, onConnect, onAgent, ask,
 }: {
   tool: Tool;
   onTool: (tool: Tool) => void;
@@ -268,11 +285,35 @@ function TopBar({
   onConnect: () => void;
   /** Copy the label for an agent (website) or hand it to the connected one (CLI). */
   onAgent: () => void;
+  /** New ChatGPT and Claude chats that start from this label. */
+  ask: { chatgpt: string; claude: string } | null;
 }) {
+  const compact = useCompact();
   const { status, message } = state.printer;
   const session = state.session;
   const [more, setMore] = useState(false);
+  const agentMenu = useRef<HTMLDetailsElement>(null);
+  const agentButton = (
+    <button type="button" className="btn small agent-btn" onClick={() => { setMore(false); agentMenu.current?.removeAttribute("open"); onAgent(); }}
+                    title={showLive ? "Send this label to your agent" : "Copy this label and how to use it, then paste it to your agent"}>
+      {showLive ? "Send to agent" : "Copy for agent"}
+    </button>
+  );
+  const askItems = ask && (
+    <>
+      <a className="btn small ask" href={ask.chatgpt} target="_blank" rel="noopener noreferrer">Ask ChatGPT</a>
+      <a className="btn small ask" href={ask.claude} target="_blank" rel="noopener noreferrer">Ask Claude</a>
+    </>
+  );
   const moreRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const close = (event: PointerEvent) => {
+      const menu = agentMenu.current;
+      if (menu?.open && !menu.contains(event.target as Node)) menu.removeAttribute("open");
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, []);
   useEffect(() => {
     if (!more) return;
     const away = (event: PointerEvent) => {
@@ -311,10 +352,20 @@ function TopBar({
       )}
       {/* On a phone these sit behind the ⋯ button; on a desk they are inline. */}
       <div className={`topbar-more${more ? " open" : ""}`} ref={moreRef}>
-        <button type="button" className="btn small agent-btn" onClick={() => { setMore(false); onAgent(); }}
-          title={showLive ? "Send this label to your agent" : "Copy this label and how to use it, then paste it to your agent"}>
-          {showLive ? "Send to agent" : "Copy for agent"}
-        </button>
+        {compact ? (
+          <>
+            {agentButton}
+            {askItems}
+          </>
+        ) : (
+          <details className="agent-menu" ref={agentMenu}>
+            <summary className="btn small">Your agent</summary>
+            <div className="agent-pop">
+              {agentButton}
+              {askItems}
+            </div>
+          </details>
+        )}
         <label className="printer">
           <select aria-label="Printer" value={design.printer} onChange={(event) => onPrinter(event.target.value as PrinterId)}>
             <option value="pm290">{PRINTER_NAMES.pm290} · 48 mm roll{length}</option>

@@ -252,4 +252,15 @@ describe("phone layout", () => {
     expect(more.getAttribute("aria-expanded")).toBe("true");
     expect(screen.getByRole("combobox", { name: "Printer" }).closest(".topbar-more")?.classList.contains("open")).toBe(true);
   });
+
+  it("opens ChatGPT and Claude with a link to this label and the skill", async () => {
+    phone();
+    const { connection } = fakeConnection();
+    render(<InklessConsole connection={connection} />);
+    const chatgpt = await screen.findByRole("link", { name: "Ask ChatGPT" }, { timeout: 3000 });
+    const prompt = new URL(chatgpt.getAttribute("href")!).searchParams.get("q")!;
+    expect(prompt).toMatch(/https:\/\/inkless\.sh\/.*#d=/);
+    expect(prompt).toContain("inkless.sh/skill.md");
+    expect(screen.getByRole("link", { name: "Ask Claude" }).getAttribute("href")).toMatch(/^https:\/\/claude\.ai\/new\?q=/);
+  });
 });
