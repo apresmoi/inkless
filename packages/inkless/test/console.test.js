@@ -175,6 +175,26 @@ test("printer check answers through the transport", async () => {
   }
 });
 
+test("GET /api/printers returns the catalog and paired Bluetooth devices", async () => {
+  const actions = printerActions({
+    pairedDevices: async () => [
+      { name: "PM290-9910", address: "11:22:33:44:55:66" },
+      { name: "JADENS-A4", address: "AA:BB:CC:DD:EE:FF" },
+    ],
+  });
+  const { server, api } = await boot(actions);
+  try {
+    const res = await api("GET", "/api/printers");
+    assert.equal(res.status, 200);
+    assert.equal(res.body.ok, true);
+    assert.equal(res.body.catalog.length, 2);
+    assert.equal(res.body.paired.supported[0].id, "pm290");
+    assert.equal(res.body.paired.other[0].name, "JADENS-A4");
+  } finally {
+    await server.close();
+  }
+});
+
 test("a restart resumes the design and chat", async () => {
   const { server, api } = await boot();
   const dir = join(process.env.HOME, "state");

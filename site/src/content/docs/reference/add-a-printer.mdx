@@ -1,14 +1,26 @@
 ---
 title: Add a printer
-description: Record the phone app, work out the job, add it to inkless and prove it prints.
+description: Pair your printer, probe it with your coding agent, record its phone app, and open a PR or issue to support it.
 ---
 
-A new printer is easiest if it uses Classic Bluetooth, like both printers here. You need the printer, its phone app and an Android phone, since iPhones cannot record Bluetooth traffic.
+import { ADAPT_PRINTER_ISSUE_URL } from "../../../lib/amazon.js";
 
-1. **Record the app printing.** Turn on the Bluetooth HCI snoop log in Android's developer options, print a simple image from the app, and open the log in Wireshark.
-2. **Work out the job.** Find the hello, how commands are wrapped, the picture format and how the printer says it is done.
-3. **Add the printer.** One file in `packages/inkless/src/core/printers/` with the job builder, the hello and a reply reader, registered in `printers/index.js`. The CLI, the console and the website pick it up from there.
-4. **Prove it.** A test that rebuilds the captured job byte for byte, then a real print of the same image next to the app's.
-5. **Open a pull request.**
+Most cheap thermal printers share Classic Bluetooth SPP or BLE, so adding a new one is mostly working out its job format.
 
-The full steps are in [CONTRIBUTING.md](https://github.com/apresmoi/inkless/blob/main/CONTRIBUTING.md#add-a-printer). The HP6-C section of [RESEARCH.md](https://github.com/apresmoi/inkless/blob/main/RESEARCH.md#hp6-c) is a worked example.
+## Let your agent walk you through it
+
+With the inkless skill installed (`npx inkless skill install`), pair the printer to your computer and ask your coding agent:
+
+> "Can I adapt my printer to inkless?"
+
+The skill guides your agent through five steps:
+
+1. **Probe safely.** Run `npx inkless printers` to inspect paired Bluetooth names and check whether the printer already answers an existing protocol (like TSPL on PM290) without sending unsafe commands.
+2. **Record the app printing.** If it uses a new format, enable the Bluetooth HCI snoop log in Android Developer Options, print one small black-and-white image from the vendor app, and pull the log.
+3. **Work out the job.** Identify the hello/handshake, frame wrapper, raster width, 1-bit polarity, and print-complete reply.
+4. **Collect printer details.** Gather the exact model name and brand aliases, paper width/type and DPI, the **Amazon URL for the printer**, **Amazon URL(s) for compatible paper or tape refills**, and an optional photo of the printer.
+5. **Submit a PR or GitHub issue.**
+   - **Working driver:** add one file in `packages/inkless/src/core/printers/`, register it in `printers/index.js` and `printers/catalog.js`, add a byte-for-byte capture test, prove one real print, and open a pull request.
+   - **Capture only / need help:** file a <a href={ADAPT_PRINTER_ISSUE_URL}>new-printer GitHub issue</a> with the capture log, model details, and Amazon printer + refill links.
+
+The full contributor checklist is in [CONTRIBUTING.md](https://github.com/apresmoi/inkless/blob/main/CONTRIBUTING.md#add-a-printer). The HP6-C section of [RESEARCH.md](https://github.com/apresmoi/inkless/blob/main/RESEARCH.md#hp6-c) is a worked example.

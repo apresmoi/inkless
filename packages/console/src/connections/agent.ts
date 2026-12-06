@@ -86,6 +86,15 @@ export function createAgentConnection(baseUrl = ""): Connection {
       events?.close();
       events = null;
     },
+    async listPrinters() {
+      const reply = await request("GET", "/api/printers");
+      return {
+        supported: reply?.paired?.supported ?? [],
+        other: reply?.paired?.other ?? [],
+        viaBridge: true,
+        message: reply?.message,
+      };
+    },
     async loadDesign() {
       const server: ServerState = await request("GET", "/api/state");
       apply({ ...server, design: null });

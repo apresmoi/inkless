@@ -1,5 +1,5 @@
 ---
-import { AMAZON_DISCLOSURE, PRINTER_ASINS, amazonProduct } from "../lib/amazon.js";
+import { ADAPT_PRINTER_ISSUE_URL, ADAPT_PRINTER_PROMPT, AMAZON_DISCLOSURE, PRINTER_CATALOG, amazonLink } from "../lib/amazon.js";
 import BaseHead from "../components/BaseHead.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
@@ -39,38 +39,13 @@ const loop = [
   { who: "you", text: "Approve & print", note: "nothing prints before this" },
 ];
 
-const printers = [
-  {
-    name: "PM290",
-    also: "Also sold as Labelnize and TYPONOS",
-    blurb: "A pocket sticker printer. Prints 48 mm wide on a roll, as long as you need.",
-    w: 48,
-    h: 30,
-    specs: [
-      ["Print width", "48 mm, 384 dots"],
-      ["Paper", "54 mm sticker rolls"],
-      ["Length", "5 to 500 mm"],
-      ["Terminal", "Prints on macOS, Windows and Linux"],
-      ["Browser", "Through npx inkless console"],
-    ],
-    amazon: amazonProduct(PRINTER_ASINS.pm290),
-  },
-  {
-    name: "HP6-C",
-    also: "Handheld label maker",
-    blurb: "Small labels on 12 mm tape. Great for cables, jars, boxes and shelves.",
-    w: 36,
-    h: 12,
-    specs: [
-      ["Label", "36 × 12 mm"],
-      ["Dots", "288 × 96"],
-      ["Tape", "12 mm"],
-      ["Terminal", "Prints on macOS, Windows and Linux"],
-      ["Browser", "Through npx inkless console"],
-    ],
-    amazon: amazonProduct(PRINTER_ASINS.hp6),
-  },
-];
+const printers = PRINTER_CATALOG.map((p) => ({
+  ...p,
+  image: withBase(p.imagePath),
+  amazonUrl: amazonLink(p.amazon.printer),
+  refills: p.amazon.refills.map((r) => ({ ...r, url: amazonLink(r) })),
+}));
+const adaptAsk = askLinks(ADAPT_PRINTER_PROMPT);
 
 // Structured data for search engines: a free app for the browser and the terminal.
 const structured = {
@@ -269,24 +244,30 @@ const commands = [
         <div class="printers">
           {printers.map((printer) => (
             <article class="printer">
-              <div class="printer__size mat" aria-hidden="true">
-                <div class="paper" style={`width: calc(${printer.w} * var(--mm)); height: calc(${printer.h} * var(--mm))`}></div>
-                <span>{printer.w} × {printer.h} mm, real proportions</span>
+              <div class="printer__media">
+                <img class="printer__photo" src={printer.image} alt={`${printer.name} Bluetooth thermal printer`} width="480" height="480" loading="lazy" />
+                <span class="printer__pill">{printer.w} × {printer.h} mm</span>
               </div>
               <h3>{printer.name}</h3>
               <p class="printer__also">{printer.also}</p>
               <p>{printer.blurb}</p>
               <dl>{printer.specs.map(([term, value]) => <div><dt>{term}</dt><dd>{value}</dd></div>)}</dl>
-              <a class="btn btn--small" href={printer.amazon} rel="sponsored noopener nofollow">Buy on Amazon <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d={external} /></svg></a>
+              <div class="printer__links">
+                <a class="btn btn--small" href={printer.amazonUrl} rel="sponsored noopener nofollow">Buy on Amazon <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d={external} /></svg></a>
+                {printer.refills.map((refill) => (
+                  <a class="btn btn--small" href={refill.url} rel="sponsored noopener nofollow">{refill.label} <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d={external} /></svg></a>
+                ))}
+              </div>
             </article>
           ))}
           <article class="printer printer--add">
             <div class="printer__plus" aria-hidden="true">+</div>
-            <h3>Add your printer</h3>
-            <p>Most cheap thermal printers share the same Bluetooth link, so a new one is mostly its job format. Record the phone app printing once, then follow the guide.</p>
+            <h3>Adapt your printer</h3>
+            <p>Have another Bluetooth thermal printer? Pair it and ask your coding agent "Can I adapt my printer to inkless?" to probe it, capture a test print, and open a PR or issue with its Amazon and paper refill links.</p>
             <div class="printer__links">
-              <a class="btn btn--primary btn--small" href={contributing}>How to add a printer</a>
-              <a class="btn btn--small" href={withBase("/reference/add-a-printer/")}>Read the docs</a>
+              <a class="btn btn--primary btn--small" href={adaptAsk.claude} target="_blank" rel="noopener noreferrer">Ask Claude to adapt it</a>
+              <a class="btn btn--small" href={ADAPT_PRINTER_ISSUE_URL} target="_blank" rel="noopener noreferrer">Request support</a>
+              <a class="btn btn--small" href={contributing}>How to add a printer</a>
             </div>
           </article>
         </div>
@@ -438,16 +419,16 @@ const commands = [
   .printer h3 { margin-top: 18px; font: 600 24px/1.1 var(--sans); letter-spacing: -0.02em; }
   .printer > p { color: var(--ink-soft); font-size: 15px; margin-top: 8px; }
   .printer .printer__also { margin-top: 4px; font: 500 12px var(--mono); color: var(--muted); }
-  .printer__size { --mm: 3.4px; height: 170px; border-radius: 12px; display: grid; place-items: center; align-content: center; gap: 12px; }
-  .printer__size .paper { border-radius: 3px; }
-  .printer__size span { font: 500 11px var(--mono); color: rgba(255, 255, 255, 0.7); }
+  .printer__media { position: relative; aspect-ratio: 5 / 4; border-radius: 12px; overflow: hidden; background: #1c1f24; border: 1px solid var(--line); display: grid; place-items: center; }
+  .printer__photo { width: 100%; height: 100%; object-fit: cover; object-position: center; display: block; }
+  .printer__pill { position: absolute; right: 10px; bottom: 10px; font: 500 11px var(--mono); padding: 4px 8px; border-radius: 7px; background: rgba(14, 16, 20, 0.82); color: rgba(255, 255, 255, 0.85); border: 1px solid var(--line); }
   dl { margin: 18px 0 22px; display: grid; gap: 0; }
   dl div { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
   dt { color: var(--muted); }
   dd { margin: 0; text-align: right; }
   .printer .btn { margin-top: auto; align-self: flex-start; }
   .printer--add { border-style: dashed; border-color: var(--line-strong); background: transparent; }
-  .printer__plus { height: 170px; display: grid; place-items: center; border-radius: 12px; border: 1px dashed var(--line-strong); font: 300 56px var(--sans); color: var(--accent); }
+  .printer__plus { aspect-ratio: 5 / 4; display: grid; place-items: center; border-radius: 12px; border: 1px dashed var(--line-strong); font: 300 56px var(--sans); color: var(--accent); }
   .printer__links { margin-top: auto; padding-top: 22px; display: flex; flex-wrap: wrap; gap: 10px; }
   .printer__links .btn { margin-top: 0; }
   .printers__note { margin-top: 16px; color: var(--muted); font-size: 13px; }

@@ -1,6 +1,6 @@
 ---
 name: inkless
-description: Design, preview and print stickers and labels on cheap Bluetooth thermal printers (PM290 / Labelnize / TYPONOS, HP6-C) with the inkless CLI, or hand the user a link that opens the label in the inkless designer or Android app. Use when the user wants a physical sticker or label, wants to design one together, wants a 3D model cut into flat pieces for a 3D pen, or asks which label printer to buy.
+description: Design, preview and print stickers and labels on cheap Bluetooth thermal printers (PM290 / Labelnize / TYPONOS, HP6-C) with the inkless CLI, or hand the user a link that opens the label in the inkless designer or Android app. Use when the user wants a physical sticker or label, wants to design one together, wants a 3D model cut into flat pieces for a 3D pen, asks which label printer or paper refills to buy, or asks if they can adapt a new printer to inkless.
 ---
 
 # inkless: stickers and labels
@@ -59,9 +59,13 @@ inkless works with two cheap printers. Suggest one by what the user wants:
 
 - **PM290** (also sold as Labelnize or TYPONOS): stickers 48 mm wide on a roll,
   5 to 500 mm long. Best for photos, jar and box labels, long strips and 3D pen
-  blueprints. https://www.amazon.com/dp/B0FLXNYD1G?tag=apresmoi-20
+  blueprints.
+  Printer: https://www.amazon.com/dp/B0FLXNYD1G?tag=apresmoi-20
+  Paper refills (54 mm rolls): https://www.amazon.com/s?k=TYPONOS%20PM290%2054mm%20thermal%20sticker%20paper%20roll%20refill&tag=apresmoi-20
 - **HP6-C**: 36 x 12 mm labels on 12 mm tape. Best for cables, spice jars,
-  drawers and shelf edges. https://www.amazon.com/dp/B0CYC6HMZ5?tag=apresmoi-20
+  drawers and shelf edges.
+  Printer: https://www.amazon.com/dp/B0CYC6HMZ5?tag=apresmoi-20
+  Tape refills (12 x 40 mm): https://www.amazon.com/s?k=vretti%20HP6C%2012x40mm%20thermal%20label%20tape%20refill&tag=apresmoi-20
 
 Sellers relabel these, so tell the user to check the model name in the listing.
 These are affiliate links; say so: "As an Amazon Associate, inkless earns from
@@ -289,6 +293,34 @@ When the user wants a custom 3D model they can tweak before printing:
 
 To skip the 3D editor and open Blueprint directly on a phone or browser:
 `https://inkless.sh/blueprint/?b=mp&k=<the JSON, URL-encoded>`.
+
+## Adapt your printer to inkless
+
+When the user asks **"Can I adapt my printer to inkless?"** or connects an unsupported
+Bluetooth thermal printer, run this guided onboarding flow:
+
+1. **Probe safely (no printing yet).**
+   - Ask the user to charge, turn on, and pair the printer in their computer's Bluetooth settings, and close the vendor phone app.
+   - Run `npx inkless printers` to inspect paired Bluetooth device names and addresses.
+   - Check Classic Bluetooth SPP services/RFCOMM channels (or BLE GATT services) read-only. Never send blind vendor opcodes (for example, RCSP opcode 11 can disable BLE advertising until power cycle).
+   - Test if it already answers an existing handshake (`npx inkless check --printer pm290 --address <MAC>` or `--printer hp6 --address <MAC>`).
+2. **Capture a reference print (if unknown protocol).**
+   - Guide the user to enable **Bluetooth HCI snoop log** in Android Developer Options, print one small simple image (for example, a solid black square or short text) from the vendor phone app, and pull the log (`adb bugreport` or HCI log file).
+   - Extract: transport (SPP RFCOMM channel or BLE write/notify UUIDs), handshake query/reply, frame header/footer/checksum, raster width in dots, 1-bit burn polarity (`0=burn` vs `1=burn`), density/feed commands, and completion status reply.
+3. **Build and prove (when working inside an inkless checkout).**
+   - Add one protocol file in `packages/inkless/src/core/printers/<id>.js` and register it in `printers/index.js` and `printers/catalog.js`.
+   - Add a unit test proving byte-for-byte parity against the captured vendor print job.
+   - Only after the user approves, run one real test print and compare it side by side with the vendor app.
+4. **Collect required contribution metadata.**
+   Ask the user for all of these before opening a PR or issue:
+   - Exact printer model name, brand aliases, and advertised Bluetooth name.
+   - Paper/label size, roll or sheet type (mm), and DPI.
+   - **Amazon URL for the printer.**
+   - **Amazon URL(s) for compatible paper or tape refills.**
+   - Optional clean photo of the printer (for the visual picker and website).
+5. **Submit the result.**
+   - **If you built and verified a working driver:** open a pull request to `apresmoi/inkless` with the driver, `PRINTER_CATALOG` entry (including Amazon printer + refill links), capture fixture test, and real-print verification notes.
+   - **If you only captured logs or got blocked:** file a structured GitHub issue on `apresmoi/inkless` using the `add-printer.yml` template (`https://github.com/apresmoi/inkless/issues/new?template=add-printer.yml` or `gh issue create --repo apresmoi/inkless --label printer-support`), attaching the model specs, Amazon printer + refill URLs, phone app name, and Bluetooth capture details.
 
 ## When it fails
 

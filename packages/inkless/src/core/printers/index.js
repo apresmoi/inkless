@@ -12,3 +12,15 @@ export function getPrinter(id = "pm290") {
 }
 
 export { pm290, hp6 };
+export {
+  AMAZON_TAG,
+  AMAZON_DISCLOSURE,
+  ADAPT_PRINTER_ISSUE_URL,
+  ADAPT_PRINTER_PROMPT,
+  PRINTER_ASINS,
+  PRINTER_CATALOG,
+  amazonProduct,
+  amazonSearch,
+  amazonLink,
+  getPrinterCatalog,
+} from "./catalog.js";

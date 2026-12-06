@@ -191,6 +191,18 @@ export function createBrowserConnection(
       await close();
       store.setPrinter({ status: "disconnected" });
     },
+    async listPrinters() {
+      const base = bridge?.base ?? (await findBridge(fetcher));
+      if (!base) return { supported: [], other: [], viaBridge: false, message: BRIDGE_HINT };
+      const res = await withTimeout(fetcher(`${base}/api/printers`), 3000, "checking paired printers");
+      const reply = await res.json().catch(() => ({}));
+      return {
+        supported: reply?.paired?.supported ?? [],
+        other: reply?.paired?.other ?? [],
+        viaBridge: true,
+        message: reply?.message,
+      };
+    },
     async savedFormats() {
       return storedFormats(storage);
     },

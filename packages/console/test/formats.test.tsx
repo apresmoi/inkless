@@ -45,7 +45,7 @@ describe("label formats in the console", () => {
     fireEvent.click(gallery().getByRole("button", { name: "Use Cable flag" }));
 
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect((screen.getByRole("combobox", { name: "Printer" }) as HTMLSelectElement).value).toBe("hp6");
+    expect(screen.getByRole("button", { name: "Printer" }).getAttribute("data-printer")).toBe("hp6");
     expect(screen.getByText("Format · Cable flag")).toBeTruthy();
     fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "SWITCH" } });
     expect(layers().getAllByRole("option").filter((o) => o.textContent?.includes("SWITCH"))).toHaveLength(2);
@@ -81,7 +81,7 @@ describe("label formats in the console", () => {
     location.hash = "#format=file-folder&printer=hp6";
     render(<InklessConsole connection={createBrowserConnection(undefined, undefined, memoryStorage())} />);
     await waitFor(() => expect(screen.getByText("Format · File folder")).toBeTruthy());
-    expect((screen.getByRole("combobox", { name: "Printer" }) as HTMLSelectElement).value).toBe("hp6");
+    expect(screen.getByRole("button", { name: "Printer" }).getAttribute("data-printer")).toBe("hp6");
   });
 
   it("opens links an assistant writes by hand: plain JSON and just words", async () => {
@@ -94,7 +94,7 @@ describe("label formats in the console", () => {
     location.hash = "#text=CABLE%2004&printer=hp6";
     render(<InklessConsole connection={createBrowserConnection(undefined, undefined, memoryStorage())} />);
     await waitFor(() => expect(layers().getAllByRole("option").some((o) => o.textContent?.includes("CABLE 04"))).toBe(true));
-    expect((screen.getByRole("combobox", { name: "Printer" }) as HTMLSelectElement).value).toBe("hp6");
+    expect(screen.getByRole("button", { name: "Printer" }).getAttribute("data-printer")).toBe("hp6");
   });
 
   it("copies the design with instructions, and a link that holds it", async () => {

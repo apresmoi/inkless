@@ -1,21 +1,41 @@
 ---
 title: Supported printers
-description: The printers inkless prints on, their paper, and how far each one is tested.
+description: The printers inkless prints on, what they look like, their paper refills, and how to adapt a new one.
 ---
 
 import { withBase } from "../../lib/base.js";
-import { AMAZON_DISCLOSURE, PRINTER_ASINS, amazonProduct } from "../../lib/amazon.js";
+import { ADAPT_PRINTER_ISSUE_URL, AMAZON_DISCLOSURE, PRINTER_CATALOG, amazonLink } from "../../lib/amazon.js";
 
 Both printers use Classic Bluetooth and need no app or account. Pair the printer in your Bluetooth settings and close its phone app first.
 
+<div class="not-content" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin: 1.5rem 0;">
+  {PRINTER_CATALOG.map((p) => (
+    <div style="border: 1px solid var(--sl-color-hairline); border-radius: 12px; padding: 14px; background: var(--sl-color-bg-nav); display: flex; flex-direction: column; gap: 10px;">
+      <img src={withBase(p.imagePath)} alt={`${p.name} Bluetooth thermal printer`} style="width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 8px; background: #16181c; display: block;" />
+      <div>
+        <strong style="font-size: 1.1rem; color: var(--sl-color-white);">{p.name}</strong>
+        <div style="font-size: 0.85rem; color: var(--sl-color-gray-3); margin-top: 2px;">{p.also}</div>
+      </div>
+      <div style="font-size: 0.9rem; color: var(--sl-color-gray-2);">{p.paper} ({p.printArea})</div>
+      <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; padding-top: 4px; font-size: 0.9rem;">
+        <a href={amazonLink(p.amazon.printer)} rel="sponsored noopener nofollow" style="color: var(--sl-color-text-accent);">Buy on Amazon</a>
+        {p.amazon.refills.map((r) => (
+          <a href={amazonLink(r)} rel="sponsored noopener nofollow" style="color: var(--sl-color-text-accent);">{r.label}</a>
+        ))}
+      </div>
+    </div>
+  ))}
+</div>
+
 | | PM290 | HP6-C |
 | --- | --- | --- |
-| Paper | 54 mm sticker roll | 12 mm tape |
+| Paper | 54 mm sticker roll | 12 × 40 mm thermal tape |
 | Print area | 48 mm wide, 5 to 500 mm long | 36 × 12 mm |
 | Dots | 384 wide, 8 per mm | 288 × 96 |
-| Terminal (macOS, Linux) | Prints | Prints |
+| Terminal (macOS, Windows, Linux) | Prints | Prints |
 | Browser | Prints through `npx inkless console` | Prints through `npx inkless console` |
-| Find one | <a href={amazonProduct(PRINTER_ASINS.pm290)} rel="sponsored noopener nofollow">On Amazon</a> | <a href={amazonProduct(PRINTER_ASINS.hp6)} rel="sponsored noopener nofollow">On Amazon</a> |
+| Printer on Amazon | <a href={amazonLink(PRINTER_CATALOG[0].amazon.printer)} rel="sponsored noopener nofollow">Buy PM290</a> | <a href={amazonLink(PRINTER_CATALOG[1].amazon.printer)} rel="sponsored noopener nofollow">Buy HP6-C</a> |
+| Paper refills | <a href={amazonLink(PRINTER_CATALOG[0].amazon.refills[0])} rel="sponsored noopener nofollow">54 mm sticker rolls</a> | <a href={amazonLink(PRINTER_CATALOG[1].amazon.refills[0])} rel="sponsored noopener nofollow">12 mm tape refills</a> |
 
 Sellers sell these printers under different brand names; check the model before you buy. {AMAZON_DISCLOSURE}
 
@@ -36,6 +56,8 @@ npx inkless print art.png --printer hp6 --address <MAC>
 
 Pick it by address. It forgets its pairing whenever the phone app connects, so your computer may show it as not paired while it still answers.
 
-## Yours next
+## Adapt your printer
 
-Most cheap thermal printers share this Bluetooth link, so a new one is mostly its job format. See <a href={withBase("/reference/add-a-printer/")}>add a printer</a>.
+Have another Bluetooth thermal printer? Pair it on your computer and ask your coding agent (with the inkless skill installed): **"Can I adapt my printer to inkless?"**
+
+Your agent can check whether it already speaks an existing protocol, walk you through capturing one reference print, and either open a working pull request or file a <a href={ADAPT_PRINTER_ISSUE_URL}>new-printer GitHub issue</a> with your capture and Amazon printer + refill links. See <a href={withBase("/reference/add-a-printer/")}>add a printer</a>.

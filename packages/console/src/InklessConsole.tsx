@@ -9,7 +9,7 @@ import { errorText } from "./connections/store";
 import { useCompact, useConnectionState } from "./hooks";
 import { browserKit, savePng } from "./kit";
 import { historyReducer, startHistory, type History, type HistoryAction } from "./state/history";
-import { PRINTER_NAMES, addElement, fitElement, pageSize, retarget } from "./state/design";
+import { addElement, fitElement, pageSize, retarget } from "./state/design";
 import { LabelDesigner } from "./label/LabelDesigner";
 import type { Mark } from "./label/LabelCanvas";
 import { ImageStudio } from "./image/ImageStudio";
@@ -19,6 +19,7 @@ import { FormatGallery } from "./formats/FormatGallery";
 import { FormatPanel } from "./formats/FormatPanel";
 import { agentNote } from "./formats/handoff";
 import { Logo } from "./ui/controls";
+import { PrinterPicker } from "./ui/PrinterPicker";
 
 export type Tool = "label" | "image" | "model" | "blueprint";
 // three.js and the CSG engine only load when someone opens the model or blueprint tools.
@@ -209,6 +210,9 @@ export function InklessConsole({ connection, initialTool = "label", initialDesig
         feedMm={feedMm}
         onFeed={changeFeed}
         onConnect={() => attempt(() => connection.connect(design.printer))}
+        onCheckPrinter={(printer) => attempt(() => connection.connect(printer))}
+        onScanPrinters={connection.listPrinters ? () => connection.listPrinters!() : undefined}
+        onCopyAdapt={(prompt) => copy(prompt, "Copied the printer onboarding prompt. Paste it to your agent.")}
         onAgent={showAgentPanel ? handOff : copyForAgent}
         ask={ask}
       />
@@ -309,7 +313,7 @@ function readFeed(): number {
 }
 
 function TopBar({
-  tool, onTool, state, design, showLive, onPrinter, feedMm, onFeed, onConnect, onAgent, ask,
+  tool, onTool, state, design, showLive, onPrinter, feedMm, onFeed, onConnect, onCheckPrinter, onScanPrinters, onCopyAdapt, onAgent, ask,
 }: {
   tool: Tool;
   onTool: (tool: Tool) => void;
@@ -320,6 +324,9 @@ function TopBar({
   feedMm: number;
   onFeed: (mm: number) => void;
   onConnect: () => void;
+  onCheckPrinter: (printer: PrinterId) => void;
+  onScanPrinters?: () => Promise<import("./connection").PairedPrinters>;
+  onCopyAdapt: (prompt: string) => void;
   /** Copy the label for an agent (website) or hand it to the connected one (CLI). */
   onAgent: () => void;
   /** New ChatGPT and Claude chats that start from this label. */
@@ -360,7 +367,6 @@ function TopBar({
     document.addEventListener("pointerdown", away);
     return () => document.removeEventListener("pointerdown", away);
   }, [more]);
-  const length = design.printer === "pm290" ? ` · ${design.size.heightMm} mm long` : "";
   const statusText = {
     disconnected: state.kind === "agent" ? "Check printer" : "Connect",
     connecting: "Connecting…",
@@ -403,12 +409,15 @@ function TopBar({
             </div>
           </details>
         )}
-        <label className="printer">
-          <select aria-label="Printer" value={design.printer} onChange={(event) => onPrinter(event.target.value as PrinterId)}>
-            <option value="pm290">{PRINTER_NAMES.pm290} · 48 mm roll{length}</option>
-            <option value="hp6">{PRINTER_NAMES.hp6} · 36×12 mm labels</option>
-          </select>
-        </label>
+        <PrinterPicker
+          value={design.printer}
+          heightMm={design.size.heightMm}
+          state={state}
+          onSelect={onPrinter}
+          onCheck={onCheckPrinter}
+          onScan={onScanPrinters}
+          onCopyAdapt={onCopyAdapt}
+        />
         {design.printer === "pm290" && (
           <label className="feed" title="Blank paper after each label, so its end clears the tear edge">
             <input type="number" min={0} max={50} step={1} value={feedMm} aria-label="Blank after each label, mm"

@@ -67,13 +67,56 @@
 .inkless-console .live b { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px var(--accent-soft); }
 .inkless-console .live.off { background: var(--panel-2); color: var(--muted); }
 .inkless-console .live.off b { background: var(--muted); box-shadow: none; }
-.inkless-console .printer select {
-  font: 500 12px var(--mono); padding: 6px 28px 6px 11px; border-radius: 8px; border: 1px solid var(--line); background: var(--field);
-  appearance: none; cursor: pointer; max-width: 300px;
-  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
-  background-position: right 13px center, right 9px center; background-size: 4px 4px; background-repeat: no-repeat;
+.inkless-console .printer-picker { position: relative; }
+.inkless-console .printer-trigger {
+  display: flex; align-items: center; gap: 8px; padding: 3px 10px 3px 4px; border-radius: 9px;
+  border: 1px solid var(--line); background: var(--field); cursor: pointer; max-width: 310px; text-align: left;
 }
-.inkless-console .printer option { background: var(--panel); }
+.inkless-console .printer-trigger:hover, .inkless-console .printer-trigger.open { border-color: var(--accent-line); }
+.inkless-console .printer-thumb { width: 24px; height: 24px; border-radius: 6px; object-fit: cover; flex: none; background: #16181c; }
+.inkless-console .printer-trigger-text { display: flex; align-items: baseline; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap; font: 500 12px var(--mono); }
+.inkless-console .printer-trigger-text strong { font-weight: 600; color: var(--ink); }
+.inkless-console .printer-trigger-text small { font: inherit; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.inkless-console .printer-caret { color: var(--muted); font-size: 11px; margin-left: 2px; }
+.inkless-console .printer-pop {
+  position: absolute; z-index: 40; top: calc(100% + 8px); right: 0; width: 410px; max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 80px); overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
+  padding: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.62);
+}
+.inkless-console .printer-pop-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.inkless-console .printer-pop-head h4 { font: 600 13px var(--sans); margin: 0 0 2px; }
+.inkless-console .printer-cards { display: flex; flex-direction: column; gap: 10px; }
+.inkless-console .printer-card {
+  display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--panel-2);
+}
+.inkless-console .printer-card.sel { border-color: var(--accent-line); background: var(--accent-soft); }
+.inkless-console .printer-card-main { display: flex; align-items: center; gap: 12px; text-align: left; width: 100%; cursor: pointer; }
+.inkless-console .printer-photo { width: 64px; height: 64px; border-radius: 10px; object-fit: cover; flex: none; background: #16181c; border: 1px solid var(--line); }
+.inkless-console .printer-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.inkless-console .printer-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.inkless-console .printer-title strong { font: 600 14px var(--sans); }
+.inkless-console .printer-also { font-size: 12px; color: var(--muted); }
+.inkless-console .printer-media { font: 500 11.5px var(--mono); color: var(--ink); opacity: 0.85; }
+.inkless-console .printer-badge {
+  font: 600 10px var(--mono); padding: 2px 6px; border-radius: 999px;
+  background: var(--field); color: var(--muted); border: 1px solid var(--line);
+}
+.inkless-console .printer-badge.on { background: var(--ink); color: var(--on-ink); border-color: transparent; }
+.inkless-console .printer-badge.ok { background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent-line); }
+.inkless-console .printer-card-links { display: flex; flex-wrap: wrap; gap: 6px; }
+.inkless-console .printer-card-links a.btn { text-decoration: none; color: var(--ink); }
+.inkless-console .printer-scan-note { font-size: 12px; line-height: 1.4; color: var(--muted); padding: 8px 10px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--line); }
+.inkless-console .printer-scan-note.warn { color: var(--warn-text); background: var(--warn-bg); border-color: var(--warn-line); }
+.inkless-console .printer-adapt {
+  display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 10px;
+  border: 1px dashed var(--line); background: var(--field);
+}
+.inkless-console .printer-adapt strong { font-size: 12.5px; }
+.inkless-console .printer-adapt-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.inkless-console .printer-adapt-actions a.btn { text-decoration: none; color: var(--ink); }
+.inkless-console .printer-disclosure { font-size: 10.5px; color: var(--muted); line-height: 1.35; }
 .inkless-console .feed { display: flex; align-items: center; gap: 6px; padding: 0 10px 0 4px; height: 29px; border-radius: 8px; border: 1px solid var(--line); background: var(--field); font: 500 12px var(--mono); color: var(--muted); white-space: nowrap; }
 .inkless-console .feed input { width: 4ch; padding: 2px 4px; border: 0; border-radius: 5px; background: none; color: var(--ink); font: inherit; text-align: right; -moz-appearance: textfield; }
 .inkless-console .feed input::-webkit-inner-spin-button, .inkless-console .feed input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
@@ -502,7 +545,9 @@
   .inkless-console .more-btn.on { border-color: var(--accent-line); }
   .inkless-console .topbar-more { display: none; position: absolute; z-index: 30; top: calc(100% + 6px); left: 10px; right: 10px; flex-direction: column; gap: 8px; padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55); }
   .inkless-console .topbar-more.open { display: flex; }
-  .inkless-console .topbar-more .printer select { width: 100%; max-width: none; height: 40px; font-size: 13px; }
+  .inkless-console .topbar-more .printer-picker { width: 100%; }
+  .inkless-console .topbar-more .printer-trigger { width: 100%; max-width: none; height: 42px; font-size: 13px; }
+  .inkless-console .topbar-more .printer-pop { position: static; width: 100%; max-width: none; max-height: 60vh; margin-top: 8px; box-shadow: none; }
   .inkless-console .topbar-more .feed { height: 40px; font-size: 13px; }
   .inkless-console .topbar-more .agent-btn { order: 3; height: 40px; }
   .inkless-console .topbar-more .ask { order: 3; display: grid; place-items: center; height: 40px; }

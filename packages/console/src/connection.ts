@@ -21,6 +21,13 @@ export type ConnectionState = {
   canPrint: boolean;
 };
 
+export type PairedPrinters = {
+  supported: { id: "pm290" | "hp6"; name: string; address: string }[];
+  other: { name: string; address: string }[];
+  viaBridge?: boolean;
+  message?: string;
+};
+
 export interface Connection {
   readonly kind: "agent" | "browser";
   getState(): ConnectionState;
@@ -28,6 +35,8 @@ export interface Connection {
   /** Browser: asks for the paired printer (Web Serial port picker). Agent: asks the host to check it. */
   connect(printerId: "pm290" | "hp6"): Promise<void>;
   disconnect(): Promise<void>;
+  /** Ask the host (or local inkless bridge) which Bluetooth printers are paired right now. */
+  listPrinters?(): Promise<PairedPrinters>;
   /** Print every page of the design (already normalized). Resolves when the printer reports done. */
   print(design: Design): Promise<void>;
   /** Agent sessions: initial design pushed by the agent, if any. */

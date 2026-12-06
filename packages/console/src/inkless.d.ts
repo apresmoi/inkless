@@ -4,6 +4,33 @@ declare module "inkless" {
   export function parsePageList(spec: string, count: number): number[];
   export function formatPageList(indexes: number[]): string;
   export type PrinterId = "pm290" | "hp6";
+  export type AmazonItem = { asin?: string; query?: string; label: string; detail?: string };
+  export type PrinterCatalogEntry = {
+    id: PrinterId;
+    name: string;
+    aliases: string[];
+    also: string;
+    blurb: string;
+    shortMedia: string;
+    paper: string;
+    printArea: string;
+    dots: string;
+    imagePath: string;
+    w: number;
+    h: number;
+    specs: [string, string][];
+    amazon: { printer: AmazonItem; refills: AmazonItem[] };
+  };
+  export const AMAZON_TAG: string;
+  export const AMAZON_DISCLOSURE: string;
+  export const ADAPT_PRINTER_ISSUE_URL: string;
+  export const ADAPT_PRINTER_PROMPT: string;
+  export const PRINTER_ASINS: Record<PrinterId, string>;
+  export const PRINTER_CATALOG: PrinterCatalogEntry[];
+  export function amazonProduct(asin: string): string;
+  export function amazonSearch(query: string): string;
+  export function amazonLink(entry: { asin?: string; query?: string }): string;
+  export function getPrinterCatalog(id: string): PrinterCatalogEntry;
 
   export type ImageFilter = {
     mode: "dither" | "threshold" | "edges" | "outline" | "halftone";

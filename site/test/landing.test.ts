@@ -30,11 +30,16 @@ describe("landing page", () => {
   });
 
   it("links each printer to its tagged Amazon page with the disclosure, and points new printers to the guide", () => {
+    expect(html).toContain('src="/inkless/printers/pm290.jpg"');
+    expect(html).toContain('src="/inkless/printers/hp6.jpg"');
     expect(html).toContain('href="https://www.amazon.com/dp/B0FLXNYD1G?tag=apresmoi-20"');
     expect(html).toContain('href="https://www.amazon.com/dp/B0CYC6HMZ5?tag=apresmoi-20"');
+    expect(html).toContain("54 mm paper refills");
+    expect(html).toContain("12 mm tape refills");
     expect(html).toMatch(/rel="sponsored noopener nofollow"/);
     expect(html).toContain("As an Amazon Associate I earn from qualifying purchases.");
     expect(html).toContain("CONTRIBUTING.md#add-a-printer");
+    expect(html).toContain("issues/new?template=add-printer.yml");
   });
 
   it("keeps every internal link and asset under the base path", () => {

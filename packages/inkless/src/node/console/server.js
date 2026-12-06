@@ -9,6 +9,7 @@ import { dirname, extname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { normalizeDesign } from "../../core/design/schema.js";
 import { listFormats } from "../../core/formats/index.js";
+import { PRINTER_CATALOG } from "../../core/printers/catalog.js";
 import { formatsDir as defaultFormatsDir, saveFormat, savedFormats } from "../formats.js";
 import { infoFile, stateDir } from "./paths.js";
 
@@ -18,7 +19,7 @@ const MAX_WAIT_S = 3600;
 /** Web pages allowed to print through this server (the inkless website). */
 const TRUSTED_ORIGINS = new Set(["https://inkless.sh", ...(process.env.INKLESS_TRUSTED_ORIGINS ?? "").split(",").map((o) => o.trim()).filter(Boolean)]);
 const DONE = new Set(["approved", "printing", "printed", "error"]);
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json", ".woff2": "font/woff2", ".ico": "image/x-icon", ".webp": "image/webp" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".json": "application/json", ".woff2": "font/woff2", ".ico": "image/x-icon", ".webp": "image/webp" };
 const MISSING_PAGE = `<!doctype html><meta charset="utf-8"><title>inkless console</title>
 <body style="font:16px system-ui;background:#111;color:#eee;padding:3rem">
 <h1>The console is not built yet</h1><p>Run <code>npm run build -w @inkless/console</code>, then reload.</p>`;
@@ -37,10 +38,11 @@ export const eventOf = (status) => (status === "editing" ? "changed" : status);
  *   port?: number, printerId?: string, dir?: string, staticDir?: string | null,
  *   print: (design: any) => Promise<string>,
  *   check: (options: { printer?: string, address?: string }) => Promise<string>,
+ *   listPrinters?: () => Promise<{ supported: { id: string, name: string, address: string }[], other: { name: string, address: string }[] }>,
  *   agentName?: string, formatsDir?: string,
  * }} options  print resolves to the message to post; both reject with the printer's error.
  */
-export async function startConsoleServer({ port, printerId = "pm290", dir = stateDir(), staticDir = consoleDist(), print, check, agentName = "Agent", formatsDir = defaultFormatsDir() }) {
+export async function startConsoleServer({ port, printerId = "pm290", dir = stateDir(), staticDir = consoleDist(), print, check, listPrinters, agentName = "Agent", formatsDir = defaultFormatsDir() }) {
   const state = {
     rev: 1,
     design: /** @type {any} */ (null),
@@ -157,6 +159,14 @@ export async function startConsoleServer({ port, printerId = "pm290", dir = stat
         state.printer = { id, status: "error", message: error.message };
         commit();
         return [200, { ok: false, message: error.message }];
+      }
+    }
+    if (method === "GET" && path === "/api/printers") {
+      try {
+        const paired = listPrinters ? await listPrinters() : { supported: [], other: [] };
+        return [200, { ok: true, catalog: PRINTER_CATALOG, paired }];
+      } catch (error) {
+        return [200, { ok: false, catalog: PRINTER_CATALOG, paired: { supported: [], other: [] }, message: error.message }];
       }
     }
     if (method === "GET" && path === "/api/formats") return [200, { formats: [...listFormats(), ...(await savedFormats(formatsDir))] }];

@@ -1,0 +1,71 @@
+name: Adapt a new printer
+description: Share a Bluetooth thermal printer capture, specs, and Amazon links so inkless can support it.
+title: "[Printer]: "
+labels: ["printer-support"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Want inkless to support your Bluetooth thermal printer? Fill out what you have below.
+        If you use Claude Code, Codex, or another coding agent with the inkless skill, ask it:
+        **"Can I adapt my printer to inkless?"** and it can fill this out or open a PR for you.
+
+  - type: input
+    id: model
+    attributes:
+      label: Printer model and brand aliases
+      description: Exact model name on the bottom label, plus any rebranded seller names.
+      placeholder: "e.g. JADENS PD-A4 (also sold as ...)"
+    validations:
+      required: true
+
+  - type: input
+    id: bluetooth
+    attributes:
+      label: Bluetooth name and transport
+      description: Name shown in Bluetooth settings or `npx inkless printers`, and Classic SPP vs BLE if known.
+      placeholder: "e.g. PD-A4-9F21 (Classic SPP RFCOMM ch 1)"
+    validations:
+      required: true
+
+  - type: input
+    id: paper
+    attributes:
+      label: Paper size, type, and DPI
+      description: Roll width, tape size, or sheet dimensions (mm) and print density (usually 203 or 300 dpi).
+      placeholder: "e.g. A4 thermal roll/sheet, 210 x 297 mm, 203 dpi"
+    validations:
+      required: true
+
+  - type: input
+    id: amazon_printer
+    attributes:
+      label: Amazon link for the printer
+      description: Product URL where people can buy this exact printer.
+      placeholder: "https://www.amazon.com/dp/..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: amazon_refills
+    attributes:
+      label: Amazon link(s) for compatible paper or tape refills
+      description: One or more product URLs for refill rolls, tape, or thermal sheets that work with this printer.
+      placeholder: "https://www.amazon.com/dp/..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: photo
+    attributes:
+      label: Printer photo (optional)
+      description: Drop or link a clean photo of the printer so we can show it in the picker and website.
+
+  - type: textarea
+    id: protocol
+    attributes:
+      label: Probe results, phone app name, and Bluetooth capture
+      description: Which phone app prints to it? Did `npx inkless check` answer? Attach or link a Wireshark / Android HCI snoop capture of one simple test print if available.
+      placeholder: "App name, `npx inkless printers` output, and capture notes..."
+    validations:
+      required: true

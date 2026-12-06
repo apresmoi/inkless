@@ -82,10 +82,24 @@ describe("label designer", () => {
     expect(x()).toBeCloseTo(37);
   });
 
-  it("switches printer and prints through the connection", async () => {
-    const { connection } = fakeConnection();
+  it("switches printer via the visual picker, scans paired devices, and prints through the connection", async () => {
+    const listPrinters = vi.fn(async () => ({
+      supported: [{ id: "pm290" as const, name: "PM290-1234", address: "11:22:33:44:55:66" }],
+      other: [{ name: "JADENS-A4", address: "AA:BB:CC:DD:EE:FF" }],
+      viaBridge: true,
+    }));
+    const { connection } = fakeConnection({ listPrinters });
     render(<InklessConsole connection={connection} />);
-    fireEvent.change(screen.getByRole("combobox", { name: "Printer" }), { target: { value: "hp6" } });
+    fireEvent.click(screen.getByRole("button", { name: "Printer" }));
+    const dialog = screen.getByRole("dialog", { name: "Choose printer" });
+    expect(within(dialog).getByAltText("PM290")).toBeTruthy();
+    expect(within(dialog).getByAltText("HP6-C")).toBeTruthy();
+    expect(within(dialog).getByRole("link", { name: "54 mm paper refills" }).getAttribute("href")).toContain("tag=apresmoi-20");
+    expect(within(dialog).getByRole("link", { name: "12 mm tape refills" }).getAttribute("href")).toContain("tag=apresmoi-20");
+    expect(within(dialog).getByRole("link", { name: "Request support" }).getAttribute("href")).toContain("template=add-printer.yml");
+    await waitFor(() => expect(within(dialog).getByText(/Paired: PM290-1234/)).toBeTruthy());
+    expect(within(dialog).getByText(/JADENS-A4/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: /HP6-C/ }));
     expect(screen.getByRole("radio", { name: "36×12 (fixed)" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Print" }));
     expect(connection.print).toHaveBeenCalledWith(expect.objectContaining({ printer: "hp6", size: { widthMm: 36, heightMm: 12 } }));
@@ -247,10 +261,10 @@ describe("phone layout", () => {
     const { connection } = fakeConnection();
     render(<InklessConsole connection={connection} />);
     const more = screen.getByRole("button", { name: "Printer and more" });
-    expect(screen.getByRole("combobox", { name: "Printer" }).closest(".topbar-more")?.classList.contains("open")).toBe(false);
+    expect(screen.getByRole("button", { name: "Printer" }).closest(".topbar-more")?.classList.contains("open")).toBe(false);
     fireEvent.click(more);
     expect(more.getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByRole("combobox", { name: "Printer" }).closest(".topbar-more")?.classList.contains("open")).toBe(true);
+    expect(screen.getByRole("button", { name: "Printer" }).closest(".topbar-more")?.classList.contains("open")).toBe(true);
   });
 
   it("opens ChatGPT and Claude with a link to this label and the skill", async () => {
