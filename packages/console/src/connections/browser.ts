@@ -1,5 +1,10 @@
-// The website prints over Web Serial: Chrome and Edge on a computer reach a
-// paired printer's Bluetooth serial port (SPP). Each label is one core session.
+// The website prints two ways:
+// - Through inkless on this computer (the bridge): `npx inkless console` runs a
+//   small server on 127.0.0.1 that holds the Bluetooth link. Works in any browser
+//   and is the only way on a Mac, where Chrome cannot open these printers (they
+//   never answer the service lookup Chrome insists on).
+// - Over Web Serial: Chrome and Edge reach a paired printer's Bluetooth serial
+//   port (SPP) directly, on Windows, Linux and ChromeOS. Each label is one session.
 import { getFormat, getPrinter, renderDesign, runSession, validateFormat, type CanvasKit, type Format, type PrinterId, type Transport } from "inkless";
 import type { Connection } from "../connection";
 import { browserKit } from "../kit";
@@ -19,6 +24,24 @@ const WRITE_MS = 5000;
 const CLEANUP_MS = 1000;
 
 const FORMATS_KEY = "inkless.formats";
+const BRIDGE_PORTS = [4380, 4381, 4382, 4383, 4384];
+const BRIDGE_HINT = "Run npx inkless console in a terminal on this computer, keep it open, then press Connect again.";
+
+const isMac = () => /Mac/i.test((globalThis.navigator as { userAgentData?: { platform?: string } } | undefined)?.userAgentData?.platform ?? globalThis.navigator?.platform ?? "");
+
+/** The local inkless server, if one is running: its base URL. */
+async function findBridge(fetcher: typeof fetch): Promise<string | null> {
+  for (const port of BRIDGE_PORTS) {
+    const base = `http://127.0.0.1:${port}`;
+    try {
+      const res = await withTimeout(fetcher(`${base}/api/state`), 800, "looking for inkless");
+      if (res.ok && "rev" in (await res.json())) return base;
+    } catch {
+      // not there
+    }
+  }
+  return null;
+}
 
 /** Saved formats in this browser's storage; anything unreadable is left out. */
 function storedFormats(storage: Storage | undefined): Format[] {
@@ -47,9 +70,30 @@ export function createBrowserConnection(
   serial: Serial | undefined = (globalThis.navigator as { serial?: Serial } | undefined)?.serial,
   kit: CanvasKit = browserKit,
   storage: Storage | undefined = browserStorage(),
+  fetcher: typeof fetch = (...args) => globalThis.fetch(...args),
 ): Connection {
-  const store = createStore({ kind: "browser", printer: { id: "pm290", status: "disconnected" }, canPrint: !!serial?.requestPort });
+  // Any browser can print through the bridge, so printing is never ruled out up front.
+  const store = createStore({ kind: "browser", printer: { id: "pm290", status: "disconnected" }, canPrint: true });
   let link: Link | null = null;
+  let bridge: { base: string; printerId: PrinterId } | null = null;
+
+  const post = async (path: string, body: unknown) => {
+    const res = await fetcher(`${bridge!.base}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const reply = await res.json().catch(() => ({}));
+    if (!res.ok || reply.ok === false) throw new Error(reply.message ?? reply.error ?? `inkless answered ${res.status}`);
+    return reply;
+  };
+
+  /** Use inkless on this computer when it runs; true when connected that way. */
+  async function connectBridge(printerId: PrinterId) {
+    const base = await findBridge(fetcher);
+    if (!base) return false;
+    bridge = { base, printerId };
+    store.setPrinter({ id: printerId, status: "connecting", message: "Checking the printer through inkless on this computer" });
+    await post("/api/printer/check", { printer: printerId });
+    store.setPrinter({ status: "connected", message: "Printing through inkless on this computer" });
+    return true;
+  }
 
   async function close() {
     const current = link;
@@ -100,7 +144,7 @@ export function createBrowserConnection(
       } catch {
         throw new Error(printerId === "hp6"
           ? "The HP6-C did not answer. Turn it off and on, connect it once in your computer's Bluetooth settings, then try again."
-          : "The printer did not answer. Check it is on and that its phone app is closed, then try again.");
+          : `The printer did not answer. Check it is on and that its phone app is closed, or: ${BRIDGE_HINT}`);
       }
     }
   }
@@ -110,8 +154,16 @@ export function createBrowserConnection(
     getState: store.get,
     subscribe: store.subscribe,
     async connect(printerId) {
-      if (!serial?.requestPort) throw new Error("This browser cannot reach Bluetooth printers. Use Chrome or Edge on a computer.");
       await close();
+      bridge = null;
+      try {
+        if (await connectBridge(printerId)) return;
+      } catch (error) {
+        bridge = null;
+        return fail(error);
+      }
+      if (isMac()) return fail(new Error(`Chrome on a Mac can't open these printers over Bluetooth. ${BRIDGE_HINT}`));
+      if (!serial?.requestPort) return fail(new Error(`This browser can't reach Bluetooth printers. ${BRIDGE_HINT}`));
       store.setPrinter({ id: printerId, status: "connecting", message: "Pick your paired printer" });
       try {
         const port = await serial.requestPort({ filters: [{ bluetoothServiceClassId: SPP_SERVICE }] });
@@ -135,6 +187,7 @@ export function createBrowserConnection(
       }
     },
     async disconnect() {
+      bridge = null;
       await close();
       store.setPrinter({ status: "disconnected" });
     },
@@ -149,7 +202,17 @@ export function createBrowserConnection(
       return format;
     },
     async print(design) {
-      if (link?.printerId !== design.printer) await connection.connect(design.printer);
+      if (bridge?.printerId !== design.printer && link?.printerId !== design.printer) await connection.connect(design.printer);
+      if (bridge) {
+        store.setPrinter({ status: "printing", message: "Printing through inkless on this computer" });
+        try {
+          const reply = await post("/api/print", { design });
+          store.setPrinter({ status: "connected", message: reply.message ?? "Printed" });
+        } catch (error) {
+          await fail(error);
+        }
+        return;
+      }
       const printer = getPrinter(design.printer);
       store.setPrinter({ status: "printing", message: "Getting the labels ready" });
       try {

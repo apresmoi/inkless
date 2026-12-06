@@ -15,6 +15,8 @@ import { infoFile, stateDir } from "./paths.js";
 export const DEFAULT_PORT = 4380;
 const MAX_BODY = 64 * 1024 * 1024;
 const MAX_WAIT_S = 3600;
+/** Web pages allowed to print through this server (the inkless website). */
+const TRUSTED_ORIGINS = new Set(["https://inkless.sh", ...(process.env.INKLESS_TRUSTED_ORIGINS ?? "").split(",").map((o) => o.trim()).filter(Boolean)]);
 const DONE = new Set(["approved", "printing", "printed", "error"]);
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json", ".woff2": "font/woff2", ".ico": "image/x-icon", ".webp": "image/webp" };
 const MISSING_PAGE = `<!doctype html><meta charset="utf-8"><title>inkless console</title>
@@ -70,6 +72,7 @@ export async function startConsoleServer({ port, printerId = "pm290", dir = stat
   };
   const say = (from, text) => state.messages.push({ id: `m${state.messages.length + 1}`, from, text: String(text), at: Date.now() });
 
+  let bridgeBusy = false;
   const doPrint = async () => {
     const design = state.design;
     state.status = "printing";
@@ -122,6 +125,24 @@ export async function startConsoleServer({ port, printerId = "pm290", dir = stat
       const rev = state.rev;
       if (body.print) setImmediate(doPrint);
       return [200, { rev }];
+    }
+    // The website bridge: print a design right away, outside the shared session.
+    if (method === "POST" && path === "/api/print") {
+      let design;
+      try {
+        design = normalizeDesign(body.design);
+      } catch (e) {
+        throw httpError(400, e.message);
+      }
+      if (bridgeBusy || state.status === "printing") throw httpError(409, "a print is already running");
+      bridgeBusy = true;
+      try {
+        return [200, { ok: true, message: await print(design) }];
+      } catch (error) {
+        return [200, { ok: false, message: error.message }];
+      } finally {
+        bridgeBusy = false;
+      }
     }
     if (method === "POST" && path === "/api/printer/check") {
       const id = body.printer ?? state.printer.id;
@@ -206,9 +227,25 @@ export async function startConsoleServer({ port, printerId = "pm290", dir = stat
     try {
       const url = new URL(req.url ?? "/", "http://localhost");
       const method = req.method ?? "GET";
-      // A web page must not be able to drive a local printer: only our own host and origin.
+      const origin = req.headers.origin;
+      // A web page must not be able to drive a local printer: only our own host
+      // and origin, plus the inkless website (the bridge), may write.
       if (!allowed.has(req.headers.host ?? "")) return send(res, 403, { error: "bad host" });
-      if (req.headers.origin && method !== "GET" && !allowed.has(req.headers.origin.replace(/^http:\/\//, ""))) {
+      const trusted = origin && TRUSTED_ORIGINS.has(origin);
+      if (trusted) {
+        res.setHeader("access-control-allow-origin", origin);
+        res.setHeader("vary", "origin");
+      }
+      if (method === "OPTIONS") {
+        if (!trusted) return res.writeHead(403).end();
+        return res.writeHead(204, {
+          "access-control-allow-methods": "GET, POST, PUT",
+          "access-control-allow-headers": "content-type",
+          "access-control-allow-private-network": "true",
+          "access-control-max-age": "600",
+        }).end();
+      }
+      if (origin && method !== "GET" && !trusted && !allowed.has(origin.replace(/^http:\/\//, ""))) {
         return send(res, 403, { error: "cross-origin writes are not allowed" });
       }
       if (method === "GET" && url.pathname === "/api/events") return events(req, res);

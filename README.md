@@ -31,18 +31,19 @@ browser, your terminal or your coding agent. No vendor app, account or cloud.
 
 ## Supported printers
 
-| Printer | Paper | Terminal (macOS, Linux) | Browser (Chrome, Edge) |
+| Printer | Paper | Terminal (macOS, Linux) | Browser |
 | --- | --- | --- | --- |
-| **PM290** (also sold as Labelnize, TYPONOS) | 48 mm print on 54 mm sticker rolls, any length | ✅ Prints | 🧪 Early, not yet tested on hardware |
-| **HP6-C** | 36 x 12 mm labels on 12 mm tape | ✅ Prints | 🧪 Early, not yet tested on hardware |
+| **PM290** (also sold as Labelnize, TYPONOS) | 48 mm print on 54 mm sticker rolls, any length | ✅ Prints | ✅ Prints through `inkless console` |
+| **HP6-C** | 36 x 12 mm labels on 12 mm tape | ✅ Prints | ✅ Through `inkless console` |
 
 Got another one? [Add it](CONTRIBUTING.md#add-a-printer). Most of these printers share the
 same Bluetooth link, so a new one is mostly its job format.
 
 ## Quick start
 
-**In the browser:** open [inkless.sh/label](https://inkless.sh/label/) in Chrome or Edge,
-design a label, press Connect and print. Nothing leaves your browser.
+**In the browser:** open [inkless.sh/label](https://inkless.sh/label/), design a label, press
+Connect and print. On a Mac, or in Safari or Firefox, run `npx inkless console` first and the
+website prints through it; Chrome and Edge elsewhere connect straight to the printer.
 
 **In the terminal** (Node 22 or newer, macOS or Linux): pair the printer in your Bluetooth
 settings, turn it on and close its phone app.

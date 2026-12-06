@@ -199,3 +199,28 @@ test("without a built console the server says how to build it", async () => {
     await server.close();
   }
 });
+
+test("the inkless website can print through the local server; other sites cannot", async () => {
+  const { api, sent, server } = await boot();
+  try {
+    const site = { origin: "https://inkless.sh" };
+    const pre = await new Promise((resolve) => {
+      const req = request({ host: "127.0.0.1", port: server.port, method: "OPTIONS", path: "/api/print", headers: { ...site, "access-control-request-method": "POST", "access-control-request-private-network": "true" } }, (res) => { res.resume(); resolve(res); });
+      req.end();
+    });
+    assert.equal(pre.statusCode, 204);
+    assert.equal(pre.headers["access-control-allow-origin"], "https://inkless.sh");
+    assert.equal(pre.headers["access-control-allow-private-network"], "true");
+
+    const printed = await api("POST", "/api/print", { design: EXAMPLE_DESIGN }, site);
+    assert.equal(printed.status, 200);
+    assert.equal(printed.body.ok, true);
+    assert.ok(sent.some((b) => b.toString("latin1").endsWith("ALLEND\r\n\r\n")), "the job reached the printer");
+    assert.equal((await api("GET", "/api/state")).body.design, null, "the shared agent session is untouched");
+
+    const evil = await api("POST", "/api/print", { design: EXAMPLE_DESIGN }, { origin: "https://example.com" });
+    assert.equal(evil.status, 403);
+  } finally {
+    await server.close();
+  }
+});

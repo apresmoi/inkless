@@ -11,7 +11,8 @@ Every path uses **Classic Bluetooth SPP**, a plain byte stream over RFCOMM (chan
 | --- | --- |
 | macOS | A small background app (`InklessBluetooth.app`) holds the connection with IOBluetooth and pipes bytes to the CLI |
 | Linux | BlueZ RFCOMM sockets through a small Python script |
-| Browser | Web Serial with the Bluetooth serial port service (Chrome, Edge) |
+| Browser, through this computer | The website sends the design to `inkless console` on `127.0.0.1`, which prints with the macOS or Linux path. Only https://inkless.sh may do this |
+| Browser, direct | Web Serial with the Bluetooth serial port service (Chrome, Edge on Windows, Linux, ChromeOS) |
 
 The CLI starts the macOS helper itself. It needs a real app run loop, which is why opening `/dev/cu.*` or calling Bluetooth straight from a terminal does not work. The first run asks for Bluetooth permission; rebuilding the helper may ask again.
 
@@ -29,6 +30,7 @@ A print is only reported as done when the printer says so. If anything times out
 
 - Only one device can hold the printer. Close the phone app first.
 - Web Serial needs HTTPS or localhost, and a browser with Bluetooth serial support.
+- Chrome on macOS fails with "SDP query timeout": it always asks the printer which RFCOMM channel to use, and these printers never answer that service lookup on a Mac. The helper skips the question and uses the record saved at pairing time, which is why the website prints through it there.
 - The HP6-C needs its baseband link opened before RFCOMM, and it forgets its pairing when the phone app connects. Pick it with `--address`.
 - Bluetooth Low Energy was tried and dropped: it changed bytes and wrapped the picture sideways.
 

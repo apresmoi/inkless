@@ -12,11 +12,12 @@ Before anything else:
 
 ## Website
 
-1. Open the <a href={withBase("/label/")}>label designer</a> in Chrome or Edge on a computer.
-2. Add some text or an image. The preview shows the exact dots.
-3. Click **Connect**, pick the paired printer, then **Print**.
+1. **On a Mac, or in Safari or Firefox:** run `npx inkless console` in a terminal and leave it open. The website prints through it.
+2. Open the <a href={withBase("/label/")}>label designer</a>.
+3. Add some text or an image. The preview shows the exact dots.
+4. Click **Connect**, then **Print**. The first time, your browser asks to let inkless.sh reach this computer: allow it.
 
-Printing from the browser uses Web Serial over Bluetooth. Safari and Firefox do not have it; use the terminal there. Browser printing is new and not yet tested on every printer.
+Connect looks for inkless on your computer first. Without it, Chrome and Edge on Windows, Linux and ChromeOS connect straight to the paired printer over Web Serial. Chrome on a Mac can't open these printers itself: they never answer the Bluetooth service lookup Chrome needs, so the website asks you to run inkless instead.
 
 ## Terminal
 
