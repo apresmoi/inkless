@@ -164,7 +164,7 @@ export function InklessConsole({ connection, initialTool = "label", initialDesig
       onSave={() => save(design)}
     />
   ) : (
-    <PrintBar state={state} pageCount={design.pages.length} leftover={leftoverFor(design)} onPrint={(pages) => print(design, pages)} onSave={() => save(design)}>
+    <PrintBar state={state} design={design} leftover={leftoverFor(design)} onPrint={(pages) => print(design, pages)} onSave={() => save(design)}>
       <div className="actions small handoff">
         <button type="button" className="btn small" onClick={copyLink}>Copy link</button>
       </div>

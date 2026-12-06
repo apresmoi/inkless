@@ -35,6 +35,12 @@ const tool = (printer: "pm290" | "hp6" = "pm290") => {
   return onPrint;
 };
 const printButton = () => screen.findByRole("button", { name: /^Print \d+ labels?$/ }, { timeout: 4000 });
+/** Print opens the label picker; print every label from it. */
+const printAll = async () => {
+  fireEvent.click(await printButton());
+  const dialog = await screen.findByRole("dialog", { name: "Pick labels to print" });
+  fireEvent.click(within(dialog).getByRole("button", { name: /^Print all \d+$/ }));
+};
 const labelsShown = async () => Number((await printButton()).textContent!.match(/\d+/)![0]);
 const steps = () => screen.getByText("Assemble").closest("section")!.textContent!;
 
@@ -59,7 +65,7 @@ describe("blueprint tool", () => {
     const small = await labelsShown();
     fireEvent.change(screen.getByRole("slider", { name: "Largest side" }), { target: { value: "300" } });
     await waitFor(async () => expect(await labelsShown()).toBeGreaterThan(small), { timeout: 4000 });
-    fireEvent.click(await printButton());
+    await printAll();
     const design = onPrint.mock.calls[0][0] as Design;
     expect(design.size).toEqual({ widthMm: 48, heightMm: 48 });
   });
@@ -67,7 +73,7 @@ describe("blueprint tool", () => {
   it("keeps HP6-C prints on its own labels", async () => {
     const onPrint = tool("hp6");
     expect((screen.getByRole("radio", { name: "Roll" }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(await printButton());
+    await printAll();
     expect((onPrint.mock.calls[0][0] as Design).printer).toBe("hp6");
   });
 

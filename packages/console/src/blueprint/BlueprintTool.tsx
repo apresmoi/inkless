@@ -175,8 +175,8 @@ export function BlueprintTool({
             <p className="hint">{about}</p>
             {settings.method === "slotted" && (
               <div className="grid2">
-                <Slider label="Across" value={settings.slicesX ?? 2} min={1} max={8} onChange={(slicesX) => set({ slicesX })} format={(v) => `${v} ${v === 1 ? "piece" : "pieces"}`} />
-                <Slider label="Deep" value={settings.slicesY ?? 2} min={1} max={8} onChange={(slicesY) => set({ slicesY })} format={(v) => `${v} ${v === 1 ? "piece" : "pieces"}`} />
+                <Slider label="Across" value={settings.slicesX ?? 2} min={1} max={8} onChange={(slicesX) => set({ slicesX })} />
+                <Slider label="Deep" value={settings.slicesY ?? 2} min={1} max={8} onChange={(slicesY) => set({ slicesY })} />
               </div>
             )}
             {settings.method === "stacked" && (
@@ -214,7 +214,7 @@ export function BlueprintTool({
           )}
         </div>
         {design && (
-          <PrintBar state={state} printLabel={`Print ${labels} label${labels === 1 ? "" : "s"}`} pageCount={design.pages.length} leftover={leftoverFor?.(design)} onPrint={(pages) => onPrint(design, pages)} onSave={() => onSave(design)}>
+          <PrintBar state={state} printLabel={`Print ${labels} label${labels === 1 ? "" : "s"}`} design={design} leftover={leftoverFor?.(design)} onPrint={(pages) => onPrint(design, pages)} onSave={() => onSave(design)}>
             <button type="button" className="btn wide" onClick={() => onEdit(design)}>Edit the labels</button>
           </PrintBar>
         )}

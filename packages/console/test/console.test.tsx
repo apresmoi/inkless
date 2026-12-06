@@ -188,10 +188,17 @@ describe("printing some labels", () => {
       }),
     });
     render(<InklessConsole connection={connection} initialDesign={three} />);
-    fireEvent.change(screen.getByRole("textbox", { name: "Labels to print" }), { target: { value: "1-2" } });
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Print labels 1-2" })); });
+    fireEvent.click(screen.getByRole("button", { name: "Print" }));
+    const dialog = await screen.findByRole("dialog", { name: "Pick labels to print" });
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: "Label 3" }));
+    await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "Print 2 of 3" })); });
     expect(printed[0]).toEqual(["p0", "p1"]);
-    await act(async () => { fireEvent.click(await screen.findByRole("button", { name: "Print labels 2" })); });
+    // label 2 failed: the leftover opens the picker with just that one ticked
+    fireEvent.click(await screen.findByRole("button", { name: "Print them" }));
+    const again = await screen.findByRole("dialog", { name: "Pick labels to print" });
+    expect((within(again).getByRole("checkbox", { name: "Label 2" }) as HTMLInputElement).checked).toBe(true);
+    expect((within(again).getByRole("checkbox", { name: "Label 1" }) as HTMLInputElement).checked).toBe(false);
+    await act(async () => { fireEvent.click(within(again).getByRole("button", { name: "Print 1 of 3" })); });
     expect(printed[1]).toEqual(["p1"]);
   });
 });

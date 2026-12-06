@@ -347,5 +347,23 @@
 .inkless-console .agent-btn { white-space: nowrap; }
 
 /* Picking labels, and printing the ones a failed print left */
-.inkless-console .pages-pick .field { width: 120px; }
 .inkless-console .leftover { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--warn-bg); border: 1px solid var(--warn-line); color: var(--warn-text); font-size: 12.5px; }
+
+/* Label picker before printing several labels */
+.inkless-console .picker-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.6); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.inkless-console .picker { width: min(760px, 100%); max-height: min(720px, calc(100dvh - 48px)); display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); }
+.inkless-console .picker header { display: flex; align-items: center; justify-content: space-between; }
+.inkless-console .picker header h4 { margin: 0; }
+.inkless-console .picker-grid { overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; align-content: start; }
+.inkless-console .picker-item { position: relative; display: grid; gap: 6px; padding: 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--field); cursor: pointer; }
+.inkless-console .picker-item.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.inkless-console .picker-item input { position: absolute; top: 8px; left: 8px; accent-color: var(--accent); }
+.inkless-console .picker-thumb { height: 110px; display: grid; place-items: center; background: var(--mat); border-radius: 8px; overflow: hidden; }
+.inkless-console .picker-thumb canvas { box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35); background: var(--paper); }
+.inkless-console .picker-item:not(.on) .picker-thumb { opacity: 0.45; }
+.inkless-console .picker-name { font: 500 11px var(--mono); color: var(--muted); text-align: center; }
+.inkless-console .picker footer { justify-content: flex-end; }
+.inkless-console .slider-field .row .v { white-space: nowrap; }
+.inkless-console .picker-dots { display: flex; flex-wrap: wrap; gap: 6px; }
+.inkless-console .picker-dots .dot { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line); background: var(--field); color: var(--muted); font: 600 11px var(--mono); cursor: pointer; }
+.inkless-console .picker-dots .dot.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
