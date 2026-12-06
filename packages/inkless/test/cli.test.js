@@ -27,6 +27,18 @@ test("export-job writes printer bytes and sends nothing", async () => {
   assert.equal(job.at(-1), 0x9b);
 });
 
+test("--feed sets the PM290's blank paper after the label", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "inkless-"));
+  const size = async (...feed) => {
+    await cli("print", "hello", "--printer", "pm290", "--export-job", join(dir, "j.bin"), ...feed);
+    return Number((await readFile(join(dir, "j.bin"), "latin1")).match(/^SIZE 54\.0 mm,([\d.]+) mm/)[1]);
+  };
+  const plain = await size(), none = await size("--feed", "0"), more = await size("--feed", "20");
+  assert.equal(plain - none, 12, "12 mm by default");
+  assert.equal(more - none, 20);
+  await assert.rejects(cli("print", "hello", "--feed", "99", "--export-job", join(dir, "j.bin")), /0 to 50 mm/);
+});
+
 test("bad options fail before anything happens", async () => {
   for (const args of [["print"], ["print", "x", "--bogus"], ["preview", "x", "--address", "1"], ["print", "x", "--printer", "hp7"], ["print", "x", "--size", "4x"], ["print", "x", "--width", "999"]]) {
     await assert.rejects(cli(...args), (e) => e.code === 1 && /inkless: /.test(e.stderr), args.join(" "));

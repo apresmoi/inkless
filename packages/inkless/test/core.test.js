@@ -33,11 +33,11 @@ test("PM290 jobs match the captured vendor-app jobs byte for byte", async () => 
 test("PM290 labels carry blank paper after them out to the tear edge", () => {
   const job = pm290.buildJob({ bits: new Uint8Array(384 * 16).fill(1), width: 384, height: 16 });
   const text = new TextDecoder("latin1").decode(job);
-  assert.equal(pm290.feedMm, 7);
-  assert.match(text, /^SIZE 54\.0 mm,9\.0 mm\r\n/, "2 mm of art plus 7 mm of feed");
-  const start = text.indexOf("BITMAP 0,0,48,72,1,") + "BITMAP 0,0,48,72,1,".length;
+  assert.equal(pm290.feedMm, 12);
+  assert.match(text, /^SIZE 54\.0 mm,14\.0 mm\r\n/, "2 mm of art plus 12 mm of feed");
+  const start = text.indexOf("BITMAP 0,0,48,112,1,") + "BITMAP 0,0,48,112,1,".length;
   assert.ok(job.subarray(start, start + 48 * 16).every((b) => b === 0x00), "art burns");
-  assert.ok(job.subarray(start + 48 * 16, start + 48 * 72).every((b) => b === 0xff), "feed stays blank");
+  assert.ok(job.subarray(start + 48 * 16, start + 48 * 112).every((b) => b === 0xff), "feed stays blank");
 });
 
 test("PM290 SIZE keeps eighth-millimetre heights", () => {

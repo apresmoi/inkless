@@ -76,6 +76,7 @@ function extent({ positions: p }) {
 }
 
 /** Every number pair in path data. */
+const r2 = (n) => Math.round(n * 100) / 100;
 const pathPoints = (d) => [...d.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
 
 function assertFits(design) {
@@ -284,14 +285,34 @@ test("a big duck tiles over 48 x 48 labels, a small one fits whole pieces", () =
 });
 
 test("a piece wider than one label is tiled with alignment marks", () => {
-  const { design, assembly } = makeBlueprint(cube(), { method: "stacked", fill: "outline", sizeMm: 100, penMm: 1.2, layers: 1 });
+  const { design, assembly } = makeBlueprint(cube(), { method: "stacked", fill: "outline", sizeMm: 100, penMm: 1.2, layers: 1, join: "cut" });
   assert.deepEqual(design.pages.map((p) => p.name), ["C1 1/3", "C1 2/3", "C1 3/3"], "100 mm across 45 mm wide labels");
   assert.ok(design.pages.every((p) => p.elements.some((e) => e.id.endsWith("-marks"))));
   assert.equal(design.pages.filter((p) => p.elements.some((e) => e.id.endsWith("-name"))).length, 1, "name printed once");
   assert.match(assembly[0].text, /line them up at the triangles/);
   assertFits(design);
-  const hp6 = makeBlueprint(cube(), { method: "stacked", fill: "outline", sizeMm: 60, penMm: 1.2, layers: 1, printer: "hp6" }).design;
+  const hp6 = makeBlueprint(cube(), { method: "stacked", fill: "outline", sizeMm: 60, penMm: 1.2, layers: 1, printer: "hp6", join: "cut" }).design;
   assert.equal(hp6.pages.length, 2 * 9, "60 x 60 mm on 33 x 6.8 mm label areas");
+  assertFits(hp6);
+});
+
+test("butted labels print to their touching edges, count the blank paper as piece, and match lines run across", () => {
+  const { design, assembly } = makeBlueprint(cube(), { method: "stacked", fill: "outline", sizeMm: 90, penMm: 1.2, layers: 1 });
+  assert.equal(design.pages.length, 2, "90 mm fits two butted 48 mm prints with 5.5 mm of blank paper between them");
+  const [left, right] = design.pages.map((p) => Object.fromEntries(p.elements.map((e) => [e.id.slice(p.id.length + 1), e])));
+  assert.equal(r2(left.piece.x + left.piece.w), 48, "the left label prints to its right edge");
+  assert.equal(right.piece.x, 0, "the right label prints from its left edge");
+  assert.equal(r2(left.piece.w + 5.5 + right.piece.w), 90, "the blank paper between them is part of the piece");
+  assert.ok(!left.marks && !right.marks, "no dashed line to cut");
+  // Every match line leaving the left label comes back on the right one: straight across, or 5.5 mm on for a diagonal.
+  const edgeYs = (el, x) => pathPoints(el.d).filter(([px]) => Math.abs(px - x) < 0.02).map(([, y]) => r2(y + el.y));
+  const out = edgeYs(left.match, left.match.w), back = edgeYs(right.match, 0);
+  assert.ok(out.length >= 4);
+  for (const y of out) assert.ok(back.some((b) => Math.abs(b - y) < 0.02 || Math.abs(b - y - 5.5) < 0.02), `match line at ${y} continues`);
+  assert.match(assembly[0].text, /paper edge to paper edge/);
+  assertFits(design);
+  const hp6 = makeBlueprint(cube(), { method: "stacked", fill: "outline", sizeMm: 60, penMm: 1.2, layers: 1, printer: "hp6" }).design;
+  assert.ok(hp6.pages.length < 2 * 9, `butted HP6-C labels need fewer than cut ones (${hp6.pages.length})`);
   assertFits(hp6);
 });
 

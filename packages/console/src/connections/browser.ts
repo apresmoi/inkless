@@ -220,7 +220,7 @@ export function createBrowserConnection(
         const density = design.density ?? printer.density();
         for (const [i, page] of pages.entries()) {
           const prefix = pages.length > 1 ? `Label ${i + 1} of ${pages.length}: ` : "";
-          const job = printer.buildJob({ ...page, density });
+          const job = printer.buildJob({ ...page, density, feedMm: design.feedMm });
           try {
             // connect() already got the printer's hello; between labels the printer needs a pause.
             if (i > 0) await new Promise((resolve) => setTimeout(resolve, printer.settleMs ?? 0));

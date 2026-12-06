@@ -98,7 +98,7 @@ export async function printPages(design, pages, { openTransport, address, name, 
   try {
     log(`connected to ${transport.info?.name || printer.name} ${transport.info?.address ?? ""}`.trim());
     for (const i of order) {
-      const job = printer.buildJob({ ...pages[i], density: design.density ?? density ?? printer.density({}) });
+      const job = printer.buildJob({ ...pages[i], density: design.density ?? density ?? printer.density({}), feedMm: design.feedMm });
       try {
         // One hello per link. Before each later label, give the printer the pause it
         // needs after finishing one, or it silently drops the next job.

@@ -1,7 +1,9 @@
 // @ts-check
 // Pieces -> labels. Each piece gets its own label, turned a quarter if that
 // saves labels. A piece too big for one label is split into a grid of tiles,
-// with a dashed cut line and triangles at each cut to line the labels up.
+// with a dashed cut line and triangles at each cut to line the labels up, or,
+// on the roll, butted edge to edge: the blank paper beside the print counts as
+// part of the piece, and match lines cross every seam.
 import { area, bounds, clipOutline, clipRing, clipSegment, inside, lerp, spans } from "./geometry.js";
 
 /** @typedef {import("./index.js").Part} Part @typedef {import("./geometry.js").Point} Point @typedef {import("./geometry.js").Rect} Rect */
@@ -14,13 +16,15 @@ const PM290 = { printer: "pm290", width: 48, band: 3, minWindow: 6, idMm: 4.5, i
 /**
  * The labels a blueprint can use. The roll has no fixed height: each label
  * is as long as its piece (up to maxHeight).
- * @type {Record<import("./index.js").LabelId, { printer: "pm290" | "hp6", width: number, height?: number, maxHeight?: number, band: number, minWindow: number, idMm: number, idPt: number, captionPt: number, noteMm: number, notePt: number }>}
+ * @type {Record<import("./index.js").LabelId, { printer: "pm290" | "hp6", width: number, height?: number, maxHeight?: number, edges?: number[], band: number, minWindow: number, idMm: number, idPt: number, captionPt: number, noteMm: number, notePt: number }>}
  */
 export const LABELS = {
-  roll: { ...PM290, maxHeight: 500 },
+  // edges: blank paper beside the print as the label reads, [left, right] or [left, right, top, bottom],
+  // measured from all-black prints on 2026-12-06.
+  roll: { ...PM290, maxHeight: 500, edges: [2, 3.5] },
   "48x48": { ...PM290, height: 48 },
   "48x30": { ...PM290, height: 30 },
-  hp6: { printer: "hp6", width: 36, height: 12, band: 2.2, minWindow: 0, idMm: 3.4, idPt: 7, captionPt: 5, noteMm: 2, notePt: 5 },
+  hp6: { printer: "hp6", width: 36, height: 12, edges: [3, 1.5, 0.5, 1.5], band: 2.2, minWindow: 0, idMm: 3.4, idPt: 7, captionPt: 5, noteMm: 2, notePt: 5 },
 };
 
 /** The room for a piece on one label: width and height in mm. @param {keyof typeof LABELS} label */
@@ -30,6 +34,8 @@ export function labelArea(label) {
 }
 
 const r2 = (n) => Math.round(n * 100) / 100;
+/** Start of a box `size` long kept within 0..room: tiles butted to the label's edge leave no margin to spill into. */
+const onLabel = (at, size, room) => Math.min(Math.max(at, 0), Math.max(0, room - size));
 const near = (a, b) => Math.abs(a[0] - b[0]) < 1e-6 && Math.abs(a[1] - b[1]) < 1e-6;
 
 /** SVG path data for polylines; one that ends where it starts is closed. @param {Point[][]} lines */
@@ -99,6 +105,41 @@ function cutMarks(w, h, sides) {
   });
 }
 
+/**
+ * Match lines for the seam between sheet x = g0 and g1 (the blank paper
+ * between two butted labels), along `length`: square ticks and diagonals that
+ * cross it, so the labels line up when every line runs straight across.
+ * Sheet coordinates; `swap` gives the same for a seam at y = g0..g1.
+ */
+function matchLines(g0, g1, length, swap = false, reach = 3) {
+  const lines = [], run = g1 - g0 + 2 * reach;
+  for (let t = 2; t < length - 1; t += 6) lines.push([[g0 - reach, t], [g1 + reach, t]]);
+  for (let t = 5 - run; t < length - 5; t += 12) lines.push([[g0 - reach, t], [g1 + reach, t + run]]);
+  return swap ? lines.map((line) => line.map(([a, b]) => [b, a])) : lines;
+}
+
+/**
+ * Split `len` mm of sheet over labels that each print `room` mm on this axis.
+ * Cut: equal stretches, centred. Butted (gap = blank paper between two prints):
+ * inner edges print to the label's edge and the gap counts as sheet.
+ * @returns {{ x0: number, x1: number, at: number }[]}  each stretch and where it starts on its label
+ */
+function stretches(len, room, gap) {
+  if (gap === null) {
+    const k = Math.ceil(len / (room - 2 * MARGIN_MM) - 1e-9), t = len / k;
+    return Array.from({ length: k }, (_, i) => ({ x0: i * t, x1: i === k - 1 ? len : (i + 1) * t, at: (room - t) / 2 }));
+  }
+  const k = Math.ceil((len + 2 * MARGIN_MM + gap) / (room + gap) - 1e-9);
+  if (k === 1) return [{ x0: 0, x1: len, at: (room - len) / 2 }];
+  const first = MARGIN_MM + (k * (room + gap) - gap - 2 * MARGIN_MM - len) / 2, out = [];
+  for (let i = 0, x = 0; i < k; i++) {
+    const at = i === 0 ? first : 0, x1 = i === k - 1 ? len : x + room - at;
+    out.push({ x0: x, x1, at });
+    x = x1 + gap;
+  }
+  return out;
+}
+
 /** A triangle shrunk toward its incentre by `d` on every side, so filled faces keep a white fold line between them. */
 function inset(tri, d) {
   const sides = tri.map((p, i) => Math.hypot(...[0, 1].map((k) => tri[(i + 2) % 3][k] - tri[(i + 1) % 3][k])));
@@ -113,9 +154,15 @@ function inset(tri, d) {
  * @returns {import("../design/schema.js").Page[]}
  */
 function piecePages({ part, hint, cross }, s) {
-  const L = LABELS[s.label], [areaW, areaH] = labelArea(s.label);
+  const L = LABELS[s.label];
   const b = bounds(part.polygons), w = b.x1 - b.x0, h = b.y1 - b.y0;
-  const grid = (sw, sh) => [Math.ceil(sw / areaW - 1e-9), Math.ceil(sh / areaH - 1e-9)];
+  // Butted labels print to their edges but lose the blank paper between prints;
+  // between rows that is the caption band too.
+  const butt = s.join === "edge" && L.edges;
+  const gapX = butt ? L.edges[0] + L.edges[1] : null;
+  const gapY = butt && L.height && L.edges.length === 4 ? L.edges[2] + L.edges[3] + L.band : null;
+  const roomY = (L.height ?? L.maxHeight) - L.band;
+  const grid = (sw, sh) => [stretches(sw, L.width, gapX).length, stretches(sh, roomY, gapY).length];
   const count = (sw, sh) => grid(sw, sh)[0] * grid(sw, sh)[1];
   // The sheet: the piece with y down, origin at its top-left, maybe turned a quarter.
   const turned = count(h, w) < count(w, h);
@@ -140,13 +187,20 @@ function piecePages({ part, hint, cross }, s) {
   const solidRings = s.fill === "solid" && part.faces ? part.faces.map((tri) => inset(tri, 0.2).map(toSheet)) : rings;
   const notes = (part.notes ?? []).map((note) => ({ text: note.text, at: toSheet(note.at) }));
 
-  const [cols, rows] = grid(W, H), tw = W / cols, th = H / rows, n = cols * rows;
-  const pageH = L.height ?? Math.ceil((Math.max(th, L.minWindow) + 2 * MARGIN_MM + L.band) * 8) / 8;
-  const ox = (L.width - tw) / 2, oy = MARGIN_MM + (pageH - 2 * MARGIN_MM - L.band - th) / 2;
+  const across = stretches(W, L.width, gapX), down = stretches(H, roomY, gapY);
+  const cols = across.length, rows = down.length, n = cols * rows;
+  const longest = Math.max(...down.map((d) => d.x1 - d.x0));
+  const pageH = L.height ?? Math.ceil((Math.max(longest, L.minWindow) + 2 * MARGIN_MM + L.band) * 8) / 8;
+  if (!L.height) for (const d of down) d.at = (pageH - L.band - (d.x1 - d.x0)) / 2; // the roll grows to fit: centre in it
+  const buttX = gapX !== null && cols > 1, buttY = gapY !== null && rows > 1;
+  const seams = [
+    ...(buttX ? across.slice(1).flatMap((next, c) => matchLines(across[c].x1, next.x0, H)) : []),
+    ...(buttY ? down.slice(1).flatMap((next, r) => matchLines(down[r].x1, next.x0, W, true)) : []),
+  ];
   const pages = [];
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-    const k = r * cols + c + 1, pageId = n > 1 ? `${part.id}-${k}` : part.id;
-    const rect = { x0: c * tw, x1: c === cols - 1 ? W : (c + 1) * tw, y0: r * th, y1: r === rows - 1 ? H : (r + 1) * th };
+    const k = r * cols + c + 1, pageId = n > 1 ? `${part.id}-${k}` : part.id, ox = across[c].at, oy = down[r].at;
+    const rect = { x0: across[c].x0, x1: across[c].x1, y0: down[r].x0, y1: down[r].x1 };
     const tileW = rect.x1 - rect.x0, tileH = rect.y1 - rect.y0;
     const local = (/** @type {Point[][]} */ lines) => pathData(lines.map((pts) => pts.map((p) => [p[0] - rect.x0, p[1] - rect.y0])));
     const clipped = (/** @type {Point[][]} */ segs) => segs.flatMap(([a, b2]) => {
@@ -162,23 +216,27 @@ function piecePages({ part, hint, cross }, s) {
     if (ribsHere.length) elements.push(path("ribs", local(ribsHere), { strokeMm: THIN_MM }));
     if (axisHere.length) elements.push(path("cross", local(axisHere), { strokeMm: THIN_MM }));
     if (foldsHere.length) elements.push(path("folds", local(foldsHere), { strokeMm: THIN_MM }));
+    const seamsHere = clipped(seams);
+    if (seamsHere.length) elements.push(path("match", local(seamsHere), { strokeMm: THIN_MM }));
     notes.forEach(({ text, at }, i) => {
       if (at[0] < rect.x0 || at[0] > rect.x1 || at[1] < rect.y0 || at[1] > rect.y1) return;
       const nw = text.length * L.noteMm * 0.62 + 0.6;
       elements.push({
         id: `${pageId}-edge${i + 1}`, type: "text", text, font: "mono", weight: 700, sizePt: L.notePt, align: "center",
-        x: r2(ox + fitIn(at[0] - rect.x0, nw, tileW)), y: r2(oy + fitIn(at[1] - rect.y0, L.noteMm, tileH)), w: r2(nw), h: L.noteMm,
+        x: r2(onLabel(ox + fitIn(at[0] - rect.x0, nw, tileW), nw, L.width)), y: r2(onLabel(oy + fitIn(at[1] - rect.y0, L.noteMm, tileH), L.noteMm, pageH - L.band)), w: r2(nw), h: L.noteMm,
         ...(s.fill === "solid" ? { invert: true } : {}),
       });
     });
     const sides = { left: c > 0, right: c < cols - 1, top: r > 0, bottom: r < rows - 1 };
-    if (n > 1) elements.push(path("marks", pathData(cutMarks(tileW, tileH, sides)), { strokeMm: THIN_MM }));
+    // Butted seams need no cut line: their match lines do the lining up.
+    const cuts = { left: sides.left && !buttX, right: sides.right && !buttX, top: sides.top && !buttY, bottom: sides.bottom && !buttY };
+    if (Object.values(cuts).some(Boolean)) elements.push(path("marks", pathData(cutMarks(tileW, tileH, cuts)), { strokeMm: THIN_MM }));
 
     const idX = (idBox.x0 + idBox.x1) / 2, idY = (idBox.y0 + idBox.y1) / 2;
     if (idX >= rect.x0 && idX <= rect.x1 && idY >= rect.y0 && idY <= rect.y1) {
       elements.push({
         id: `${pageId}-name`, type: "text", text: part.id, font: "mono", weight: 700, sizePt: L.idPt, align: "center",
-        x: r2(ox + fitIn(idX - rect.x0, idW, tileW)), y: r2(oy + fitIn(idY - rect.y0, L.idMm, tileH)), w: r2(idW), h: L.idMm,
+        x: r2(onLabel(ox + fitIn(idX - rect.x0, idW, tileW), idW, L.width)), y: r2(onLabel(oy + fitIn(idY - rect.y0, L.idMm, tileH), L.idMm, pageH - L.band)), w: r2(idW), h: L.idMm,
         ...(s.fill === "solid" ? { invert: true } : {}),
       });
     }
@@ -206,5 +264,6 @@ export function layout(pieces, s) {
   return {
     design: { version: 1, title: "3D pen blueprint", printer: s.printer, size, pages, blueprint: { ...s } },
     tiled: pieces.filter((_, i) => perPiece[i].length > 1).map(({ part }) => part.id),
+    butted: s.join === "edge" && Boolean(L.edges),
   };
 }

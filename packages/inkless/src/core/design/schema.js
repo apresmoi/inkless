@@ -58,6 +58,7 @@
  * @property {Page[]} pages
  * @property {object} [blueprint]  settings that produced the pages, see core/blueprint
  * @property {number} [density]  printer density override
+ * @property {number} [feedMm]  PM290: blank paper after each label so it clears the tear edge (default 12)
  * @property {{ id: string, name: string, fields: { key: string, label: string, example: string }[], values: Record<string, string> }} [format]
  *   the label format this design was filled from, and the values used
  * @property {{ gridMm?: number, showGrid?: boolean, snap?: boolean, marginMm?: number }} [guides]

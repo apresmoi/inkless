@@ -27,6 +27,8 @@ export { DEMO_MODELS, LABELS, MODEL_TYPES, demoModel, loadModel, parseObj, parse
  * @property {number} penMm        pen line width, default 1.2
  * @property {LabelId} [label]     default roll, or hp6 when printer is hp6
  * @property {"pm290" | "hp6"} [printer]  only picks the label when label is not set
+ * @property {"edge" | "cut"} [join]  how labels of a split piece meet: edge (default) butts the paper edges, counting
+ *   the blank paper as part of the piece, with match lines across; cut trims along a dashed line. Edge needs the roll.
  * @property {number} [slicesX]  slotted: pieces across X (default 2)
  * @property {number} [slicesY]  slotted: pieces across Y (default 2)
  * @property {number} [layers]   stacked: number of layers (default 8)
@@ -63,7 +65,7 @@ export { DEMO_MODELS, LABELS, MODEL_TYPES, demoModel, loadModel, parseObj, parse
 
 const DEFAULTS = {
   method: "slotted", fill: "outline", sizeMm: 120, sizeBy: "largest", penMm: 1.2, label: "roll",
-  slicesX: 2, slicesY: 2, layers: 8, fins: 6, rings: 2, faces: 0, ribSpacingMm: 8,
+  slicesX: 2, slicesY: 2, layers: 8, fins: 6, rings: 2, faces: 0, ribSpacingMm: 8, join: "edge",
 };
 const METHODS = { slotted, stacked, radial, unfold };
 const count = (n, fallback, max = 40) => Math.min(max, Math.max(1, Math.round(Number(n) || fallback)));
@@ -88,9 +90,14 @@ export function makeBlueprint(mesh, settings) {
   const { pieces, steps } = METHODS[s.method]({ solids, lo, hi, s });
 
   if (!pieces.length) throw new Error("blueprint: no piece is thicker than the pen line; try a bigger size or other settings");
-  const { design, tiled } = layout(pieces, s);
+  const { design, tiled, butted } = layout(pieces, s);
   const intro = [
-    tiled.length && { text: `${list(tiled)} ${tiled.length > 1 ? "span" : "spans"} several labels: line them up at the triangles, tip to tip.`, parts: tiled },
+    tiled.length && {
+      text: `${list(tiled)} ${tiled.length > 1 ? "span" : "spans"} several labels: ${butted
+        ? "lay them paper edge to paper edge so every match line runs straight across, then trace over the blank strip between them."
+        : "cut on the dashed lines and line them up at the triangles, tip to tip."}`,
+      parts: tiled,
+    },
     { text: s.method === "unfold"
       ? "Trace each net: the outline and every thin line. Let it cool and peel it off."
       : "Trace each piece with the pen, let it cool and peel it off.", parts: pieces.map((p) => p.part.id) },

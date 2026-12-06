@@ -41,6 +41,8 @@ declare module "inkless" {
     pages: Page[];
     blueprint?: object;
     density?: number;
+    /** PM290: blank paper after each label, mm (default 12) */
+    feedMm?: number;
     format?: FilledFrom;
   };
 
@@ -95,7 +97,7 @@ declare module "inkless" {
     /** Pause the printer needs after one label before it takes the next. */
     settleMs?: number;
     density(options?: { dark?: boolean; light?: boolean }): number;
-    buildJob(page: { bits: Uint8Array; width: number; height: number; density?: number }): Uint8Array;
+    buildJob(page: { bits: Uint8Array; width: number; height: number; density?: number; feedMm?: number }): Uint8Array;
   };
   export function getPrinter(id?: string): Printer;
   export type Transport = { write(bytes: Uint8Array): Promise<void>; onData(listener: (bytes: Uint8Array) => void): void; mtu?: number };
@@ -124,6 +126,8 @@ declare module "inkless" {
     /** unfold: 0 or unset picks enough faces to fit the labels */
     faces?: number;
     ribSpacingMm?: number;
+    /** how labels of a split piece meet: butt the paper edges (default) or cut on a dashed line */
+    join?: "edge" | "cut";
   };
   /** A flat piece's point [u, v] sits at origin + u * u + v * v (model mm, Z up). */
   export type Frame = { origin: number[]; u: number[]; v: number[] };
@@ -142,7 +146,7 @@ declare module "inkless" {
   };
   /** mesh: the model scaled into the parts' frame (mm, centred on X and Y, standing on z = 0, Z up); sizeMm: width, depth, height */
   export type Blueprint = { parts: Part[]; design: Design; assembly: { step: number; text: string; parts: string[] }[]; mesh: Mesh; sizeMm: number[] };
-  export const BLUEPRINT_LABELS: Record<LabelId, { printer: PrinterId; width: number; height?: number; maxHeight?: number }>;
+  export const BLUEPRINT_LABELS: Record<LabelId, { printer: PrinterId; width: number; height?: number; maxHeight?: number; edges?: number[] }>;
   export const MODEL_TYPES: readonly string[];
   export const DEMO_MODELS: readonly ["duck", "rocket", "chair", "dino", "vase"];
   export function parseStl(bytes: Uint8Array | ArrayBuffer | string): Mesh;

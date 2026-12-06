@@ -43,6 +43,7 @@ Options for print and preview:
   --width <dots>           PM290 print width, 1-384 (default 384)
   --invert                 swap black and white
   --dark | --light         burn harder or softer
+  --feed <mm>              PM290: blank paper after each label (default 12)
   --out <file.png>         preview: base name to save to (default /tmp/inkless/preview.png; several pages add -1, -2...)
   --format <id>            start from a label format instead of a file (see inkless formats)
   --set key=value          fill a format field; repeat it for each field (\\n makes a new line)
@@ -110,6 +111,7 @@ const OPTIONS = /** @type {const} */ ({
   out: { type: "string" },
   "export-job": { type: "string" },
   pages: { type: "string" },
+  feed: { type: "string" },
   address: { type: "string" },
   name: { type: "string" },
   method: { type: "string" },
@@ -140,7 +142,7 @@ const FORMAT = ["format", "set"];
 
 /** Per command: the options it accepts and how many words follow it, so a typo never silently does nothing. */
 const COMMANDS = {
-  print: { accepts: [...ART, "dark", "light", "export-job", "pages", ...CONNECT, ...FORMAT], args: [0, 1] },
+  print: { accepts: [...ART, "dark", "light", "feed", "export-job", "pages", ...CONNECT, ...FORMAT], args: [0, 1] },
   preview: { accepts: [...ART, "out", ...FORMAT], args: [0, 1] },
   check: { accepts: ["printer", ...CONNECT], args: [0, 0] },
   printers: { accepts: [], args: [0, 0] },
@@ -368,13 +370,18 @@ async function printOrPreview(command, input, values, log) {
   if (command === "preview") return savePreviews(pages, values.out ?? "/tmp/inkless/preview.png", log);
 
   const density = printer.density(values);
+  if (values.feed !== undefined) {
+    const feedMm = Number(values.feed);
+    if (!(feedMm >= 0 && feedMm <= 50)) fail("--feed takes 0 to 50 mm");
+    design.feedMm = feedMm;
+  }
   const only = values.pages ? parsePageList(values.pages, pages.length) : undefined;
   const empty = pages.findIndex((p, i) => p.ink < 80 && (!only || only.includes(i)));
   if (empty >= 0) fail(`${pages.length > 1 ? `label ${empty + 1}` : "the artwork"} is almost empty (${pages[empty].ink} black dots); nothing sent`);
   await save("/tmp/inkless/last.png", previewPng(pages[0]));
   if (values["export-job"]) {
     if (pages.length > 1) fail("--export-job saves one label; this design has several pages");
-    const job = printer.buildJob({ ...pages[0], density: design.density ?? density });
+    const job = printer.buildJob({ ...pages[0], density: design.density ?? density, feedMm: design.feedMm });
     return log(`saved ${job.length} printer bytes to ${await save(values["export-job"], job)}; nothing sent`);
   }
   // A design names its printer; find that one among the paired printers.

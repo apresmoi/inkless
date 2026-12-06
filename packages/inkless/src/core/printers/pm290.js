@@ -8,8 +8,11 @@ const BYTES_PER_ROW = WIDTH_DOTS / 8;
 const encode = (text) => new TextEncoder().encode(text);
 const CONFIG_PREFIX = encode("CONFIG ");
 const CONFIG_LENGTH = 19;
-/** The tear edge sits past the head: blank paper after each label carries its end out to it. */
-const FEED_MM = 7;
+/**
+ * The tear edge sits about 10.5 mm past the head (the blank lead before a
+ * print, measured 2026-12-06): blank paper after each label carries its end out.
+ */
+const FEED_MM = 12;
 
 /** SIZE needs the exact eighth-millimetre height or the printer replays its buffer. */
 function heightMm(dots) {
