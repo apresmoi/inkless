@@ -24,7 +24,10 @@ Blob.prototype.arrayBuffer ??= function (this: Blob) {
   });
 };
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  history.replaceState(null, "", "/"); // settings live in the address
+});
 
 const tool = (printer: "pm290" | "hp6" = "pm290") => {
   const onPrint = vi.fn();

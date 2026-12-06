@@ -9,7 +9,8 @@ import type { ConnectionState } from "../connection";
 import { errorText } from "../connections/store";
 import { useElementSize, useRenderedDesign } from "../hooks";
 import { Bits, gridSize } from "../ui/Bits";
-import { NumField, Section, Seg, Slider } from "../ui/controls";
+import { Section, Seg, Slider } from "../ui/controls";
+import { DEFAULTS, readBlueprintFromUrl, writeBlueprintToUrl } from "./urlState";
 import { PrintBar } from "../ui/PrintBar";
 import { ModelView } from "./ModelView";
 
@@ -41,10 +42,9 @@ export function BlueprintTool({
   onEdit: (design: Design) => void;
 }) {
   const [model, setModel] = useState<Model | null>(null);
-  const [settings, setSettings] = useState<BlueprintSettings>({
-    method: "slotted", fill: "ribs", sizeMm: 120, sizeBy: "largest", penMm: 1.2, label: "roll",
-    slicesX: 2, slicesY: 2, layers: 8, fins: 6, rings: 2, faces: 0, ribSpacingMm: 8,
-  });
+  // Settings live in the address (?b=...), so a reload or a shared link keeps them.
+  const [{ demo: startDemo, ...startSettings }] = useState(readBlueprintFromUrl);
+  const [settings, setSettings] = useState<BlueprintSettings>(startSettings);
   const [blueprint, setBlueprint] = useState<Blueprint | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -65,7 +65,13 @@ export function BlueprintTool({
     }
   }
 
-  useEffect(() => loadDemo("duck"), []);
+  useEffect(() => loadDemo((DEMO_MODELS as readonly string[]).includes(startDemo) ? (startDemo as Demo) : "duck"), []);
+
+  // A loaded file cannot go in the address; demos and every setting do.
+  useEffect(() => {
+    const demo = model && (DEMO_MODELS as readonly string[]).includes(model.name) ? model.name : DEFAULTS.demo;
+    writeBlueprintToUrl({ ...settings, demo });
+  }, [settings, model]);
 
   // Cutting can take a moment on big models: wait for the settings to settle.
   useEffect(() => {
@@ -169,17 +175,17 @@ export function BlueprintTool({
             <p className="hint">{about}</p>
             {settings.method === "slotted" && (
               <div className="grid2">
-                <NumField label="Across" step={1} min={1} max={8} value={settings.slicesX} onChange={(slicesX) => set({ slicesX: Math.round(slicesX) })} />
-                <NumField label="Deep" step={1} min={1} max={8} value={settings.slicesY} onChange={(slicesY) => set({ slicesY: Math.round(slicesY) })} />
+                <Slider label="Across" value={settings.slicesX ?? 2} min={1} max={8} onChange={(slicesX) => set({ slicesX })} format={(v) => `${v} ${v === 1 ? "piece" : "pieces"}`} />
+                <Slider label="Deep" value={settings.slicesY ?? 2} min={1} max={8} onChange={(slicesY) => set({ slicesY })} format={(v) => `${v} ${v === 1 ? "piece" : "pieces"}`} />
               </div>
             )}
             {settings.method === "stacked" && (
-              <NumField label="Layers" step={1} min={2} max={40} value={settings.layers} onChange={(layers) => set({ layers: Math.round(layers) })} />
+              <Slider label="Layers" value={settings.layers ?? 8} min={2} max={40} onChange={(layers) => set({ layers })} />
             )}
             {settings.method === "radial" && (
               <div className="grid2">
-                <NumField label="Fins" step={1} min={2} max={24} value={settings.fins} onChange={(fins) => set({ fins: Math.round(fins) })} />
-                <NumField label="Rings" step={1} min={1} max={12} value={settings.rings} onChange={(rings) => set({ rings: Math.round(rings) })} />
+                <Slider label="Fins" value={settings.fins ?? 6} min={2} max={24} onChange={(fins) => set({ fins })} />
+                <Slider label="Rings" value={settings.rings ?? 2} min={1} max={12} onChange={(rings) => set({ rings })} />
               </div>
             )}
             {settings.method === "unfold" && (
@@ -191,8 +197,8 @@ export function BlueprintTool({
             <Seg label="Fill each piece" value={settings.fill} onChange={(fill) => set({ fill })}
               options={[{ value: "outline", label: "Outline" }, { value: "solid", label: "Solid" }, { value: "ribs", label: "Ribs", disabled: settings.method === "unfold" }]} />
             {settings.method === "unfold" && settings.fill === "ribs" && <p className="hint">Nets have no ribs: their faces are drawn as outlines.</p>}
-            <NumField label="Pen line" unit="mm" step={0.1} min={0.4} max={3} value={settings.penMm} onChange={(penMm) => set({ penMm })} />
-            {settings.fill === "ribs" && <NumField label="Rib spacing" unit="mm" step={1} min={2} max={30} value={settings.ribSpacingMm} onChange={(ribSpacingMm) => set({ ribSpacingMm })} />}
+            <Slider label="Pen line" value={settings.penMm} min={0.4} max={3} step={0.1} onChange={(penMm) => set({ penMm: Math.round(penMm * 10) / 10 })} format={(v) => `${v.toFixed(1)} mm`} />
+            {settings.fill === "ribs" && <Slider label="Rib spacing" value={settings.ribSpacingMm ?? 8} min={2} max={30} onChange={(ribSpacingMm) => set({ ribSpacingMm })} format={(v) => `${v} mm`} />}
           </Section>
           {blueprint && blueprint.assembly.length > 0 && (
             <Section title="Assemble">
