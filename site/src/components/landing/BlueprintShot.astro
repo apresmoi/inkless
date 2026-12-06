@@ -11,9 +11,9 @@
       <path d="M100 16 C126 58 132 108 132 168 L132 214 L68 214 L68 168 C68 108 74 58 100 16 Z" fill="#1d2024" stroke="#eceae4" stroke-width="1.8" stroke-linejoin="round" />
       <path d="M100 28 V206" stroke="#eceae4" stroke-width="1" stroke-dasharray="3 4" opacity=".7" />
       <ellipse cx="100" cy="150" rx="40" ry="9" fill="none" stroke="#eceae4" stroke-width="1.2" stroke-dasharray="4 4" />
-      <ellipse cx="100" cy="104" rx="35" ry="8" fill="rgba(255,90,31,.18)" stroke="#ff5a1f" stroke-width="2" />
+      <ellipse cx="100" cy="104" rx="35" ry="8" style="fill: var(--accent-soft); stroke: var(--accent)" stroke-width="2" />
       <path d="M100 214 V236" stroke="#eceae4" stroke-width="1.5" />
-      <text x="142" y="108" fill="#ff5a1f" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="600">B1</text>
+      <text x="142" y="108" style="fill: var(--accent-text)" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="600">B1</text>
       <text x="146" y="154" fill="#eceae4" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="600">B2</text>
       <text x="88" y="78" fill="#eceae4" font-family="IBM Plex Mono, monospace" font-size="11" opacity=".75">A1</text>
       <text x="22" y="222" fill="#eceae4" font-family="IBM Plex Mono, monospace" font-size="11" opacity=".75">C1</text>
@@ -25,7 +25,7 @@
       <svg viewBox="0 0 48 50" aria-hidden="true">
         <path d="M2 2h3M2 2v3M46 2h-3M46 2v3" stroke="#111" stroke-width=".35" fill="none" />
         <path d="M24 4 C32 14 34 24 34 34 L34 44 L14 44 L14 34 C14 24 16 14 24 4 Z" fill="none" stroke="#111" stroke-width=".6" />
-        <path d="M24 5 V24" stroke="#ff5a1f" stroke-width=".5" stroke-dasharray="1 1" />
+        <path d="M24 5 V24" style="stroke: var(--accent)" stroke-width=".5" stroke-dasharray="1 1" />
         <path d="M18 36h12M17 40h14" stroke="#111" stroke-width=".35" />
       </svg>
       <b style="top: 52%">A1</b><small>A1 · slot from top</small>
@@ -42,7 +42,7 @@
       <svg viewBox="0 0 48 30" aria-hidden="true">
         <path d="M6 24 L14 5 L40 22 L40 24 Z" fill="none" stroke="#111" stroke-width=".6" stroke-linejoin="round" />
         <path d="M40 2 L42 5 L44 2" stroke="#111" stroke-width=".35" fill="none" />
-        <path d="M41 5 V24" stroke="#ff5a1f" stroke-width=".35" stroke-dasharray="1 1" />
+        <path d="M41 5 V24" style="stroke: var(--accent)" stroke-width=".35" stroke-dasharray="1 1" />
       </svg>
       <b style="top: 55%; left: 52%">C1</b><small>C1 · 1 of 2 · align ▸</small>
     </div>
@@ -71,7 +71,7 @@
   .piece:nth-child(even) { transform: rotate(0.8deg); }
   .piece svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   .piece b { position: absolute; left: 50%; transform: translate(-50%, -50%); font: 700 12px var(--mono); }
-  .piece b.hot { color: var(--accent); }
+  .piece b.hot { color: var(--accent-text); }
   .piece small { position: absolute; left: 6px; bottom: 3px; font: 600 8px var(--mono); color: #444; }
   @media (max-width: 760px) {
     .bp { grid-template-columns: 1fr; }

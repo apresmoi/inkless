@@ -23,12 +23,12 @@ code, kbd, pre { font-family: var(--mono); }
   transition: background 120ms, border-color 120ms;
 }
 .btn:hover { border-color: #4a4d55; background: #212328; }
-.btn--primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn--primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .btn--primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
 .btn--small { font-size: 14px; padding: 10px 14px; }
 .btn svg { flex: none; }
 
-.kicker { font: 500 12px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.kicker { font: 500 12px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-text); }
 
 /* The green cutting mat with a millimetre grid: --mm is one millimetre on screen. */
 .mat {
@@ -52,5 +52,5 @@ code, kbd, pre { font-family: var(--mono); }
 .term__bar i { width: 10px; height: 10px; border-radius: 50%; background: #2c2e33; }
 .term__body { padding: 14px 16px; overflow-x: auto; white-space: pre; }
 .term .c { color: var(--muted); }
-.term .p { color: var(--accent); user-select: none; }
+.term .p { color: var(--accent-text); user-select: none; }
 .term .k { color: var(--ink); }

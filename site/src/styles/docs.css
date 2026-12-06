@@ -1,5 +1,5 @@
 /* Starlight, restyled to the inkless look: near-black, Instrument Sans and
-   IBM Plex Mono, one orange accent. Unlayered, so it beats Starlight's own. */
+   IBM Plex Mono, one accent color. Unlayered, so it beats Starlight's own. */
 :root,
 ::backdrop,
 :root[data-theme="dark"] {
@@ -14,8 +14,8 @@
   --sl-color-gray-6: #1b1d21;
   --sl-color-black: #0b0c0d;
   --sl-color-accent-low: #3a1a0e;
-  --sl-color-accent: #ff5a1f;
-  --sl-color-accent-high: #ffb08f;
+  --sl-color-accent: var(--accent);
+  --sl-color-accent-high: var(--accent-text);
   --sl-color-text-accent: #ff8a5c;
   --sl-color-bg-nav: #0b0c0d;
   --sl-color-bg-sidebar: #0b0c0d;
@@ -77,4 +77,4 @@ site-search button[data-open-modal]:hover { border-color: var(--line-strong); }
 /* Pagination and table of contents */
 .pagination-links a { border-radius: 12px; border-color: var(--line); box-shadow: none; }
 .pagination-links a:hover { border-color: var(--line-strong); }
-starlight-toc a[aria-current="true"] { color: var(--accent); }
+starlight-toc a[aria-current="true"] { color: var(--accent-text); }

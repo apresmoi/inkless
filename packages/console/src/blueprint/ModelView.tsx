@@ -1,5 +1,5 @@
 // The 3D view: the model and every flat piece where it sits, the selected one
-// in orange. Unfolded nets cover the simplified model, each in its own shade,
+// in the accent color. Unfolded nets cover the simplified model, each in its own shade,
 // with the edges to weld drawn bright. Drag to orbit, wheel to zoom. Renders
 // only when something changes.
 import { useEffect, useRef, useState } from "react";
@@ -7,7 +7,8 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { Mesh, Part } from "inkless";
 
-const ACCENT = 0xff5a1f;
+/** The theme's accent (CSS --accent), so the 3D view follows the page's colors. */
+const accent = () => new THREE.Color(getComputedStyle(document.querySelector(".inkless-console") ?? document.documentElement).getPropertyValue("--accent").trim() || "#ff5a1f");
 const INK = 0xeceae4;
 
 type View = { renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera; controls: OrbitControls; model: THREE.Group; render: () => void };
@@ -121,7 +122,7 @@ function net(surface: Float32Array, index: number, on: boolean) {
   geometry.computeVertexNormals();
   const shade = new THREE.Color().setHSL((index * 0.381) % 1, 0.22, 0.42);
   group.add(new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
-    color: on ? ACCENT : shade, roughness: 0.85, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
+    color: on ? accent() : shade, roughness: 0.85, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
   })));
   // Edges used once in the net are its outline; edges used twice are folds.
   const key = (i: number) => `${surface[i].toFixed(3)},${surface[i + 1].toFixed(3)},${surface[i + 2].toFixed(3)}`;
@@ -148,9 +149,9 @@ function piece(part: Part, on: boolean) {
   const shape = new THREE.Shape(outer);
   shape.holes = holes.map((ring) => new THREE.Path(ring));
   group.add(new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshBasicMaterial({
-    color: on ? ACCENT : INK, transparent: true, opacity: on ? 0.4 : 0.1, side: THREE.DoubleSide, depthWrite: false,
+    color: on ? accent() : INK, transparent: true, opacity: on ? 0.4 : 0.1, side: THREE.DoubleSide, depthWrite: false,
   })));
-  const line = new THREE.LineBasicMaterial({ color: on ? ACCENT : INK, transparent: true, opacity: on ? 1 : 0.75 });
+  const line = new THREE.LineBasicMaterial({ color: on ? accent() : INK, transparent: true, opacity: on ? 1 : 0.75 });
   for (const ring of part.polygons) {
     group.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(ring.map(([u, v]) => new THREE.Vector3(u, v, 0))), line));
   }

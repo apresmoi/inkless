@@ -1,6 +1,6 @@
 /* The inkless palette, shared by the landing page, tool pages and docs.
    Same values as the console: near-black panels, a green cutting mat,
-   white paper and one orange accent. */
+   white paper and one accent color (change it in one place: --accent and --accent-ink). */
 :root {
   --bg: #0b0c0d;
   --panel: #111214;
@@ -12,8 +12,15 @@
   --ink-soft: #bdb9b0;
   --muted: #8c8880;
   --accent: #ff5a1f;
-  --accent-hover: #ff7440;
-  --accent-soft: rgba(255, 90, 31, 0.16);
+  --accent-ink: #0b0c0d; /* text and icons on accent fills, picked for contrast */
+  --accent-text: color-mix(in srgb, var(--accent) 62%, white); /* accent-tinted text on dark */
+  --accent-hover: color-mix(in srgb, var(--accent) 85%, white);
+  --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
+  --accent-line: color-mix(in srgb, var(--accent) 55%, transparent);
+  --warn: #ffb08f;
+  --warn-line: rgba(255, 120, 80, 0.45);
+  --warn-bg: #2a1a14;
+  --warn-text: #ffd3c2;
   --ok: #6fdca0;
   --mat: #163629;
   --mat-line: rgba(255, 255, 255, 0.05);

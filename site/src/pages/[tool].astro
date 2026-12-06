@@ -24,13 +24,14 @@ const tool = Astro.params.tool as keyof typeof tools;
         inkless home
       </a>
       <a href={withBase("/introduction/")}>Docs</a>
-      <a href={github} rel="noopener">GitHub</a>
+      <a href={github} rel="noopener">GitHub <span class="stars" data-github-stars hidden></span></a>
     </nav>
     <main class="console">
       <ToolConsole client:only="react" tool={tool}>
         <p slot="fallback" class="console__loading">Loading the {tools[tool].name.toLowerCase()}…</p>
       </ToolConsole>
     </main>
+    <script>import "../lib/stars.js";</script>
     <noscript><p class="console__loading">The console needs JavaScript.</p></noscript>
   </body>
 </html>

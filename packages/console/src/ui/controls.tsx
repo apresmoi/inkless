@@ -139,8 +139,8 @@ export function Logo() {
         <rect x="11" y="13" width="2" height="2" fill="#111214" />
         <rect x="15" y="13" width="2" height="2" fill="#111214" />
         <rect x="19" y="13" width="2" height="2" fill="#111214" />
-        <rect x="13" y="15" width="2" height="2" fill="#ff5a1f" />
-        <rect x="17" y="15" width="2" height="2" fill="#ff5a1f" />
+        <rect x="13" y="15" width="2" height="2" style={{ fill: "var(--accent)" }} />
+        <rect x="17" y="15" width="2" height="2" style={{ fill: "var(--accent)" }} />
         <rect x="11" y="18" width="10" height="2" fill="#111214" />
       </svg>
       <span className="wm">inkless<em /></span>
