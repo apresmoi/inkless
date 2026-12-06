@@ -336,7 +336,7 @@
 .inkless-console .model-main .bp-minimap-split { padding: 0 4px; border-radius: 4px; background: rgba(240, 160, 75, 0.25); color: #f6bd78; font-size: 9px; }
 .inkless-console .sheets { display: flex; flex-wrap: wrap; align-content: flex-start; justify-content: center; gap: 20px; padding: 52px 20px 24px; }
 .inkless-console .strip { position: relative; border-radius: 4px; padding: 0; overflow: hidden; transition: box-shadow 0.15s; }
-.inkless-console .strip:hover { box-shadow: 0 14px 28px rgba(0, 0, 0, 0.35), 0 0 0 2px var(--accent-line); }
+.inkless-console .strip:hover, .inkless-console .strip.hov { box-shadow: 0 14px 28px rgba(0, 0, 0, 0.35), 0 0 0 2px var(--accent-line); }
 .inkless-console .strip.sel { box-shadow: 0 14px 28px rgba(0, 0, 0, 0.35), 0 0 0 3px var(--accent); }
 .inkless-console .steps { list-style: none; display: flex; flex-direction: column; gap: 8px; }
 .inkless-console .step { display: grid; grid-template-columns: 22px 1fr; gap: 8px; font-size: 13px; line-height: 1.4; }

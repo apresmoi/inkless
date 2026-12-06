@@ -164,6 +164,32 @@ describe("blueprint tool", () => {
     await waitFor(() => expect(screen.getByText(/Finished model: 120 x 120 x 120 mm/)).toBeTruthy(), { timeout: 4000 });
     fireEvent.change(screen.getByLabelText("3D model file"), { target: { files: [new File(["x"], "notes.txt")] } });
     await waitFor(() => expect(screen.getByText(/Could not read notes.txt/)).toBeTruthy());
-    expect(within(document.body).queryByText(/—/)).toBeNull();
+    expect(within(document.body).queryByText(/\u2014/)).toBeNull();
+  });
+
+  it("highlights the matching piece when hovering a sticker or build-step tag without clearing selection", async () => {
+    tool();
+    await printButton();
+    const strips = await waitFor(() => {
+      const found = Array.from(document.querySelectorAll<HTMLButtonElement>("button.strip.paper"));
+      expect(found.length).toBeGreaterThan(1);
+      return found;
+    });
+    const first = strips[0];
+    const second = strips.find((s) => s.title.split(" ")[0] !== first.title.split(" ")[0])!;
+    const firstId = first.title.split(" ")[0];
+    const secondId = second.title.split(" ")[0];
+
+    fireEvent.click(first);
+    expect(first.className).toContain("sel");
+    expect(screen.getByText(`${firstId} selected`)).toBeTruthy();
+
+    fireEvent.mouseEnter(second);
+    expect(second.className).toContain("hov");
+    expect(screen.getByText(secondId)).toBeTruthy();
+
+    fireEvent.mouseLeave(second);
+    expect(second.className).not.toContain("hov");
+    expect(screen.getByText(`${firstId} selected`)).toBeTruthy();
   });
 });

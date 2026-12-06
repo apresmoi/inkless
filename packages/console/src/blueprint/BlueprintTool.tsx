@@ -57,6 +57,7 @@ export function BlueprintTool({
   const [error, setError] = useState<string | null>(null);
   const [fetching, setFetching] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
+  const [hovered, setHovered] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const sheetsRef = useRef<HTMLDivElement>(null);
   const sheets = useElementSize(sheetsRef);
@@ -80,6 +81,7 @@ export function BlueprintTool({
     try {
       setModel({ name: entry.label, mesh: await fetchModel(entry, list), galleryId: entry.id, credit: entry.credit });
       setSelected(null);
+      setHovered(null);
     } catch (e) {
       setError(`Could not fetch ${entry.label}: ${errorText(e)}`);
     } finally {
@@ -93,6 +95,7 @@ export function BlueprintTool({
     lastRev.current = incoming.rev;
     setModel({ name: incoming.name, mesh: incoming.mesh, sizeMm: incoming.sizeMm, buildDoc: incoming.doc });
     setSelected(null);
+    setHovered(null);
     setSettings((s) => ({ ...s, method: "panels" }));
     setError(null);
   }, [incoming]);
@@ -143,6 +146,7 @@ export function BlueprintTool({
     try {
       setModel({ name: file.name, mesh: loadModel(file.name, new Uint8Array(await file.arrayBuffer())) });
       setSelected(null);
+      setHovered(null);
     } catch (e) {
       setError(`Could not read ${file.name}: ${errorText(e)}`);
     }
@@ -178,7 +182,7 @@ export function BlueprintTool({
         {blueprint!.assembly.map((step) => (
           <li key={step.step} className="step">
             <b>{step.step}</b>
-            <span>{withPartCodes(step.text, ids, setSelected)}</span>
+            <span>{withPartCodes(step.text, ids, setSelected, setHovered)}</span>
           </li>
         ))}
       </ol>
@@ -187,7 +191,15 @@ export function BlueprintTool({
 
   const modelView = (
     <div className="view3d">
-      <ModelView mesh={blueprint?.mesh ?? null} parts={parts} selected={selected} frame={`${model?.name}:${dims}`} />
+      <ModelView
+        mesh={blueprint?.mesh ?? null}
+        parts={parts}
+        selected={selected}
+        hovered={hovered}
+        onHoverPart={setHovered}
+        onSelectPart={setSelected}
+        frame={`${model?.name}:${dims}`}
+      />
       <div className="vp-head">
         <div className="hud">
           <span className="chip dark">{model?.name ?? "no model"}</span>
@@ -199,7 +211,7 @@ export function BlueprintTool({
       </div>
       <div className="legend">
         <span className="chip">drag to orbit, scroll to zoom</span>
-        {selected && <span className="chip on">{selected} selected</span>}
+        {hovered ? <span className="chip on">{hovered}</span> : selected && <span className="chip on">{selected} selected</span>}
         <span className="chip">pen line {settings.penMm} mm</span>
       </div>
       {!compact && buildSteps}
@@ -215,9 +227,13 @@ export function BlueprintTool({
             <button
               type="button"
               key={page.id}
-              className={`strip paper${part && part === selected ? " sel" : ""}`}
+              className={`strip paper${part && part === selected ? " sel" : ""}${part && part === hovered && part !== selected ? " hov" : ""}`}
               style={{ transform: `rotate(${TILTS[i % TILTS.length]}deg)` }}
               onClick={(event) => { event.stopPropagation(); setSelected(part); }}
+              onMouseEnter={() => setHovered(part)}
+              onMouseLeave={() => setHovered((cur) => (cur === part ? null : cur))}
+              onFocus={() => setHovered(part)}
+              onBlur={() => setHovered((cur) => (cur === part ? null : cur))}
               title={page.name}
             >
               <Bits page={pages[i]} pxPerMm={scale} />
@@ -227,14 +243,14 @@ export function BlueprintTool({
       </div>
       <div className="mat-hud spread">
         <span>{labels} labels · {label === "roll" ? `${widthMm} mm wide · ${rollCm.toFixed(0)} cm of roll` : `${LABEL_NAMES[label]} mm each`}</span>
-        <span>click a label to find it</span>
+        <span>hover or click a label to find it</span>
       </div>
     </div>
   );
   const modelSection = (
     <Section title="Model" info="Search the built-in models and the ones glyphcss.com and polycss.com share, open your own STL, OBJ, GLB, glTF or VOX file, or build one in the Model tab.">
       <ModelSearch current={model ? model.name[0].toUpperCase() + model.name.slice(1) : "Search models"} demos={DEMO_MODELS} busy={fetching}
-        onDemo={(name) => { loadDemo(name as Demo); setSelected(null); }} onGallery={loadGallery} onOpenFile={() => fileInput.current?.click()} />
+        onDemo={(name) => { loadDemo(name as Demo); setSelected(null); setHovered(null); }} onGallery={loadGallery} onOpenFile={() => fileInput.current?.click()} />
       {model?.credit && (
         <p className="hint credit">
           {model.name} by {model.credit.url ? <a href={model.credit.url} target="_blank" rel="noreferrer">{model.credit.by}</a> : model.credit.by}
@@ -273,7 +289,7 @@ export function BlueprintTool({
   );
   const cutSection = (
     <Section title="Cut into" info={about}>
-      <Seg label="Cut into" columns={3} value={settings.method} onChange={(method) => { set({ method }); setSelected(null); }}
+      <Seg label="Cut into" columns={3} value={settings.method} onChange={(method) => { set({ method }); setSelected(null); setHovered(null); }}
         options={METHODS.map(({ value, label: name }) => ({ value, label: name }))} />
       {(settings.method === "slotted" || settings.method === "panels") && (
         <div className="grid2">
@@ -371,11 +387,18 @@ function CardStack({ pages }: { pages: RenderedPage[] }) {
   );
 }
 
-/** Piece ids in a step become small tags you can click to find the piece. */
-function withPartCodes(text: string, ids: string[], select: (id: string) => void) {
+/** Piece ids in a step become small tags you can hover or click to find the piece. */
+function withPartCodes(text: string, ids: string[], select: (id: string) => void, hover: (id: string | null) => void) {
   if (!ids.length) return text;
   const pattern = new RegExp(`\\b(${[...ids].sort((a, b) => b.length - a.length).map((id) => id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})\\b`, "g");
   return text.split(pattern).map((chunk, i) =>
-    i % 2 ? <code key={i} onClick={() => select(chunk)}>{chunk}</code> : <Fragment key={i}>{chunk}</Fragment>,
+    i % 2 ? (
+      <code
+        key={i}
+        onClick={() => select(chunk)}
+        onMouseEnter={() => hover(chunk)}
+        onMouseLeave={() => hover(null)}
+      >{chunk}</code>
+    ) : <Fragment key={i}>{chunk}</Fragment>,
   );
 }
