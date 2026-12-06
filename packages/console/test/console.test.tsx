@@ -168,7 +168,7 @@ describe("tools", () => {
     expect(onToolChange).toHaveBeenLastCalledWith("image");
     expect(screen.getByText("Drop a picture").closest("[hidden]")).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: "Blueprint" }));
-    expect(await screen.findByRole("button", { name: /^Print \d+ labels$/ }, { timeout: 4000 })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /^Print all \d+$/ }, { timeout: 4000 })).toBeTruthy();
     expect(screen.getAllByText("Assemble").length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: "Edit the labels" }));
     expect(onToolChange).toHaveBeenLastCalledWith("label");
@@ -188,17 +188,22 @@ describe("printing some labels", () => {
       }),
     });
     render(<InklessConsole connection={connection} initialDesign={three} />);
-    fireEvent.click(screen.getByRole("button", { name: "Print" }));
-    const dialog = await screen.findByRole("dialog", { name: "Pick labels to print" });
-    fireEvent.click(within(dialog).getByRole("checkbox", { name: "Label 3" }));
-    await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "Print 2 of 3" })); });
+    // every label shows as a ticked dot above the button, no clicking Print first
+    const dots = () => within(screen.getByRole("group", { name: "Labels to print" }));
+    expect(dots().getAllByRole("button").map((d) => d.getAttribute("aria-pressed"))).toEqual(["true", "true", "true"]);
+    fireEvent.click(dots().getByRole("button", { name: "Label 3" }));
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Print 2 of 3" })); });
     expect(printed[0]).toEqual(["p0", "p1"]);
-    // label 2 failed: the leftover opens the picker with just that one ticked
-    fireEvent.click(await screen.findByRole("button", { name: "Print them" }));
-    const again = await screen.findByRole("dialog", { name: "Pick labels to print" });
-    expect((within(again).getByRole("checkbox", { name: "Label 2" }) as HTMLInputElement).checked).toBe(true);
-    expect((within(again).getByRole("checkbox", { name: "Label 1" }) as HTMLInputElement).checked).toBe(false);
-    await act(async () => { fireEvent.click(within(again).getByRole("button", { name: "Print 1 of 3" })); });
+    // label 2 failed: one click ticks just that one
+    fireEvent.click(await screen.findByRole("button", { name: "Pick them" }));
+    expect(dots().getAllByRole("button").map((d) => d.getAttribute("aria-pressed"))).toEqual(["false", "true", "false"]);
+    // the previews tick the same labels
+    fireEvent.click(screen.getByRole("button", { name: "See them" }));
+    const previews = await screen.findByRole("dialog", { name: "Labels to print" });
+    expect((within(previews).getByRole("checkbox", { name: "Label 2" }) as HTMLInputElement).checked).toBe(true);
+    expect((within(previews).getByRole("checkbox", { name: "Label 1" }) as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(within(previews).getByRole("button", { name: "Done" }));
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Print 1 of 3" })); });
     expect(printed[1]).toEqual(["p1"]);
   });
 });

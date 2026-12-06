@@ -1,10 +1,19 @@
 // Small shared controls in the look of the mock.
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 
-export function Section({ title, children, className }: { title: ReactNode; children: ReactNode; className?: string }) {
+/** A titled group; `info` hides behind an (i) next to the title until asked for. */
+export function Section({ title, info, children, className }: { title: ReactNode; info?: ReactNode; children: ReactNode; className?: string }) {
+  const [open, setOpen] = useState(false);
   return (
     <section className={className}>
-      <h4>{title}</h4>
+      <h4>
+        {title}
+        {info && (
+          <button type="button" className={`info${open ? " on" : ""}`} aria-expanded={open}
+            aria-label={`About ${typeof title === "string" ? title.toLowerCase() : "this"}`} onClick={() => setOpen(!open)}>i</button>
+        )}
+      </h4>
+      {info && open && <p className="hint info-text">{info}</p>}
       {children}
     </section>
   );
@@ -88,7 +97,7 @@ export function NumField({
 }
 
 export function Slider({
-  label, value, min, max, step = 1, onChange, format = String,
+  label, value, min, max, step = 1, onChange, unit,
 }: {
   label: ReactNode;
   value: number;
@@ -96,14 +105,34 @@ export function Slider({
   max: number;
   step?: number;
   onChange: (value: number) => void;
-  format?: (value: number) => string;
+  /** shown after the typed number, like "mm" */
+  unit?: string;
 }) {
   const percent = ((value - min) / (max - min)) * 100;
+  // What is being typed, kept apart so "1" on the way to "12" is not clamped.
+  const [typed, setTyped] = useState<string | null>(null);
+  const clamp = (n: number) => Math.min(max, Math.max(min, n));
+  const commit = () => {
+    if (typed !== null && typed.trim() !== "" && Number.isFinite(Number(typed))) onChange(clamp(Number(typed)));
+    setTyped(null);
+  };
   return (
     <div className="slider-field">
       <div className="row">
         <span>{label}</span>
-        <span className="v">{format(value)}</span>
+        <span className="v">
+          <input type="number" className="slider-number" aria-label={typeof label === "string" ? `${label} number` : undefined}
+            min={min} max={max} step={step} value={typed ?? String(value)}
+            onChange={(event) => {
+              const text = event.target.value;
+              setTyped(text);
+              const n = Number(text);
+              if (text.trim() !== "" && Number.isFinite(n) && n >= min && n <= max) onChange(n);
+            }}
+            onBlur={commit}
+            onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} />
+          {unit && <span className="unit">{unit}</span>}
+        </span>
       </div>
       <input
         type="range"

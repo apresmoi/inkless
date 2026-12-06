@@ -151,28 +151,25 @@ export function BlueprintTool({
 
       <aside className="side right">
         <div className="side-scroll">
-          <Section title="Model">
+          <Section title="Model" info="Pick a model or open your own: STL, OBJ, GLB, glTF or VOX, with Z or Y up.">
             <Seg label="Model" columns={3} value={DEMO_MODELS.includes(model?.name as Demo) ? model!.name : ""} onChange={(name) => { loadDemo(name as Demo); setSelected(null); }}
               options={DEMO_MODELS.map((name) => ({ value: name, label: name[0].toUpperCase() + name.slice(1) }))} />
             <button type="button" className="btn small" onClick={() => fileInput.current?.click()}>Open a 3D model</button>
-            <p className="hint">STL, OBJ, GLB, glTF or VOX. Z or Y up.</p>
             <input ref={fileInput} type="file" accept={accept} hidden aria-label="3D model file" onChange={(event) => { onFile(event.target.files?.[0]); event.target.value = ""; }} />
           </Section>
           <Section title="Real size">
             <Seg label="Size sets" value={settings.sizeBy ?? "largest"} onChange={(sizeBy) => set({ sizeBy })}
               options={[{ value: "largest", label: "Largest side" }, { value: "height", label: "Height" }]} />
-            <Slider label={settings.sizeBy === "height" ? "Height" : "Largest side"} value={settings.sizeMm ?? 120} min={20} max={400} step={5} onChange={(sizeMm) => set({ sizeMm })} format={(v) => `${v} mm`} />
+            <Slider label={settings.sizeBy === "height" ? "Height" : "Largest side"} value={settings.sizeMm ?? 120} min={20} max={400} step={5} onChange={(sizeMm) => set({ sizeMm })} unit="mm" />
             {dims && <p className="hint">Finished model: {dims} mm (width x depth x height).</p>}
           </Section>
-          <Section title="Labels">
+          <Section title="Labels" info={label === "roll" ? "Each piece gets a label as long as it needs." : `Pieces bigger than one ${LABEL_NAMES[label]} mm label are split over several, with marks to line them up.`}>
             <Seg label="Labels" value={label} onChange={(next) => set({ label: next })}
               options={(Object.keys(BLUEPRINT_LABELS) as LabelId[]).map((id) => ({ value: id, label: LABEL_NAMES[id], disabled: BLUEPRINT_LABELS[id].printer !== printer }))} />
-            <p className="hint">{label === "roll" ? "Each piece gets a label as long as it needs." : `Pieces bigger than one ${LABEL_NAMES[label]} mm label are split over several, with marks to line them up.`}</p>
           </Section>
-          <Section title="Cut into">
+          <Section title="Cut into" info={about}>
             <Seg label="Cut into" columns={4} value={settings.method} onChange={(method) => { set({ method }); setSelected(null); }}
               options={METHODS.map(({ value, label: name }) => ({ value, label: name }))} />
-            <p className="hint">{about}</p>
             {settings.method === "slotted" && (
               <div className="grid2">
                 <Slider label="Across" value={settings.slicesX ?? 2} min={1} max={8} onChange={(slicesX) => set({ slicesX })} />
@@ -190,15 +187,15 @@ export function BlueprintTool({
             )}
             {settings.method === "unfold" && (
               <Slider label="Faces" value={settings.faces ?? 0} min={0} max={300} step={10} onChange={(faces) => set({ faces })}
-                format={(v) => (v ? String(v) : "auto: fit the labels")} />
+                unit={settings.faces ? undefined : "auto"} />
             )}
           </Section>
           <Section title="Fill each piece">
             <Seg label="Fill each piece" value={settings.fill} onChange={(fill) => set({ fill })}
               options={[{ value: "outline", label: "Outline" }, { value: "solid", label: "Solid" }, { value: "ribs", label: "Ribs", disabled: settings.method === "unfold" }]} />
             {settings.method === "unfold" && settings.fill === "ribs" && <p className="hint">Nets have no ribs: their faces are drawn as outlines.</p>}
-            <Slider label="Pen line" value={settings.penMm} min={0.4} max={3} step={0.1} onChange={(penMm) => set({ penMm: Math.round(penMm * 10) / 10 })} format={(v) => `${v.toFixed(1)} mm`} />
-            {settings.fill === "ribs" && <Slider label="Rib spacing" value={settings.ribSpacingMm ?? 8} min={2} max={30} onChange={(ribSpacingMm) => set({ ribSpacingMm })} format={(v) => `${v} mm`} />}
+            <Slider label="Pen line" value={settings.penMm} min={0.4} max={3} step={0.1} onChange={(penMm) => set({ penMm: Math.round(penMm * 10) / 10 })} unit="mm" />
+            {settings.fill === "ribs" && <Slider label="Rib spacing" value={settings.ribSpacingMm ?? 8} min={2} max={30} onChange={(ribSpacingMm) => set({ ribSpacingMm })} unit="mm" />}
           </Section>
           {blueprint && blueprint.assembly.length > 0 && (
             <Section title="Assemble">

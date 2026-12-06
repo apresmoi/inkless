@@ -127,7 +127,7 @@ export function BurnControl({ design, onChange }: { design: Design; onChange: (d
   }
   return (
     <Section title="Print">
-      <Slider label="Burn" value={design.density ?? 10} min={1} max={15} onChange={set} format={(v) => `${v} / 15`} />
+      <Slider label="Burn" value={design.density ?? 10} min={1} max={15} onChange={set} unit="/ 15" />
     </Section>
   );
 }

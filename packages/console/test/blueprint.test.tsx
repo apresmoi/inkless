@@ -34,13 +34,9 @@ const tool = (printer: "pm290" | "hp6" = "pm290") => {
   render(<BlueprintTool printer={printer} state={{ kind: "browser", printer: { id: printer, status: "disconnected" }, canPrint: true }} onPrint={onPrint} onSave={vi.fn()} onEdit={vi.fn()} />);
   return onPrint;
 };
-const printButton = () => screen.findByRole("button", { name: /^Print \d+ labels?$/ }, { timeout: 4000 });
-/** Print opens the label picker; print every label from it. */
-const printAll = async () => {
-  fireEvent.click(await printButton());
-  const dialog = await screen.findByRole("dialog", { name: "Pick labels to print" });
-  fireEvent.click(within(dialog).getByRole("button", { name: /^Print all \d+$/ }));
-};
+const printButton = () => screen.findByRole("button", { name: /^Print (all \d+|\d+ label)$/ }, { timeout: 4000 });
+/** Every label starts ticked, so Print prints them all. */
+const printAll = async () => fireEvent.click(await printButton());
 const labelsShown = async () => Number((await printButton()).textContent!.match(/\d+/)![0]);
 const steps = () => screen.getByText("Assemble").closest("section")!.textContent!;
 
@@ -68,6 +64,20 @@ describe("blueprint tool", () => {
     await printAll();
     const design = onPrint.mock.calls[0][0] as Design;
     expect(design.size).toEqual({ widthMm: 48, heightMm: 48 });
+  });
+
+  it("takes typed numbers next to the sliders, and keeps explanations behind an (i)", async () => {
+    tool();
+    await printButton();
+    const across = screen.getByRole("spinbutton", { name: "Across number" });
+    fireEvent.change(across, { target: { value: "5" } });
+    expect((screen.getByRole("slider", { name: "Across" }) as HTMLInputElement).value).toBe("5");
+    fireEvent.change(across, { target: { value: "50" } });
+    fireEvent.blur(across);
+    expect((screen.getByRole("slider", { name: "Across" }) as HTMLInputElement).value).toBe("8"); // clamped to the most
+    expect(screen.queryByText(/slot together/i)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "About cut into" }));
+    expect(screen.getByText(/slot together/i)).toBeTruthy();
   });
 
   it("keeps HP6-C prints on its own labels", async () => {

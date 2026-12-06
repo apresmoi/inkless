@@ -93,7 +93,13 @@
 .inkless-console .side.right { border-right: 0; border-left: 1px solid var(--line); overflow: hidden; }
 .inkless-console .side-scroll { display: flex; flex-direction: column; gap: 18px; overflow-y: auto; min-height: 0; flex: 0 1 auto; margin: -4px -6px; padding: 4px 6px; }
 .inkless-console .side section { display: flex; flex-direction: column; gap: 6px; }
-.inkless-console .side section > h4 { margin-bottom: 2px; }
+.inkless-console .side section > h4 { margin-bottom: 2px; display: flex; align-items: center; gap: 6px; }
+.inkless-console .info { width: 16px; height: 16px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--muted); font: italic 700 10px/1 Georgia, serif; text-transform: none; cursor: pointer; }
+.inkless-console .info:hover, .inkless-console .info.on { border-color: var(--accent-line); color: var(--accent-text); }
+.inkless-console .slider-number { width: 5.5ch; padding: 2px 4px; border: 1px solid transparent; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: right; -moz-appearance: textfield; }
+.inkless-console .slider-number:hover, .inkless-console .slider-number:focus { border-color: var(--line); background: var(--field); outline: none; }
+.inkless-console .slider-number::-webkit-inner-spin-button, .inkless-console .slider-number::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.inkless-console .slider-field .unit { margin-left: 3px; }
 .inkless-console .tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .inkless-console .tool { border: 1px solid var(--line); background: var(--field); border-radius: 10px; height: 54px; display: grid; place-items: center; font: 500 11px var(--sans); color: var(--muted); padding-top: 6px; }
 .inkless-console .tool:hover { border-color: var(--ink); color: var(--ink); }
@@ -349,9 +355,12 @@
 /* Picking labels, and printing the ones a failed print left */
 .inkless-console .leftover { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--warn-bg); border: 1px solid var(--warn-line); color: var(--warn-text); font-size: 12.5px; }
 
-/* Label picker before printing several labels */
+/* Numbered dots above Print for a design with several labels */
+.inkless-console .pick { display: grid; gap: 8px; }
+.inkless-console .pick-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--muted); }
+/* Label previews, opened from the dots */
 .inkless-console .picker-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.6); display: flex; align-items: center; justify-content: center; padding: 24px; }
-.inkless-console .picker { width: min(760px, 100%); max-height: min(720px, calc(100dvh - 48px)); display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); }
+.inkless-console .picker { width: min(760px, 100%); max-height: min(720px, calc(100dvh - 48px)); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); }
 .inkless-console .picker header { display: flex; align-items: center; justify-content: space-between; }
 .inkless-console .picker header h4 { margin: 0; }
 .inkless-console .picker-grid { overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; align-content: start; }
