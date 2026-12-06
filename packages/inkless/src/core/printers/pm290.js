@@ -8,6 +8,8 @@ const BYTES_PER_ROW = WIDTH_DOTS / 8;
 const encode = (text) => new TextEncoder().encode(text);
 const CONFIG_PREFIX = encode("CONFIG ");
 const CONFIG_LENGTH = 19;
+/** The tear edge sits past the head: blank paper after each label carries its end out to it. */
+const FEED_MM = 7;
 
 /** SIZE needs the exact eighth-millimetre height or the printer replays its buffer. */
 function heightMm(dots) {
@@ -106,12 +108,14 @@ export const pm290 = {
   fit(sourceWidth, sourceHeight, { widthDots = WIDTH_DOTS } = {}) {
     return { width: widthDots, height: Math.max(8, Math.round((sourceHeight * widthDots) / sourceWidth)) };
   },
-  /** bits are the artwork as it reads, 1 = black, up to 384 dots wide. */
-  buildJob({ bits, width, height, density = 10 }) {
+  feedMm: FEED_MM,
+  /** bits are the artwork as it reads, 1 = black, up to 384 dots wide; feedMm of blank paper follows it. */
+  buildJob({ bits, width, height, density = 10, feedMm = FEED_MM }) {
     if (width > WIDTH_DOTS) throw new Error(`pm290: artwork is ${width} dots wide; the head holds ${WIDTH_DOTS}`);
-    const page = new Uint8Array(WIDTH_DOTS * height);
+    const rows = height + Math.round(feedMm * 8);
+    const page = new Uint8Array(WIDTH_DOTS * rows);
     for (let y = 0; y < height; y++) page.set(bits.subarray(y * width, y * width + width), y * WIDTH_DOTS);
-    return buildTsplJob({ packed: packRows(page, WIDTH_DOTS, height), height, density });
+    return buildTsplJob({ packed: packRows(page, WIDTH_DOTS, rows), height: rows, density });
   },
   createReplies: () => new Pm290Replies(),
 };

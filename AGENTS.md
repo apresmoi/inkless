@@ -90,6 +90,10 @@ BITMAP 0,0,48,<height>,1,<data>ALLEND
   `PRINT` prints a second copy.
 - `SIZE` height must equal `bitmap dots / 8` exactly, or the buffer replays.
 - 48 bytes/row = 384 dots = 48 mm at 203 dpi.
+- Each label carries 7 mm of blank rows after it: the tear edge sits about 6 mm
+  past the head, and without them the label's end stays inside.
+- After a label completes, the printer drops a new job for about 1 s (0.5 s fails,
+  1 s works); labels on one link are sent 1.5 s apart.
 - The shared job builder matches the captured app framing: no GAP command,
   no separator before `ALLEND`, and `ALLEND\r\n\r\n` at the end.
 
