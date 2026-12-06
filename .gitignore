@@ -18,6 +18,7 @@ btsnoop_hci.log
 .state.json
 
 # Build output
+packages/app/dist/
 packages/console/dist/
 packages/inkless/console-dist/
 packages/inkless/skills/

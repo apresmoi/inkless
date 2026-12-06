@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "sh.inkless.app",
+      "sha256_cert_fingerprints": [
+        "CF:93:5A:C1:DD:C3:26:DF:F1:12:09:1E:2C:D9:5C:8E:EA:A3:25:10:CE:6A:40:D5:F9:D9:6A:B7:A2:C1:72:1E"
+      ]
+    }
+  }
+]
