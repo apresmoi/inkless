@@ -38,7 +38,11 @@ const printButton = () => screen.findByRole("button", { name: /^Print (all \d+|\
 /** Every label starts ticked, so Print prints them all. */
 const printAll = async () => fireEvent.click(await printButton());
 const labelsShown = async () => Number((await printButton()).textContent!.match(/\d+/)![0]);
-const steps = () => screen.getByText("Assemble").closest("section")!.textContent!;
+/** The build steps, opened from their button. */
+const steps = () => {
+  if (!screen.queryByRole("dialog", { name: "How to build it" })) fireEvent.click(screen.getByRole("button", { name: "How to build it" }));
+  return screen.getByRole("dialog", { name: "How to build it" }).textContent!;
+};
 
 describe("blueprint tool", () => {
   it("cuts the duck with every method and explains how to build it", async () => {
@@ -78,6 +82,27 @@ describe("blueprint tool", () => {
     expect(screen.queryByText(/slot together/i)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "About cut into" }));
     expect(screen.getByText(/slot together/i)).toBeTruthy();
+  });
+
+  it("searches the glyphcss and polycss models and fetches only the one picked", async () => {
+    const box = "v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nv 0 0 1\nv 1 0 1\nv 1 1 1\nv 0 1 1\nf 1 2 3 4\nf 5 8 7 6\nf 1 5 6 2\nf 2 6 7 3\nf 3 7 8 4\nf 4 8 5 1\n";
+    const fetched: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => { fetched.push(url); return new Response(box); }));
+    try {
+      tool();
+      await printButton();
+      const search = screen.getByRole("combobox", { name: "Search models" });
+      fireEvent.focus(search);
+      fireEvent.change(search, { target: { value: "chicken" } });
+      const hit = await screen.findByRole("option", { name: /Chicken/ });
+      expect(fetched).toEqual([]); // nothing fetched until a model is picked
+      fireEvent.pointerDown(hit);
+      await waitFor(() => expect(screen.getByText(/Chicken by/)).toBeTruthy());
+      expect(fetched).toEqual(["https://glyphcss.com/gallery/obj/chicken.obj"]);
+      expect(new URLSearchParams(location.search).get("m")).toBe("chicken");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("keeps HP6-C prints on its own labels", async () => {

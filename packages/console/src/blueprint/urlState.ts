@@ -7,7 +7,7 @@ export type BlueprintState = BlueprintSettings & { demo: string };
 
 export const DEFAULTS: BlueprintState = {
   method: "slotted", fill: "ribs", sizeMm: 120, sizeBy: "largest", penMm: 1.2, label: "roll",
-  slicesX: 2, slicesY: 2, layers: 8, fins: 6, rings: 2, faces: 0, ribSpacingMm: 8, demo: "duck",
+  slicesX: 2, slicesY: 2, layers: 8, fins: 6, rings: 2, faces: 0, ribSpacingMm: 8, join: "edge", demo: "duck",
 };
 
 const PARAM = "b";
@@ -19,6 +19,7 @@ const CODES: [Key, string, Record<string, string>?][] = [
   ["sizeBy", "b", { largest: "l", height: "h" }],
   ["label", "l", { roll: "r", "48x48": "q", "48x30": "w", hp6: "h" } satisfies Record<LabelId, string>],
   ["demo", "d", { duck: "d", rocket: "r", chair: "c", dino: "n", vase: "v" }],
+  ["join", "j", { edge: "e", cut: "c" }],
   ["sizeMm", "s"], ["penMm", "p"], ["slicesX", "x"], ["slicesY", "y"], ["layers", "n"],
   ["fins", "i"], ["rings", "r"], ["faces", "c"], ["ribSpacingMm", "g"],
 ];
@@ -49,12 +50,17 @@ export function decodeBlueprint(text: string | null): BlueprintState {
 /** Settings from the current address (defaults when there is none). */
 export const readBlueprintFromUrl = () => decodeBlueprint(typeof location === "undefined" ? null : new URLSearchParams(location.search).get(PARAM));
 
-/** Put the settings in the address without adding a history entry. */
-export function writeBlueprintToUrl(state: BlueprintState) {
+/** A model from the glyphcss/polycss list goes in its own parameter, ?m=<id>. */
+export const readModelIdFromUrl = () => (typeof location === "undefined" ? null : new URLSearchParams(location.search).get("m"));
+
+/** Put the settings (and a listed model's id) in the address without adding a history entry. */
+export function writeBlueprintToUrl(state: BlueprintState, modelId: string | null = null) {
   if (typeof location === "undefined") return;
   const url = new URL(location.href);
   const encoded = encodeBlueprint(state);
   if (encoded) url.searchParams.set(PARAM, encoded);
   else url.searchParams.delete(PARAM);
+  if (modelId) url.searchParams.set("m", modelId);
+  else url.searchParams.delete("m");
   if (url.href !== location.href) history.replaceState(history.state, "", url);
 }
