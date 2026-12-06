@@ -9,20 +9,25 @@ const mode = process.env.FAKE_MODE ?? "ok";
 const socket = connect(socketPath);
 const decoder = new FrameDecoder();
 let received = 0;
+const isBle = args.includes("--ble");
+const mtu = isBle ? 127 : 300;
 const send = (type, payload) => socket.write(encodeFrame(type, payload));
 socket.on("connect", () => {
   if (args.includes("--list")) {
     send("L", JSON.stringify([{ name: "PM290", address: "aa:bb:cc:dd:ee:ff", connected: false }]));
     return socket.end();
   }
+  if (isBle && (args.includes("--require-paired") || args.includes("--open-baseband"))) {
+    return send("E", "BLE mode must not pass Classic pairing/baseband flags");
+  }
   if (mode === "no-device") return send("E", "no paired Bluetooth device matches PM290");
-  send("O", JSON.stringify({ mtu: 300, name: "PM290", address: "aa:bb:cc:dd:ee:ff" }));
+  send("O", JSON.stringify({ mtu, name: "PM290", address: "aa:bb:cc:dd:ee:ff" }));
 });
 socket.on("data", (chunk) => {
   for (const { type, payload } of decoder.push(new Uint8Array(chunk))) {
     if (type === "Q") return socket.end();
     if (type !== "W") continue;
-    if (payload.length > 300) send("E", "write larger than the MTU");
+    if (payload.length > mtu) send("E", "write larger than the MTU");
     received += payload.length;
     send("A");
     const text = new TextDecoder().decode(payload);

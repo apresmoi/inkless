@@ -49,6 +49,24 @@ test("a helper that cannot launch leaves nothing open", async () => {
   // If the socket server had leaked, this process would never exit and the run would hang.
 });
 
+test("helper socket: BLE mode passes --ble, skips Classic flags, honors 127-byte MTU", async () => {
+  const seenArgs = [];
+  const captureLaunch = (args) => {
+    seenArgs.push(...args);
+    return launch("ok")(args);
+  };
+  const transport = await openMacTransport({ printer: pm290, ble: true, launch: captureLaunch });
+  assert.ok(seenArgs.includes("--ble"));
+  assert.ok(!seenArgs.includes("--require-paired"));
+  assert.ok(!seenArgs.includes("--open-baseband"));
+  assert.equal(transport.mtu, 127);
+  const job = pm290.buildJob({ bits: new Uint8Array(384 * 16).fill(1), width: 384, height: 16 });
+  const result = await runSession({ transport, printer: pm290, job });
+  await transport.close();
+  assert.equal(result.bytesWritten, job.length);
+  assert.equal(result.completed, true);
+});
+
 test("a missing helper app fails before opening a socket", async () => {
   const saved = process.env.INKLESS_MACOS_HELPER;
   process.env.INKLESS_MACOS_HELPER = "/nonexistent/InklessBluetooth.app";

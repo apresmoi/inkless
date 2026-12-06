@@ -30,9 +30,9 @@ const withTimeout = (promise, ms, message) =>
   Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error(message)), ms).unref())]);
 
 /**
- * @param {{ printer?: any, address?: string, name?: string, list?: boolean, launch?: (args: string[]) => import("node:child_process").ChildProcess }} options
+ * @param {{ printer?: any, address?: string, name?: string, list?: boolean, ble?: boolean, launch?: (args: string[]) => import("node:child_process").ChildProcess }} options
  */
-export async function openMacTransport({ printer, address, name, list = false, launch = launchApp }) {
+export async function openMacTransport({ printer, address, name, list = false, ble = false, launch = launchApp }) {
   if (launch === launchApp) helperApp(); // fail before opening anything when the helper is missing
   // Unix socket paths are limited to ~104 bytes; /tmp keeps it short.
   const dir = await mkdtemp("/tmp/inkless-");
@@ -40,11 +40,14 @@ export async function openMacTransport({ printer, address, name, list = false, l
   const server = createServer();
   await new Promise((resolve, reject) => server.once("error", reject).listen(socketPath, () => resolve(undefined)));
   const args = ["--socket", socketPath, "--parent", String(process.pid)];
+  if (ble) args.push("--ble");
   if (list) args.push("--list");
   else {
     args.push(...(address ? ["--address", address] : ["--name", name ?? printer.bluetoothName]));
-    if (printer.connect.requirePaired) args.push("--require-paired");
-    if (printer.connect.openBasebandFirst) args.push("--open-baseband");
+    if (!ble) {
+      if (printer.connect.requirePaired) args.push("--require-paired");
+      if (printer.connect.openBasebandFirst) args.push("--open-baseband");
+    }
   }
   const cleanup = async () => {
     server.close();

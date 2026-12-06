@@ -87,14 +87,14 @@ export const renderPages = (design) => renderDesign(normalizeDesign(design), kit
  * 0-based), so only those need printing again.
  * @param {{ only?: number[] } & Record<string, any>} options
  */
-export async function printPages(design, pages, { openTransport, address, name, density, onStatus, log = () => {}, only }) {
+export async function printPages(design, pages, { openTransport, address, name, ble = false, density, onStatus, log = () => {}, only }) {
   const printer = getPrinter(design.printer);
   const order = only ?? pages.map((_, i) => i);
   for (const i of order) {
     if (pages[i].ink < MIN_INK) throw new Error(`label ${i + 1} is almost empty (${pages[i].ink} black dots); nothing sent`);
   }
   const printed = [];
-  const transport = await openTransport({ printer, address, name });
+  const transport = await openTransport({ printer, address, name, ble });
   try {
     log(`connected to ${transport.info?.name || printer.name} ${transport.info?.address ?? ""}`.trim());
     for (const i of order) {
