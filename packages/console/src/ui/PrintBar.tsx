@@ -7,15 +7,16 @@ import { Bits } from "./Bits";
 
 /**
  * Save and print buttons with the printer's latest word underneath. A design
- * with several labels shows them as numbered dots above the button, all ticked:
- * untick the ones to skip. After a failed print, the dots tick just the leftovers.
+ * with several labels gets a slim "Labels to print" field: it opens a popover
+ * of every label in tiny, all picked; click one to cross it out. After a failed
+ * print, the field picks just the leftovers.
  */
 export function PrintBar({
   state, printLabel = "Print", design, leftover, onPrint, onSave, children,
 }: {
   state: ConnectionState;
   printLabel?: string;
-  /** the design being printed; with several labels, the dots pick which */
+  /** the design being printed; with several labels, the field picks which */
   design?: Design;
   /** labels left after a failed print, like "3-5" */
   leftover?: string;
@@ -26,35 +27,20 @@ export function PrintBar({
   const count = design?.pages.length ?? 1;
   const all = () => Array.from({ length: count }, (_, i) => i);
   const [picked, setPicked] = useState(all);
-  const [previewing, setPreviewing] = useState(false);
+  const [open, setOpen] = useState(false);
   useEffect(() => setPicked(all()), [count]); // eslint-disable-line react-hooks/exhaustive-deps
-  const bar = useRef<HTMLDivElement>(null);
-  // The previews cover the whole console, not just the side panel they open from.
-  const host = bar.current?.closest<HTMLElement>(".inkless-console") ?? null;
   const busy = state.printer.status === "printing" || state.printer.status === "connecting";
   const several = count > 1 && design;
   const print = () => onPrint(!several || picked.length === count ? undefined : formatPageList(picked));
   const label = !several ? printLabel : picked.length === count ? `Print all ${count}` : `Print ${picked.length} of ${count}`;
   return (
-    <div className="print-bar" ref={bar}>
+    <div className="print-bar">
       {children}
-      {several && (
-        <div className="pick">
-          <div className="pick-head">
-            <span>Labels to print</span>
-            <div className="actions small">
-              <button type="button" className="btn small" onClick={() => setPicked(all())}>All</button>
-              <button type="button" className="btn small" onClick={() => setPicked([])}>None</button>
-              <button type="button" className="btn small" onClick={() => setPreviewing(true)}>See them</button>
-            </div>
-          </div>
-          <Dots count={count} names={design.pages.map((page, i) => page.name ?? `Label ${i + 1}`)} picked={picked} onChange={setPicked} />
-        </div>
-      )}
+      {several && <PickField design={design} picked={picked} onChange={setPicked} open={open} setOpen={setOpen} />}
       {leftover && !busy && (
         <div className="leftover" role="status">
           <span>Labels {leftover} did not print.</span>
-          <button type="button" className="btn small" onClick={() => setPicked(parsePageList(leftover, count))}>Pick them</button>
+          <button type="button" className="btn small" onClick={() => { setPicked(parsePageList(leftover, count)); setOpen(true); }}>Pick them</button>
         </div>
       )}
       <div className="actions">
@@ -69,59 +55,72 @@ export function PrintBar({
       {state.canPrint && state.printer.message && (
         <p className={`status-line ${state.printer.status}`} role="status">{state.printer.message}</p>
       )}
-      {previewing && several && (() => {
-        const previews = <LabelPreviews design={design} picked={picked} onChange={setPicked} onClose={() => setPreviewing(false)} />;
-        return host ? createPortal(previews, host) : previews;
-      })()}
     </div>
   );
 }
 
-/** One numbered dot per label; a filled dot prints. */
-function Dots({ count, names, picked, onChange }: { count: number; names: string[]; picked: number[]; onChange: (picked: number[]) => void }) {
-  return (
-    <div className="picker-dots" role="group" aria-label="Labels to print">
-      {Array.from({ length: count }, (_, i) => (
-        <button key={i} type="button" className={`dot${picked.includes(i) ? " on" : ""}`} aria-pressed={picked.includes(i)}
-          aria-label={names[i]} title={names[i]} onClick={() => onChange(toggle(picked, i))}>{i + 1}</button>
-      ))}
-    </div>
-  );
-}
+const TILE_PX = 52;
 
-const toggle = (picked: number[], i: number) => (picked.includes(i) ? picked.filter((p) => p !== i) : [...picked, i].sort((a, b) => a - b));
-
-/** Every label as a small preview, ticked like its dot. */
-function LabelPreviews({ design, picked, onChange, onClose }: {
+/** The slim field and, when open, a popover of every label in tiny; crossed-out labels are skipped. */
+function PickField({ design, picked, onChange, open, setOpen }: {
   design: Design;
   picked: number[];
   onChange: (picked: number[]) => void;
-  onClose: () => void;
+  open: boolean;
+  setOpen: (open: boolean) => void;
 }) {
-  const { result: pages } = useRenderedDesign(design);
-  return (
-    <div className="picker-backdrop" onClick={onClose}>
-      <div className="picker" role="dialog" aria-modal="true" aria-label="Labels to print" onClick={(event) => event.stopPropagation()}>
-        <header>
-          <h4>Labels to print</h4>
-          <div className="actions small">
-            <button type="button" className="btn small" onClick={() => onChange(design.pages.map((_, i) => i))}>All</button>
-            <button type="button" className="btn small" onClick={() => onChange([])}>None</button>
-          </div>
-        </header>
-        <div className="picker-grid">
-          {design.pages.map((page, i) => (
-            <label key={page.id} className={`picker-item${picked.includes(i) ? " on" : ""}`}>
-              <input type="checkbox" checked={picked.includes(i)} onChange={() => onChange(toggle(picked, i))} aria-label={`Label ${i + 1}`} />
-              <span className="picker-thumb">{pages?.[i] && <Bits page={pages[i]} pxPerMm={Math.min(2.4, 96 / (pages[i].height / DOTS_PER_MM))} />}</span>
-              <span className="picker-name">{page.name ?? `Label ${i + 1}`}</span>
-            </label>
-          ))}
-        </div>
-        <footer className="actions">
-          <button type="button" className="btn primary" onClick={onClose}>Done</button>
-        </footer>
+  const count = design.pages.length;
+  const field = useRef<HTMLButtonElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
+  const { result: pages } = useRenderedDesign(open ? design : null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (!pop.current?.contains(target) && !field.current?.contains(target)) setOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => event.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", escape); };
+  }, [open, setOpen]);
+  // The popover floats above the field over the whole console, so the side panel never clips it.
+  const host = field.current?.closest<HTMLElement>(".inkless-console") ?? null;
+  const box = open ? field.current?.getBoundingClientRect() : undefined;
+  const summary = picked.length === count ? `All ${count}` : picked.length ? formatPageList(picked).replace(/,/g, ", ") : "None";
+  const popover = open && (
+    <div ref={pop} className="pick-pop" role="dialog" aria-label="Labels to print"
+      style={box ? { left: box.left, bottom: window.innerHeight - box.top + 6, width: Math.max(box.width, 260) } : undefined}>
+      <div className="pick-pop-head">
+        <span>Click a label to skip it</span>
+        <span className="actions small">
+          <button type="button" className="btn small" onClick={() => onChange(design.pages.map((_, i) => i))}>All</button>
+          <button type="button" className="btn small" onClick={() => onChange([])}>None</button>
+        </span>
+      </div>
+      <div className="pick-tiles">
+        {design.pages.map((page, i) => {
+          const on = picked.includes(i);
+          const dots = pages?.[i];
+          const fit = dots ? Math.min(TILE_PX / (dots.width / DOTS_PER_MM), TILE_PX / (dots.height / DOTS_PER_MM)) : 0;
+          return (
+            <button key={page.id} type="button" className={`pick-tile${on ? "" : " off"}`} aria-pressed={on} aria-label={page.name ?? `Label ${i + 1}`}
+              onClick={() => onChange(on ? picked.filter((p) => p !== i) : [...picked, i].sort((a, b) => a - b))}>
+              <span className="pick-thumb">{dots && <Bits page={dots} pxPerMm={fit} />}</span>
+              <span className="pick-num">{i + 1}</span>
+            </button>
+          );
+        })}
       </div>
     </div>
+  );
+  return (
+    <>
+      <button ref={field} type="button" className={`pick-field${open ? " open" : ""}`} aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(!open)}>
+        <span>Labels to print</span>
+        <b>{summary}</b>
+      </button>
+      {popover && (host ? createPortal(popover, host) : popover)}
+    </>
   );
 }
