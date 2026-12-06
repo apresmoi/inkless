@@ -31,7 +31,7 @@ The console runs in two places:
 
 The visual design is `design/mocks/mocks.html` (approved by the user, **dark mode**):
 near-black panels, dark green cutting mat with a mm grid as the canvas, labels drawn
-as white paper at real size, one orange accent `#ff5a1f`, Instrument Sans + IBM Plex
+as white paper at real size, one accent: the mat green, lighter, `#34b27f` (was orange until 2026-12-06), Instrument Sans + IBM Plex
 Mono. Logo: `design/logo/inkless-mark.svg` and `inkless-logo.svg` (printer ghost, with
 an orange ink drop over the "l"). It must NOT look like glyphcss (no amber terminal
 style, no `[brackets]` title).

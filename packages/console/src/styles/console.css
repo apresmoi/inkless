@@ -12,7 +12,7 @@
   --on-ink: #111214;
   --muted: #8c8880;
   --line: #26282d;
-  --accent: #ff5a1f;
+  --accent: #34b27f; /* the cutting mat's green, lighter */
   --accent-ink: #0b0c0d; /* text and icons on accent fills, picked for contrast */
   --accent-text: color-mix(in srgb, var(--accent) 62%, white); /* accent-tinted text on dark */
   --accent-hover: color-mix(in srgb, var(--accent) 85%, white);
@@ -22,7 +22,7 @@
   --warn-line: rgba(255, 120, 80, 0.45);
   --warn-bg: #2a1a14;
   --warn-text: #ffd3c2;
-  --ok: #1f9d55;
+  --ok: var(--accent); /* live and ready share the accent so greens never clash */
   --you: #2b59ff;
   --paper: #fffefa;
   --sans: "Instrument Sans", -apple-system, system-ui, sans-serif;
@@ -63,8 +63,8 @@
 .inkless-console .tab:hover { color: var(--ink); }
 .inkless-console .tab.on { background: var(--ink); color: var(--on-ink); }
 .inkless-console .spacer { flex: 1; }
-.inkless-console .live { display: flex; align-items: center; gap: 8px; font: 500 12px var(--mono); padding: 6px 11px; border-radius: 999px; background: rgba(31, 157, 85, 0.14); color: #6fdca0; white-space: nowrap; }
-.inkless-console .live b { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px rgba(31, 157, 85, 0.2); }
+.inkless-console .live { display: flex; align-items: center; gap: 8px; font: 500 12px var(--mono); padding: 6px 11px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); white-space: nowrap; }
+.inkless-console .live b { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px var(--accent-soft); }
 .inkless-console .live.off { background: var(--panel-2); color: var(--muted); }
 .inkless-console .live.off b { background: var(--muted); box-shadow: none; }
 .inkless-console .printer select {
@@ -157,7 +157,7 @@
 .inkless-console .print-bar { display: flex; flex-direction: column; gap: 8px; margin-top: auto; }
 .inkless-console .status-line { font: 500 11px var(--mono); color: var(--muted); }
 .inkless-console .status-line.error { color: var(--warn); }
-.inkless-console .status-line.connected { color: #6fdca0; }
+.inkless-console .status-line.connected { color: var(--accent-text); }
 .inkless-console .pages { display: flex; flex-direction: column; gap: 2px; max-height: 180px; overflow-y: auto; }
 .inkless-console .pages button { text-align: left; font: 500 12px var(--mono); padding: 6px 8px; border-radius: 7px; color: var(--muted); }
 .inkless-console .pages button.on { background: var(--accent-soft); color: var(--ink); }
@@ -335,7 +335,7 @@
 .inkless-console .handoff .btn { flex: 1; }
 .inkless-console .say { display: flex; gap: 6px; }
 .inkless-console .say .input { flex: 1; min-width: 0; }
-.inkless-console .toast.ok { background: #13251b; border-color: rgba(31, 157, 85, 0.5); color: #bdf0d2; }
+.inkless-console .toast.ok { background: color-mix(in srgb, var(--accent) 12%, #111214); border-color: var(--accent-line); color: var(--accent-text); }
 @media (max-width: 900px) {
   .inkless-console .gallery-overlay { position: fixed; inset: 0; z-index: 20; padding: 16px; }
 }

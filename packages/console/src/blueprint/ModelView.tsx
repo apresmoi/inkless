@@ -8,7 +8,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { Mesh, Part } from "inkless";
 
 /** The theme's accent (CSS --accent), so the 3D view follows the page's colors. */
-const accent = () => new THREE.Color(getComputedStyle(document.querySelector(".inkless-console") ?? document.documentElement).getPropertyValue("--accent").trim() || "#ff5a1f");
+const accent = () => new THREE.Color(getComputedStyle(document.querySelector(".inkless-console") ?? document.documentElement).getPropertyValue("--accent").trim() || "#34b27f");
 const INK = 0xeceae4;
 
 type View = { renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera; controls: OrbitControls; model: THREE.Group; render: () => void };

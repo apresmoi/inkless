@@ -11,7 +11,7 @@
   --ink: #eceae4;
   --ink-soft: #bdb9b0;
   --muted: #8c8880;
-  --accent: #ff5a1f;
+  --accent: #34b27f; /* the cutting mat's green, lighter */
   --accent-ink: #0b0c0d; /* text and icons on accent fills, picked for contrast */
   --accent-text: color-mix(in srgb, var(--accent) 62%, white); /* accent-tinted text on dark */
   --accent-hover: color-mix(in srgb, var(--accent) 85%, white);
@@ -21,7 +21,7 @@
   --warn-line: rgba(255, 120, 80, 0.45);
   --warn-bg: #2a1a14;
   --warn-text: #ffd3c2;
-  --ok: #6fdca0;
+  --ok: var(--accent-text);
   --mat: #163629;
   --mat-line: rgba(255, 255, 255, 0.05);
   --mat-line-major: rgba(255, 255, 255, 0.12);

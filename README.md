@@ -10,8 +10,8 @@
 <p align="center">
   <a href="https://github.com/apresmoi/inkless/actions/workflows/ci.yml"><img src="https://github.com/apresmoi/inkless/actions/workflows/ci.yml/badge.svg" alt="Engine and CLI"></a>
   <a href="https://github.com/apresmoi/inkless/actions/workflows/website.yml"><img src="https://github.com/apresmoi/inkless/actions/workflows/website.yml/badge.svg" alt="Website"></a>
-  <a href="https://www.npmjs.com/package/inkless"><img src="https://img.shields.io/npm/v/inkless?color=ff5a1f" alt="npm"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-ff5a1f" alt="MIT"></a>
+  <a href="https://www.npmjs.com/package/inkless"><img src="https://img.shields.io/npm/v/inkless?color=34b27f" alt="npm"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-34b27f" alt="MIT"></a>
 </p>
 
 Small thermal sticker and label printers are cheap, fast and never need ink, but they only

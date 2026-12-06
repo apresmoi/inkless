@@ -33,7 +33,7 @@ export default defineConfig({
           borderColor: "#26282d",
           codeFontFamily: "'IBM Plex Mono', ui-monospace, monospace",
           codeBackground: "#0e0f11",
-          frames: { shadowColor: "transparent", editorActiveTabIndicatorTopColor: "#ff5a1f", terminalTitlebarBackground: "#111214", terminalTitlebarBorderBottomColor: "#26282d" },
+          frames: { shadowColor: "transparent", editorActiveTabIndicatorTopColor: "#34b27f", terminalTitlebarBackground: "#111214", terminalTitlebarBorderBottomColor: "#26282d" },
         },
       },
       social: [{ icon: "github", label: "GitHub", href: github }],
