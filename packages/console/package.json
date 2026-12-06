@@ -14,7 +14,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "inkless": "0.1.0",
+    "inkless": "^0.1.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "three": "0.187.0"
