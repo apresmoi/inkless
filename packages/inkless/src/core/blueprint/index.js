@@ -9,17 +9,21 @@ import { DEMO_MODELS, demoModel } from "./demos.js";
 import { LABELS, layout } from "./layout.js";
 import { MODEL_TYPES, fitSize, loadModel, parseObj, parseStl, shells } from "./mesh.js";
 import { list, radial, slotted, stacked } from "./methods.js";
+import { panels } from "./panels.js";
 import { unfold } from "./unfold.js";
 
 export { DEMO_MODELS, LABELS, MODEL_TYPES, demoModel, loadModel, parseObj, parseStl };
+export { PROFILE_SHAPES, SHAPE_KINDS, SHAPE_OPS, buildModel, loadBuilder, normalizeBuild } from "./build.js";
+export { decodeBuild, encodeBuild } from "./codec.js";
 
 /**
  * @typedef {{ positions: Float32Array }} Mesh  triangle soup, 9 floats per triangle, model units, Z up
  * @typedef {"roll" | "48x48" | "48x30" | "hp6"} LabelId  PM290 roll (any length) or fixed labels; hp6 is the HP6-C 36 x 12 mm label
  * @typedef {object} BlueprintSettings
- * @property {"slotted" | "stacked" | "radial" | "unfold"} method
+ * @property {"slotted" | "stacked" | "radial" | "unfold" | "panels"} method
  *   slotted: interlocking cross sections; stacked: level layers; radial: fins
- *   around the centre held by rings; unfold: papercraft nets of a simplified model
+ *   around the centre held by rings; unfold: papercraft nets of a simplified model;
+ *   panels: the surface's own faces welded over an inner frame of slotted supports (slicesX, slicesY)
  * @property {"outline" | "solid" | "ribs"} fill  how each piece is drawn for the pen (unfold nets have no ribs)
  * @property {number} [sizeMm]     real size of the finished object, default 120
  * @property {"largest" | "height"} [sizeBy]  sizeMm is its largest side (default) or its height
@@ -44,12 +48,12 @@ export { DEMO_MODELS, LABELS, MODEL_TYPES, demoModel, loadModel, parseObj, parse
  * @typedef {{ origin: number[], u: number[], v: number[] }} Frame
  * @typedef {{ from: number[], to: number[], w: number }} Slot  a cut-out w wide from `from` on the edge to `to` inside
  * @typedef {object} Part
- * @property {string} id        e.g. "A1"; printed in the middle of the piece. A: across X, B: across Y, C: layers, F: fins, R: rings, N: nets
+ * @property {string} id        e.g. "A1"; printed in the middle of the piece. A: across X, B: across Y, C: layers, F: fins, R: rings, N: nets, P: panels
  * @property {string} name      e.g. "front-back section 1"
  * @property {number[][][]} polygons  outer ring then hole rings in mm, piece coordinates (v up), slots already cut out
  * @property {Slot[]} slots
  * @property {Frame} [frame]    where a flat piece sits in the model (all methods but unfold)
- * @property {Float32Array} [surface]  unfold: the net's faces on the simplified model, as a triangle soup
+ * @property {Float32Array} [surface]  unfold and panels: the piece's faces on the model, as a triangle soup
  * @property {number[][][]} [faces]    unfold: the net's faces laid flat, piece coordinates
  * @property {number[][][]} [folds]    unfold: fold lines [a, b] in piece coordinates
  * @property {boolean[]} [valleys]     unfold: per fold line, true when it folds toward you (dashed)
@@ -67,7 +71,7 @@ const DEFAULTS = {
   method: "slotted", fill: "outline", sizeMm: 120, sizeBy: "largest", penMm: 1.2, label: "roll",
   slicesX: 2, slicesY: 2, layers: 8, fins: 6, rings: 2, faces: 0, ribSpacingMm: 8, join: "edge",
 };
-const METHODS = { slotted, stacked, radial, unfold };
+const METHODS = { slotted, stacked, radial, unfold, panels };
 const count = (n, fallback, max = 40) => Math.min(max, Math.max(1, Math.round(Number(n) || fallback)));
 
 /** @param {Mesh} mesh @param {BlueprintSettings} settings @returns {Blueprint} */

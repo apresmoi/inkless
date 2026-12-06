@@ -21,7 +21,9 @@ describe("landing page", () => {
 
   it("has the how it works, tools, printers and quick start sections", () => {
     for (const id of ["how", "tools", "printers", "quick-start"]) expect(html).toContain(`id="${id}"`);
-    for (const tool of ["Label designer", "Image studio", "Blueprint for 3D pens"]) expect(html).toContain(tool);
+    for (const tool of ["Label designer", "Image studio", "3D modeler", "Blueprint for 3D pens"]) expect(html).toContain(tool);
+    expect(html).toMatch(/href="\/inkless\/model\/"[^>]*>Model</);
+    expect(html).toMatch(/href="\/inkless\/model\/"[^>]*>Open the 3D modeler/);
     for (const command of ["npx inkless preview", "npx inkless print", "npx inkless console", "npx inkless skill install"]) {
       expect(html).toContain(command);
     }

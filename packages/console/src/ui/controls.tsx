@@ -97,7 +97,7 @@ export function NumField({
 }
 
 export function Slider({
-  label, value, min, max, step = 1, onChange, unit,
+  label, value, min, max, step = 1, onChange, unit, note,
 }: {
   label: ReactNode;
   value: number;
@@ -107,6 +107,8 @@ export function Slider({
   onChange: (value: number) => void;
   /** shown after the typed number, like "mm" */
   unit?: string;
+  /** short secondary readout beside the label, like "r 8" */
+  note?: string;
 }) {
   const percent = ((value - min) / (max - min)) * 100;
   // What is being typed, kept apart so "1" on the way to "12" is not clamped.
@@ -119,7 +121,7 @@ export function Slider({
   return (
     <div className="slider-field">
       <div className="row">
-        <span>{label}</span>
+        <span>{label}{note && <small className="rad">{note}</small>}</span>
         <span className="v">
           <input type="number" className="slider-number" aria-label={typeof label === "string" ? `${label} number` : undefined}
             min={min} max={max} step={step} value={typed ?? String(value)}
@@ -190,6 +192,22 @@ const ICONS: Record<string, ReactNode> = {
   trash: <path d="M5 6h10M8 6V4h4v2M6.5 6l.7 10h5.6l.7-10" />,
   undo: <path d="M7 5L3 9l4 4M3 9h9a5 5 0 010 10h-2" />,
   redo: <path d="M13 5l4 4-4 4M17 9H8a5 5 0 000 10h2" />,
+  box: <><path d="M10 3l6.5 3.5v7L10 17l-6.5-3.5v-7z" /><path d="M3.5 6.5L10 10l6.5-3.5M10 10v7" /></>,
+  cylinder: <><ellipse cx="10" cy="5.5" rx="5.5" ry="2.5" /><path d="M4.5 5.5v9c0 1.4 2.5 2.5 5.5 2.5s5.5-1.1 5.5-2.5v-9" /></>,
+  cone: <><path d="M10 3L4.5 14.5c0 1.4 2.5 2.5 5.5 2.5s5.5-1.1 5.5-2.5L10 3z" /></>,
+  sphere: <><circle cx="10" cy="10" r="6.5" /><ellipse cx="10" cy="10" rx="6.5" ry="2.6" /><ellipse cx="10" cy="10" rx="2.8" ry="6.5" /></>,
+  extrude: <path d="M10 3l2 4.3 4.7.6-3.4 3.2.8 4.7-4.1-2.2-4.1 2.2.8-4.7-3.4-3.2 4.7-.6z" />,
+  revolve: <><ellipse cx="10" cy="10" rx="6.8" ry="4.4" /><ellipse cx="10" cy="10" rx="2.8" ry="1.6" /></>,
+  move: <path d="M10 2.5v15M2.5 10h15M7.5 5L10 2.5 12.5 5M7.5 15L10 17.5 12.5 15M5 7.5L2.5 10 5 12.5M15 7.5L17.5 10 15 12.5" />,
+  rotate: <><path d="M15.5 10a5.5 5.5 0 11-1.6-3.9" /><path d="M15.5 3.5v3.2h-3.2" /></>,
+  eye: <><path d="M2.5 10s3-4.8 7.5-4.8 7.5 4.8 7.5 4.8-3 4.8-7.5 4.8S2.5 10 2.5 10z" /><circle cx="10" cy="10" r="2.2" /></>,
+  eyeOff: <><path d="M2.5 10s3-4.8 7.5-4.8c1.5 0 2.9.4 4.1 1.1M17.5 10s-3 4.8-7.5 4.8c-1.5 0-2.9-.4-4.1-1.1" /><path d="M3.5 3.5l13 13" /></>,
+  copy: <><rect x="7.5" y="7.5" width="9" height="9" rx="1.8" /><path d="M5.5 12.5H4.8A1.8 1.8 0 013 10.7V4.8A1.8 1.8 0 014.8 3h5.9a1.8 1.8 0 011.8 1.8v.7" /></>,
+  folder: <path d="M2.5 5.5A1.5 1.5 0 014 4h3.6l1.6 1.8H16a1.5 1.5 0 011.5 1.5v7.2A1.5 1.5 0 0116 16H4a1.5 1.5 0 01-1.5-1.5z" />,
+  group: <><rect x="2.5" y="2.5" width="15" height="15" rx="2" strokeDasharray="2.5 2" /><rect x="5.5" y="5.5" width="5" height="5" rx="1" /><rect x="9.5" y="9.5" width="5" height="5" rx="1" /></>,
+  ungroup: <><rect x="3" y="3" width="6" height="6" rx="1" /><rect x="11" y="11" width="6" height="6" rx="1" /><path d="M12 5h4v4M8 15H4v-4" /></>,
+  chevronRight: <path d="M8 5l5 5-5 5" />,
+  chevronDown: <path d="M5 8l5 5 5-5" />,
 };
 
 export function Icon({ name }: { name: keyof typeof ICONS }) {

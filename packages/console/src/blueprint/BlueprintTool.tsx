@@ -1,24 +1,27 @@
 // Blueprint: a 3D model cut into flat pieces, printed on labels, traced with a 3D pen.
 import { Fragment, useEffect, useRef, useState } from "react";
-import { LABELS as BLUEPRINT_LABELS, DEMO_MODELS, MODEL_TYPES, demoModel, loadModel, makeBlueprint } from "inkless/blueprint";
+import { LABELS as BLUEPRINT_LABELS, DEMO_MODELS, MODEL_TYPES, buildModel, demoModel, loadBuilder, loadModel, makeBlueprint } from "inkless/blueprint";
 import {
   DOTS_PER_MM,
-  type Blueprint, type BlueprintMethod, type BlueprintSettings, type Design, type LabelId, type Mesh, type Page, type PrinterId, type RenderedPage,
+  type Blueprint, type BlueprintMethod, type BlueprintSettings, type BuildDoc, type Design, type LabelId, type Mesh, type Page, type PrinterId, type RenderedPage,
 } from "inkless";
 import type { ConnectionState } from "../connection";
 import { errorText } from "../connections/store";
 import { useElementSize, useCompact, useRenderedDesign } from "../hooks";
 import { Bits, gridSize } from "../ui/Bits";
 import { Section, Seg, Slider } from "../ui/controls";
-import { DEFAULTS, readBlueprintFromUrl, readModelIdFromUrl, writeBlueprintToUrl } from "./urlState";
+import { DEFAULTS, readBlueprintFromUrl, readBuildFromUrl, readModelIdFromUrl, writeBlueprintToUrl } from "./urlState";
 import { ModelSearch, fetchModel, modelIndex, type GalleryModel, type ModelIndex } from "./ModelSearch";
 import { PrintBar } from "../ui/PrintBar";
 import { ModelView } from "./ModelView";
 
 const TILTS = [-1.5, 1, 2, -2, -1, 1.5];
 
-/** galleryId and credit are set for a model from the glyphcss/polycss list. */
-type Model = { name: string; mesh: Mesh; galleryId?: string; credit?: GalleryModel["credit"] };
+/** A custom model sent over from the Model tab. */
+export type IncomingModel = { name: string; mesh: Mesh; sizeMm: number[]; doc: BuildDoc; rev: number };
+
+/** galleryId and credit are set for a model from the glyphcss/polycss list; sizeMm + buildDoc for one from Model. */
+type Model = { name: string; mesh: Mesh; galleryId?: string; credit?: GalleryModel["credit"]; sizeMm?: number[]; buildDoc?: BuildDoc };
 type Demo = (typeof DEMO_MODELS)[number];
 
 const METHODS: { value: BlueprintMethod; label: string; about: string }[] = [
@@ -26,6 +29,7 @@ const METHODS: { value: BlueprintMethod; label: string; about: string }[] = [
   { value: "stacked", label: "Stacked", about: "Level layers, stacked with short pen posts between them." },
   { value: "radial", label: "Radial", about: "Fins standing around the centre, held by level rings they slot into." },
   { value: "unfold", label: "Unfold", about: "A simpler model unfolded into flat nets, like papercraft: fold them and weld edges with the same number." },
+  { value: "panels", label: "Panels", about: "Each surface of the model is a flat panel (thin walls print once, skipping edge strips and inner backs), welded edge to edge. Thick volumes add an inner slotted frame." },
 ];
 const LABEL_NAMES: Record<LabelId, string> = { roll: "Roll", "48x48": "48 x 48", "48x30": "48 x 30", hp6: "36 x 12" };
 const accept = MODEL_TYPES.map((t) => `.${t}`).join(",");
@@ -34,14 +38,16 @@ const accept = MODEL_TYPES.map((t) => `.${t}`).join(",");
 export const pagePart = (page: Page, ids: string[]) => ids.find((id) => page.id === id || page.id.startsWith(`${id}-`)) ?? null;
 
 export function BlueprintTool({
-  printer, state, onPrint, leftoverFor, onSave, onEdit,
+  printer, state, incoming = null, onPrint, leftoverFor, onSave, onEdit, onOpenModel,
 }: {
   printer: PrinterId;
   state: ConnectionState;
+  incoming?: IncomingModel | null;
   onPrint: (design: Design, pages?: string) => void;
   leftoverFor?: (design: Design) => string | undefined;
   onSave: (design: Design) => void;
   onEdit: (design: Design) => void;
+  onOpenModel?: (doc?: BuildDoc) => void;
 }) {
   const [model, setModel] = useState<Model | null>(null);
   // Settings live in the address (?b=...), so a reload or a shared link keeps them.
@@ -54,6 +60,7 @@ export function BlueprintTool({
   const fileInput = useRef<HTMLInputElement>(null);
   const sheetsRef = useRef<HTMLDivElement>(null);
   const sheets = useElementSize(sheetsRef);
+  const lastRev = useRef<number | null>(null);
   const { result: pages } = useRenderedDesign(blueprint?.design ?? null);
   const set = (patch: Partial<BlueprintSettings>) => setSettings((s) => ({ ...s, ...patch }));
 
@@ -80,7 +87,30 @@ export function BlueprintTool({
     }
   }
 
+  // Load an incoming custom build whenever Send to Blueprint fires from the Model tab.
   useEffect(() => {
+    if (!incoming || incoming.rev === lastRev.current) return;
+    lastRev.current = incoming.rev;
+    setModel({ name: incoming.name, mesh: incoming.mesh, sizeMm: incoming.sizeMm, buildDoc: incoming.doc });
+    setSelected(null);
+    setSettings((s) => ({ ...s, method: "panels" }));
+    setError(null);
+  }, [incoming]);
+
+  useEffect(() => {
+    if (incoming) return;
+    // Support legacy ?k= links on /blueprint/ by building the shapes directly into Blueprint.
+    const urlBuild = readBuildFromUrl();
+    if (urlBuild?.shapes?.length) {
+      let alive = true;
+      loadBuilder().then((engine) => {
+        if (!alive) return;
+        const mesh = buildModel(engine, urlBuild);
+        setModel({ name: "your model", mesh, sizeMm: mesh.sizeMm, buildDoc: urlBuild });
+        setSettings((s) => ({ ...s, method: "panels" }));
+      }).catch((e) => alive && setError(errorText(e)));
+      return () => { alive = false; };
+    }
     loadDemo((DEMO_MODELS as readonly string[]).includes(startDemo) ? (startDemo as Demo) : "duck");
     const listed = readModelIdFromUrl();
     if (listed) modelIndex().then((list) => { const entry = list.models.find((m) => m.id === listed); if (entry) loadGallery(entry, list); });
@@ -89,7 +119,7 @@ export function BlueprintTool({
   // A loaded file cannot go in the address; demos, listed models and every setting do.
   useEffect(() => {
     const demo = model && (DEMO_MODELS as readonly string[]).includes(model.name) ? model.name : DEFAULTS.demo;
-    if (model) writeBlueprintToUrl({ ...settings, demo }, model.galleryId ?? null);
+    if (model) writeBlueprintToUrl({ ...settings, demo }, model.galleryId ?? null, model.buildDoc ?? null);
   }, [settings, model]);
 
   // Cutting can take a moment on big models: wait for the settings to settle.
@@ -97,12 +127,14 @@ export function BlueprintTool({
     if (!model) return;
     const timer = setTimeout(() => {
       try {
-        setBlueprint(makeBlueprint(model.mesh, { ...settings, label }));
+        // A custom built model is cut at its real size.
+        const real = model.sizeMm && { sizeMm: Math.max(...model.sizeMm), sizeBy: "largest" as const };
+        setBlueprint(makeBlueprint(model.mesh, { ...settings, label, ...real }));
         setError(null);
       } catch (e) {
         setError(errorText(e));
       }
-    }, 120);
+    }, 100);
     return () => clearTimeout(timer);
   }, [model, settings, label]);
 
@@ -131,20 +163,46 @@ export function BlueprintTool({
   const dims = blueprint?.sizeMm.map((v) => Math.round(v)).join(" x ");
   const about = METHODS.find((m) => m.value === settings.method)?.about;
 
+  // How to put it together: a button that opens the steps, never a panel of its own.
+  const buildable = !!blueprint && blueprint.assembly.length > 0;
+  const helpButton = buildable && (
+    <button type="button" className={`chip help-btn${building ? " on" : ""}`} aria-expanded={building} onClick={() => setBuilding(!building)}>How to build it</button>
+  );
+  const buildSteps = buildable && building && (
+    <div className="build-steps" role="dialog" aria-label="How to build it">
+      <div className="build-head">
+        <h4>How to build it</h4>
+        <button type="button" className="btn small" onClick={() => setBuilding(false)}>Close</button>
+      </div>
+      <ol className="steps">
+        {blueprint!.assembly.map((step) => (
+          <li key={step.step} className="step">
+            <b>{step.step}</b>
+            <span>{withPartCodes(step.text, ids, setSelected)}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+
   const modelView = (
     <div className="view3d">
       <ModelView mesh={blueprint?.mesh ?? null} parts={parts} selected={selected} frame={`${model?.name}:${dims}`} />
-      <div className="hud">
-        <span className="chip dark">{model?.name ?? "no model"}</span>
-        {dims && <span className="chip">{dims} mm</span>}
-        <span className="chip">{parts.length} {settings.method === "unfold" ? "nets" : "pieces"}</span>
-        <span className="chip">{labels} labels</span>
+      <div className="vp-head">
+        <div className="hud">
+          <span className="chip dark">{model?.name ?? "no model"}</span>
+          {dims && <span className="chip">{dims} mm</span>}
+          <span className="chip">{parts.length} {settings.method === "unfold" ? "nets" : "pieces"}</span>
+          <span className="chip hud-labels">{labels} labels</span>
+        </div>
+        {!compact && <div className="vp-top">{helpButton}</div>}
       </div>
       <div className="legend">
         <span className="chip">drag to orbit, scroll to zoom</span>
         {selected && <span className="chip on">{selected} selected</span>}
         <span className="chip">pen line {settings.penMm} mm</span>
       </div>
+      {!compact && buildSteps}
     </div>
   );
   const labelSheets = (
@@ -174,7 +232,7 @@ export function BlueprintTool({
     </div>
   );
   const modelSection = (
-    <Section title="Model" info="Search the built-in models and the ones glyphcss.com and polycss.com share, or open your own: STL, OBJ, GLB, glTF or VOX, with Z or Y up.">
+    <Section title="Model" info="Search the built-in models and the ones glyphcss.com and polycss.com share, open your own STL, OBJ, GLB, glTF or VOX file, or build one in the Model tab.">
       <ModelSearch current={model ? model.name[0].toUpperCase() + model.name.slice(1) : "Search models"} demos={DEMO_MODELS} busy={fetching}
         onDemo={(name) => { loadDemo(name as Demo); setSelected(null); }} onGallery={loadGallery} onOpenFile={() => fileInput.current?.click()} />
       {model?.credit && (
@@ -184,9 +242,18 @@ export function BlueprintTool({
         </p>
       )}
       <input ref={fileInput} type="file" accept={accept} hidden aria-label="3D model file" onChange={(event) => { onFile(event.target.files?.[0]); event.target.value = ""; }} />
+      {onOpenModel && (
+        <button type="button" className="btn wide" onClick={() => onOpenModel(model?.buildDoc)}>
+          {model?.buildDoc ? "Edit in Model" : "Build in Model"}
+        </button>
+      )}
     </Section>
   );
-  const sizeSection = (
+  const sizeSection = model?.sizeMm ? (
+    <Section title="Real size">
+      <p className="hint">Your model sets the size{dims ? `: ${dims} mm (width x depth x height)` : ""}.</p>
+    </Section>
+  ) : (
     <Section title="Real size">
       <Seg label="Size sets" value={settings.sizeBy ?? "largest"} onChange={(sizeBy) => set({ sizeBy })}
         options={[{ value: "largest", label: "Largest side" }, { value: "height", label: "Height" }]} />
@@ -206,9 +273,9 @@ export function BlueprintTool({
   );
   const cutSection = (
     <Section title="Cut into" info={about}>
-      <Seg label="Cut into" columns={4} value={settings.method} onChange={(method) => { set({ method }); setSelected(null); }}
+      <Seg label="Cut into" columns={3} value={settings.method} onChange={(method) => { set({ method }); setSelected(null); }}
         options={METHODS.map(({ value, label: name }) => ({ value, label: name }))} />
-      {settings.method === "slotted" && (
+      {(settings.method === "slotted" || settings.method === "panels") && (
         <div className="grid2">
           <Slider label="Across" value={settings.slicesX ?? 2} min={1} max={8} onChange={(slicesX) => set({ slicesX })} />
           <Slider label="Deep" value={settings.slicesY ?? 2} min={1} max={8} onChange={(slicesY) => set({ slicesY })} />
@@ -237,27 +304,6 @@ export function BlueprintTool({
       <Slider label="Pen line" value={settings.penMm} min={0.4} max={3} step={0.1} onChange={(penMm) => set({ penMm: Math.round(penMm * 10) / 10 })} unit="mm" />
       {settings.fill === "ribs" && <Slider label="Rib spacing" value={settings.ribSpacingMm ?? 8} min={2} max={30} onChange={(ribSpacingMm) => set({ ribSpacingMm })} unit="mm" />}
     </Section>
-  );
-  // How to put it together: a button that opens the steps, never a panel of its own.
-  const buildable = !!blueprint && blueprint.assembly.length > 0;
-  const helpButton = buildable && (
-    <button type="button" className={`chip help-btn${building ? " on" : ""}`} aria-expanded={building} onClick={() => setBuilding(!building)}>How to build it</button>
-  );
-  const buildSteps = buildable && building && (
-    <div className="build-steps" role="dialog" aria-label="How to build it">
-      <div className="build-head">
-        <h4>How to build it</h4>
-        <button type="button" className="btn small" onClick={() => setBuilding(false)}>Close</button>
-      </div>
-      <ol className="steps">
-        {blueprint!.assembly.map((step) => (
-          <li key={step.step} className="step">
-            <b>{step.step}</b>
-            <span>{withPartCodes(step.text, ids, setSelected)}</span>
-          </li>
-        ))}
-      </ol>
-    </div>
   );
   const printBar = design && (
     <PrintBar state={state} printLabel={`Print ${labels} label${labels === 1 ? "" : "s"}`} design={design} leftover={leftoverFor?.(design)} onPrint={(pages) => onPrint(design, pages)} onSave={() => onSave(design)}>
@@ -307,8 +353,6 @@ export function BlueprintTool({
         </div>
         {printBar}
       </aside>
-      {helpButton}
-      {buildSteps}
     </div>
   );
 }

@@ -7,8 +7,8 @@ import { dirname, extname, join, resolve } from "node:path";
 import { printers, getPrinter } from "../core/printers/index.js";
 import { formatPageList, parsePageList } from "../core/pages.js";
 import { runSession } from "../core/session.js";
-import { DEMO_MODELS, LABELS, MODEL_TYPES, demoModel, loadModel, makeBlueprint } from "../core/blueprint/index.js";
-import { previewPng } from "./artwork.js";
+import { DEMO_MODELS, LABELS, MODEL_TYPES, buildModel, demoModel, encodeBuild, loadBuilder, loadModel, makeBlueprint, normalizeBuild } from "../core/blueprint/index.js";
+import { previewPng, readStdin } from "./artwork.js";
 import { designFor, printPages, readDesignFile, renderPages } from "./design.js";
 import { openTransport, pairedDevices } from "./transports/index.js";
 import { canPick, picker } from "./picker.js";
@@ -26,7 +26,8 @@ const USAGE = `inkless: print stickers and labels on Bluetooth thermal printers
   inkless preview <design.json|image|text|->  save the exact black-and-white result as PNG
   inkless check                               is the printer there? prints nothing
   inkless printers                            supported printers, and which are paired
-  inkless blueprint <model>                   cut a 3D model (stl, obj, glb, gltf, vox) into flat pieces for a 3D pen
+  inkless blueprint <model>                   cut a 3D model (stl, obj, glb, gltf, vox, or shapes .json) into flat pieces for a 3D pen
+  inkless model <shapes.json|->               validate a 3D shapes model and print a /model/ editor link
   inkless console [design.json|image|text]    open the console: design with an agent, approve, print
   inkless formats                             ready-made label formats to fill in (and the ones you saved)
   inkless skill install                       teach your coding agent to use inkless
@@ -56,9 +57,17 @@ Connection (print, check, console):
   --ble                    use Bluetooth Low Energy (macOS) instead of Classic SPP
 
 Blueprint:
-  --method slotted|stacked|radial|unfold
+  --method slotted|stacked|radial|unfold|panels
                              interlocking cross sections, level layers, fins held by rings,
-                             or folded nets with numbered edges (default slotted)
+                             folded nets with numbered edges, or the model's faces as panels
+                             on an inner frame (default slotted; panels for shapes)
+  A shapes .json builds the model from shapes, added, cut out or kept in order (mm):
+    {"shapes":[{"kind":"box","size":[60,40,30]},{"kind":"cylinder","d":16,"h":40,"op":"cut","at":[0,0,-5]}]}
+    kinds: box, cylinder (top: 0 for a cone), sphere, extrude (a profile: rect, circle,
+    polygon, star or points; from, twist, scale), revolve (profile, r, angle), group (shapes,
+    name); every shape takes op add|cut|keep, at [x,y,z], turn [x,y,z] degrees, mirror
+    ["x","y","z"] and hidden.
+    It keeps its real size unless --size or --height is given.
   --fill outline|solid|ribs  how each piece is drawn for the pen (default outline)
   --size <mm>                real size of the finished object's largest side (default 120)
   --height <mm>              or its real height instead
@@ -69,6 +78,15 @@ Blueprint:
   --out <design.json>        where to save the labels (default blueprint.json)
   --preview <dir>            also save a PNG of every label there
   --console                  open the result in the console
+
+Model:
+  inkless model <shapes.json|->   validate shapes, print size, label estimate and a /model/ link
+  --site <url>               website base URL (overrides INKLESS_SITE and https://inkless.sh)
+  --open                     open the model link in your browser
+  --out <file.json>          save the normalized shapes JSON
+  --printer pm290|hp6        printer for the panels label estimate
+  --label roll|48x48|48x30|hp6
+                             label size for the panels label estimate
 
 Console:
   inkless console                   start the console in the foreground and open the browser
@@ -125,6 +143,8 @@ const OPTIONS = /** @type {const} */ ({
   console: { type: "boolean", default: false },
   port: { type: "string" },
   "no-open": { type: "boolean", default: false },
+  open: { type: "boolean", default: false },
+  site: { type: "string" },
   until: { type: "string" },
   timeout: { type: "string" },
   since: { type: "string" },
@@ -149,6 +169,7 @@ const COMMANDS = {
   check: { accepts: ["printer", ...CONNECT], args: [0, 0] },
   printers: { accepts: [], args: [0, 0] },
   blueprint: { accepts: ["method", "fill", "size", "height", "label", "demo", "out", "preview", "console", "printer", "port", "no-open"], args: [0, 1] },
+  model: { accepts: ["site", "open", "out", "printer", "label"], args: [1, 1] },
   console: { accepts: ["port", "no-open", "printer", ...CONNECT], args: [0, 1] },
   "console show": { accepts: ["port", "no-open", "printer", "as", ...CONNECT, ...FORMAT], args: [0, 1] },
   "console say": { accepts: ["as"], args: [1, 1] },
@@ -181,7 +202,8 @@ function parse(argv) {
   if (stray) fail(`${command} does not take --${stray}`);
   const [min, max] = spec.args;
   if (rest.length < min || rest.length > max) {
-    fail(max === 0 ? `${command} takes no arguments` : `${command} needs ${min === max ? "one" : "at most one"} ${/^(console|formats)/.test(command) ? "argument" : "image, design, text or '-'"}`);
+    const what = command === "model" ? "shapes .json file or '-'" : /^(console|formats)/.test(command) ? "argument" : "image, design, text or '-'";
+    fail(max === 0 ? `${command} takes no arguments` : `${command} needs ${min === max ? "one" : "at most one"} ${what}`);
   }
   return { command, input: rest[0], values };
 }
@@ -412,18 +434,21 @@ async function showDesign(design, values, log) {
 }
 
 async function runBlueprint(input, values, log) {
-  if (!input && !values.demo) fail(`blueprint needs a model file (${MODEL_TYPES.join(", ")}) or --demo ${DEMO_MODELS.join("|")}`);
+  if (!input && !values.demo) fail(`blueprint needs a model file (${MODEL_TYPES.join(", ")}, or shapes .json) or --demo ${DEMO_MODELS.join("|")}`);
   if (values.demo && !DEMO_MODELS.includes(values.demo)) fail(`--demo is ${DEMO_MODELS.join(", ")}`);
-  const mesh = values.demo ? demoModel(values.demo) : loadModel(input, new Uint8Array(await readFile(input)));
-  const method = values.method ?? "slotted";
+  const shapes = !values.demo && /\.json$/i.test(input);
+  const mesh = values.demo ? demoModel(values.demo)
+    : shapes ? buildModel(await loadBuilder(), JSON.parse(await readFile(input, "utf8")))
+    : loadModel(input, new Uint8Array(await readFile(input)));
+  const method = values.method ?? (shapes ? "panels" : "slotted");
   const fill = values.fill ?? "outline";
-  if (!["slotted", "stacked", "radial", "unfold"].includes(method)) fail("--method is slotted, stacked, radial or unfold");
+  if (!["slotted", "stacked", "radial", "unfold", "panels"].includes(method)) fail("--method is slotted, stacked, radial, unfold or panels");
   if (!["outline", "solid", "ribs"].includes(fill)) fail("--fill is outline, solid or ribs");
   if (values.size && values.height) fail("use --size or --height, not both");
   const label = values.label ?? (values.printer === "hp6" ? "hp6" : "roll");
   if (!LABELS[label]) fail(`--label is ${Object.keys(LABELS).join(", ")}`);
   if (values.printer && values.printer !== LABELS[label].printer) fail(`--label ${label} is for the ${LABELS[label].printer} printer`);
-  const sizeMm = intOption(values.size ?? values.height, values.size ? "size" : "height", 10, 2000) ?? 120;
+  const sizeMm = intOption(values.size ?? values.height, values.size ? "size" : "height", 10, 2000) ?? (mesh.sizeMm ? Math.max(...mesh.sizeMm) : 120);
   const blueprint = makeBlueprint(mesh, { method, fill, sizeMm, sizeBy: values.height ? "height" : "largest", penMm: 1.2, label });
   const out = await save(values.out ?? "blueprint.json", JSON.stringify(blueprint.design, null, 2));
   const [w, d, h] = blueprint.sizeMm.map(Math.round);
@@ -434,6 +459,48 @@ async function runBlueprint(input, values, log) {
     await savePreviews(pages, join(values.preview, "label.png"), log);
   }
   if (values.console) await showDesign(blueprint.design, values, log);
+}
+
+const countShapes = (shapes) => shapes.reduce((n, s) => n + (s.kind === "group" ? countShapes(s.shapes) : 1), 0);
+const countGroups = (shapes) => shapes.reduce((n, s) => n + (s.kind === "group" ? 1 + countGroups(s.shapes) : 0), 0);
+
+async function runModel(input, values, log) {
+  const source = input === "-" ? "stdin" : input;
+  const raw = input === "-" ? (await readStdin()).toString("utf8") : await readFile(input, "utf8");
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (error) {
+    fail(`${source} is not valid JSON: ${error.message}`);
+  }
+  if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.shapes)) fail(`${source} needs a "shapes" array`);
+  if (values.printer && !["pm290", "hp6"].includes(values.printer)) fail("--printer is pm290 or hp6");
+  const label = values.label ?? (values.printer === "hp6" ? "hp6" : "roll");
+  if (!LABELS[label]) fail(`--label is ${Object.keys(LABELS).join(", ")}`);
+  if (values.printer && values.printer !== LABELS[label].printer) fail(`--label ${label} is for the ${LABELS[label].printer} printer`);
+
+  const doc = normalizeBuild(parsed);
+  const mesh = buildModel(await loadBuilder(), doc);
+  const sizeMm = Math.max(...mesh.sizeMm);
+  let labelCount = null;
+  try {
+    labelCount = makeBlueprint(mesh, { method: "panels", fill: "outline", sizeMm, sizeBy: "largest", penMm: 1.2, label }).design.pages.length;
+  } catch {
+    labelCount = null;
+  }
+
+  const [w, d, h] = mesh.sizeMm.map(Math.round);
+  const shapes = countShapes(doc.shapes);
+  const groups = countGroups(doc.shapes);
+  const groupText = groups ? ` (${groups} ${groups === 1 ? "group" : "groups"})` : "";
+  const estimate = labelCount !== null ? `, ~${labelCount} ${labelCount === 1 ? "label" : "labels"} (${label})` : "";
+  log(`${w} x ${d} x ${h} mm: ${shapes} ${shapes === 1 ? "shape" : "shapes"}${groupText}${estimate}`);
+
+  if (values.out) log(`saved to ${await save(values.out, JSON.stringify(doc, null, 2) + "\n")}`);
+  const site = (values.site || process.env.INKLESS_SITE || SITE_URL).replace(/\/$/, "");
+  const url = `${site}/model/?k=${encodeBuild(doc)}`;
+  log(url);
+  if (values.open) openBrowser(url);
 }
 
 /** `inkless console` in the foreground: serve until stopped. */
@@ -546,6 +613,7 @@ export async function main(argv, { log = console.log } = {}) {
   }
   if (command === "print" || command === "preview") return printOrPreview(command, input, values, log);
   if (command === "blueprint") return runBlueprint(input, values, log);
+  if (command === "model") return runModel(input, values, log);
   if (command === "console") return runConsole(input, values, log);
   if (command.startsWith("formats")) return formatsCommand(command, input, values, log);
   if (command.startsWith("skill")) return manageSkill(/** @type {"install" | "uninstall"} */ (command.split(" ")[1]), { agent: values.agent, dest: values.dest, log });

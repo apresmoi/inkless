@@ -251,6 +251,45 @@ model on small labels needs more labels; check the count in the output. Fill is
 `console show` and print work on it. Demos: duck, rocket, chair, dino, vase.
 Models are `.stl`, `.obj`, `.glb`, `.gltf` (data inside the file) or `.vox`.
 
+To make a model from scratch, write a shapes `.json` (mm, degrees) and pass it
+as the model; it keeps its real size and defaults to `--method panels` (each
+face a flat panel, welded over an inner slotted frame):
+
+```json
+{"shapes":[{"kind":"box","size":[60,40,30]},
+  {"kind":"cylinder","d":16,"h":40,"op":"cut","at":[0,0,-5]},
+  {"kind":"extrude","profile":{"shape":"star","points":5,"d":40,"inner":0.5},"h":10,"at":[0,0,30]}]}
+```
+
+Kinds: `box` (size), `cylinder` (d, h, top: 0 for a cone), `sphere` (d),
+`extrude` (profile, h, from: base|center, twist, scale), `revolve` (profile, r,
+angle), `group` (shapes, name, op, at, turn, mirror, hidden). Profiles: rect
+(size), circle (d), polygon (sides, d), star (points, d, inner), points
+([[x,y],...]). Each shape: op add|cut|keep (in list order), at [x,y,z], turn
+[x,y,z], mirror ["x","y","z"], hidden (true to skip). Shapes stand on z = 0
+centred on `at`. Inside a `group`, cuts only affect that group's children, and
+`at`, `turn` and `mirror` move or mirror the whole group together.
+
+### Code-first CAD workflow (editable `/model/` link)
+
+When the user wants a custom 3D model they can tweak before printing:
+
+1. Write a grouped `shapes.json` (use `kind: "group"` with a clear `name` for
+   each logical sub-part or scoped cut, e.g. body, lid, handle, cutouts).
+2. Validate it and get a live editor link:
+   `npx inkless model shapes.json`
+   (or pipe JSON via `npx inkless model -`; optional `--open`, `--out normalized.json`,
+   `--site <url>`, `--printer pm290|hp6`, `--label roll|48x48|48x30|hp6`).
+   This builds the solid to catch broken or empty shapes, prints real mm dimensions
+   and estimated panels label count, and prints a clickable `https://inkless.sh/model/?k=...` link.
+3. Without a terminal, build the link directly:
+   `https://inkless.sh/model/?k=<the shapes JSON, URL-encoded>`.
+4. Hand the link to the user so they can visually fine-tune groups, cuts and
+   sizes with 3D handles, then click **Send to Blueprint** when ready.
+
+To skip the 3D editor and open Blueprint directly on a phone or browser:
+`https://inkless.sh/blueprint/?b=mp&k=<the JSON, URL-encoded>`.
+
 ## When it fails
 
 - "no paired Bluetooth device matches": pair the printer in system settings, or pass `--address`.

@@ -20,10 +20,10 @@ function loose(parts, steps) {
   if (ids.length) steps.push({ text: `${list(ids)} ${ids.length > 1 ? "cross" : "crosses"} no other piece: hold ${ids.length > 1 ? "them" : "it"} in place using the 3D view and weld with the pen.`, parts: ids });
 }
 
-/** @param {Input} input @returns {MethodResult} */
-export function slotted({ solids, lo, hi, s }) {
-  const xs = family(solids, planes(lo[0], hi[0], s.slicesX).map((x) => axisFrame("x", x)), "A", (i) => `front-back section ${i + 1}`, s.penMm);
-  const ys = family(solids, planes(lo[1], hi[1], s.slicesY).map((y) => axisFrame("y", y)), "B", (i) => `left-right section ${i + 1}`, s.penMm);
+/** @param {Input & { inset?: number, minWidth?: number }} input  inset: shrink the pieces by this much, to sit inside panels @returns {MethodResult} */
+export function slotted({ solids, lo, hi, s, inset = 0, minWidth = s.penMm }) {
+  const xs = family(solids, planes(lo[0], hi[0], s.slicesX).map((x) => axisFrame("x", x)), "A", (i) => `front-back section ${i + 1}`, minWidth, undefined, inset);
+  const ys = family(solids, planes(lo[1], hi[1], s.slicesY).map((y) => axisFrame("y", y)), "B", (i) => `left-right section ${i + 1}`, minWidth, undefined, inset);
   const joints = [];
   // An X piece and a Y piece meet on a vertical line: X is slotted from the top, Y from the bottom.
   for (const x of xs) for (const y of ys) {

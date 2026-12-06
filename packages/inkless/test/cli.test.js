@@ -1,16 +1,29 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
 import { readFile, mkdtemp, writeFile, copyFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { decodeBuild } from "../src/core/blueprint/index.js";
 
 const run = promisify(execFile);
 const bin = fileURLToPath(new URL("../bin/inkless.js", import.meta.url));
 const card = fileURLToPath(new URL("../../../test/fixtures/labelnize/card.png", import.meta.url));
 const cli = (...args) => run(process.execPath, [bin, ...args]);
+const cliWithStdin = (stdinText, ...args) => new Promise((resolve, reject) => {
+  const child = spawn(process.execPath, [bin, ...args], { stdio: ["pipe", "pipe", "pipe"] });
+  let stdout = "", stderr = "";
+  child.stdout.on("data", (d) => (stdout += d));
+  child.stderr.on("data", (d) => (stderr += d));
+  child.on("error", reject);
+  child.on("close", (code) => {
+    if (code === 0) resolve({ stdout, stderr });
+    else reject(Object.assign(new Error(stderr || `exit ${code}`), { code, stdout, stderr }));
+  });
+  child.stdin.end(stdinText);
+});
 
 test("preview writes the exact 1-bit PNG without a printer", async () => {
   const out = join(await mkdtemp(join(tmpdir(), "inkless-")), "p.png");
@@ -114,6 +127,16 @@ test("the blueprint command needs a model and turns a demo into a design", async
   assert.equal(JSON.parse(await readFile(out, "utf8")).version, 1);
 });
 
+test("the blueprint command builds a shapes file at its real size and cuts it into panels", async () => {
+  const dir = await workDir();
+  const shapes = join(dir, "shapes.json"), out = join(dir, "box.json");
+  await writeFile(shapes, JSON.stringify({ shapes: [{ kind: "box", size: [60, 40, 30] }, { kind: "cylinder", d: 16, h: 40, op: "cut", at: [0, 0, -5] }] }));
+  const { stdout } = await cli("blueprint", shapes, "--out", out);
+  assert.match(stdout, /^60 x 40 x 30 mm: \d+ pieces/);
+  assert.match(stdout, /Build the inner frame from A1/);
+  assert.equal(JSON.parse(await readFile(out, "utf8")).version, 1);
+});
+
 test("skill install copies the skill and uninstall removes it", async () => {
   const dir = await workDir();
   await cli("skill", "install", "--dest", join(dir, "skills"));
@@ -122,9 +145,79 @@ test("skill install copies the skill and uninstall removes it", async () => {
   await assert.rejects(readFile(join(dir, "skills", "inkless", "SKILL.md")));
 });
 
+test("the model command validates grouped shapes, estimates labels and prints a /model/?k= link", async () => {
+  const dir = await workDir();
+  const grouped = {
+    shapes: [
+      {
+        kind: "group",
+        name: "Body",
+        shapes: [
+          { kind: "box", size: [60, 40, 30] },
+          { kind: "cylinder", d: 16, h: 40, op: "cut", at: [0, 0, -5] },
+        ],
+      },
+      { kind: "box", size: [10, 10, 10], at: [0, 0, 30], hidden: true },
+    ],
+  };
+  const shapesPath = join(dir, "grouped.json");
+  await writeFile(shapesPath, JSON.stringify(grouped));
+
+  const { stdout } = await cli("model", shapesPath, "--site", "https://example.test/");
+  assert.match(stdout, /^60 x 40 x 30 mm: 3 shapes \(1 group\), ~\d+ labels \(roll\)/);
+  const urlLine = stdout.trim().split("\n").at(-1);
+  assert.ok(urlLine.startsWith("https://example.test/model/?k=1."), urlLine);
+  const parsed = decodeBuild(urlLine.slice("https://example.test/model/?k=".length));
+  assert.ok(parsed);
+  assert.equal(parsed.shapes.length, 2);
+  assert.equal(parsed.shapes[0].kind, "group");
+  assert.equal(parsed.shapes[0].name, "Body");
+  assert.equal(parsed.shapes[0].shapes.length, 2);
+  assert.equal(parsed.shapes[1].hidden, true);
+
+  const envRes = await run(process.execPath, [bin, "model", shapesPath, "--printer", "hp6"], {
+    env: { ...process.env, INKLESS_SITE: "https://env.example" },
+  });
+  assert.match(envRes.stdout, /labels \(hp6\)/);
+  assert.ok(envRes.stdout.includes("https://env.example/model/?k="));
+});
+
+test("the model command reads stdin with '-' and writes normalized JSON with --out", async () => {
+  const dir = await workDir();
+  const out = join(dir, "norm.json");
+  const input = JSON.stringify({
+    shapes: [
+      { kind: "group", name: "Part", shapes: [{ kind: "box", size: [40, 20, 15] }] },
+      { kind: "unknown" },
+    ],
+  });
+  const { stdout } = await cliWithStdin(input, "model", "-", "--out", out);
+  assert.match(stdout, /^40 x 20 x 15 mm: 1 shape \(1 group\), ~\d+ labels \(roll\)/);
+  assert.match(stdout, /saved to /);
+  const saved = JSON.parse(await readFile(out, "utf8"));
+  assert.equal(saved.shapes.length, 1);
+  assert.equal(saved.shapes[0].kind, "group");
+  assert.deepEqual(saved.shapes[0].shapes[0].size, [40, 20, 15]);
+});
+
+test("the model command exits non-zero on invalid or empty models", async () => {
+  const dir = await workDir();
+  const emptyPath = join(dir, "empty.json");
+  const cutAllPath = join(dir, "cutall.json");
+  const badJsonPath = join(dir, "bad.json");
+  await writeFile(emptyPath, JSON.stringify({ shapes: [] }));
+  await writeFile(cutAllPath, JSON.stringify({ shapes: [{ kind: "box", size: [10, 10, 10] }, { kind: "box", size: [20, 20, 20], op: "cut", at: [0, 0, -2] }] }));
+  await writeFile(badJsonPath, "{not valid json");
+
+  await assert.rejects(cli("model", emptyPath), (e) => e.code === 1 && /add a shape first/.test(e.stderr));
+  await assert.rejects(cli("model", cutAllPath), (e) => e.code === 1 && /nothing is left/.test(e.stderr));
+  await assert.rejects(cli("model", badJsonPath), (e) => e.code === 1 && /not valid JSON/.test(e.stderr));
+  await assert.rejects(cliWithStdin("{}", "model", "-"), (e) => e.code === 1 && /needs a "shapes" array/.test(e.stderr));
+});
+
 test("help lists every command", async () => {
   const { stdout } = await cli("help");
-  for (const word of ["console show", "console say", "console wait", "console get", "console stop", "blueprint", "skill install"]) assert.ok(stdout.includes(word), word);
+  for (const word of ["console show", "console say", "console wait", "console get", "console stop", "blueprint", "model", "skill install"]) assert.ok(stdout.includes(word), word);
   assert.ok(!stdout.includes("\u2014"));
 });
 

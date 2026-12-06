@@ -91,7 +91,7 @@ for (const path of files.filter((entry) => extname(entry) === ".css")) {
   }
 }
 
-for (const required of ["index.html", "label/index.html", "image/index.html", "blueprint/index.html", "formats/index.html", "tools/formats/index.html", "introduction/index.html", "favicon.svg", "og.png"]) {
+for (const required of ["index.html", "label/index.html", "image/index.html", "model/index.html", "blueprint/index.html", "formats/index.html", "tools/formats/index.html", "introduction/index.html", "favicon.svg", "og.png"]) {
   if (!existsSync(join(root, required))) failures.push(`missing required artifact: ${required}`);
 }
 

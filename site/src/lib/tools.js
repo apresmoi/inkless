@@ -1,4 +1,4 @@
-// The console's three tools, each with its own page at /<id>/.
+// The console's four tools, each with its own page at /<id>/.
 export const tools = {
   label: {
     name: "Label designer",
@@ -7,6 +7,10 @@ export const tools = {
   image: {
     name: "Image studio",
     description: "Turn a photo into printer dots with dither, threshold, edges, outline or halftone, and see it at the label's real size.",
+  },
+  model: {
+    name: "3D modeler",
+    description: "Compose 3D models from shapes and grouped layers with live cuts and drag handles, then send them straight to Blueprint.",
   },
   blueprint: {
     name: "Blueprint",

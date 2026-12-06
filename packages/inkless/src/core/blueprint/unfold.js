@@ -43,7 +43,28 @@ function autoFaces({ verts, faces }, labelMm2) {
 export function unfold({ solids, s }) {
   const [areaW, areaH0] = labelArea(s.label), areaH = s.label === "roll" ? ROLL_NET_MM : areaH0;
   const surface = remesh(solids, GRID_CELLS);
-  const { verts, faces } = simplify(surface, s.faces || autoFaces(surface, areaW * areaH));
+  return nets(simplify(surface, s.faces || autoFaces(surface, areaW * areaH)), { areaW, areaH });
+}
+
+/**
+ * @typedef {object} NetOptions
+ * @property {number} areaW  a net stays within this box (turned to fit), or Infinity: big nets are tiled across labels
+ * @property {number} areaH
+ * @property {(n1: number[], n2: number[]) => boolean} [foldable]  may the net grow across the edge between faces with these normals
+ * @property {"net" | "panel"} [kind]  nets fold along drawn lines, each cut edge numbered; panels are flat faces
+ *   (curved strips bend) and every seam between two panels gets one number
+ * @property {(groups: { index: number, members: number[], polygons: Point[][], curved: boolean }[], mesh: { verts: number[][], faces: number[][], normal: number[][] }) => Set<number>} [keep]
+ *   optional subset of unfolded groups to emit (e.g. dropping thin edge strips and paired back faces)
+ * @property {boolean} [framed]  whether panels wrap an inner slotted frame (default true)
+ */
+
+/**
+ * Lay a closed surface flat in pieces, growing each across its longest edges
+ * while it stays free of overlaps and fits. @param {import("./remesh.js").Indexed} mesh @param {NetOptions} o
+ * @returns {MethodResult}
+ */
+export function nets({ verts, faces }, { areaW, areaH, foldable = () => true, kind = "net", keep, framed = true }) {
+  const panel = kind === "panel", letter = panel ? "P" : "N";
   const F = faces.length, normal = faces.map((f) => cross(sub(verts[f[1]], verts[f[0]]), sub(verts[f[2]], verts[f[0]])));
   const edgeKey = (a, b) => (a < b ? `${a},${b}` : `${b},${a}`);
   /** @type {Map<string, { f: number, e: number }[]>} the faces on each edge; edge e of face f runs from f[e] to f[e + 1] */
@@ -56,12 +77,13 @@ export function unfold({ solids, s }) {
 
   // Grow nets. flat[f] is face f laid flat, its corners in the face's own order.
   const net = new Int32Array(F).fill(-1), flat = /** @type {Point[][]} */ ([]), joined = new Set();
-  const nets = /** @type {number[][]} */ ([]);
+  const groups = /** @type {number[][]} */ ([]);
   const order = [...faces.keys()].sort((a, b) => len(normal[b]) - len(normal[a]));
+  const bounded = Number.isFinite(areaW) && Number.isFinite(areaH);
   for (const seed of order) {
     if (net[seed] >= 0) continue;
-    const id = nets.length, members = [seed];
-    nets.push(members);
+    const id = groups.length, members = [seed];
+    groups.push(members);
     net[seed] = id;
     const [a, b, c] = faces[seed].map((v) => verts[v]), ab = sub(b, a), l = len(ab), x = dot(sub(c, a), ab) / l;
     flat[seed] = [[0, 0], [l, 0], [x, len(sub(sub(c, a), ab.map((v) => (v * x) / l)))]];
@@ -76,7 +98,7 @@ export function unfold({ solids, s }) {
       return e;
     });
     let ext = grow(extents, flat[seed]);
-    const fits = (e) => e.some(([u0, u1, w0, w1]) => u1 - u0 <= areaW && w1 - w0 <= areaH);
+    const fits = (e) => !bounded || e.some(([u0, u1, w0, w1]) => u1 - u0 <= areaW && w1 - w0 <= areaH);
     const open = [0, 1, 2].map((e) => ({ f: seed, e }));
     while (open.length) {
       // Fold across the longest edge first, so the edges left to weld are short.
@@ -85,7 +107,7 @@ export function unfold({ solids, s }) {
       const across = sides.get(edgeKey(faces[f][e], faces[f][(e + 1) % 3]));
       if (across.length !== 2) continue;
       const { f: g, e: ge } = across[0].f === f ? across[1] : across[0];
-      if (net[g] >= 0) continue;
+      if (net[g] >= 0 || !foldable(normal[f], normal[g])) continue;
       // Turn g about the shared edge into the plane of the net, on the far side from f.
       const pa = flat[f][e], pb = flat[f][(e + 1) % 3], A = verts[faces[f][e]], B = verts[faces[f][(e + 1) % 3]];
       const third = (ge + 2) % 3, R = verts[faces[g][third]], AB = sub(B, A), l2 = dot(AB, AB);
@@ -103,38 +125,88 @@ export function unfold({ solids, s }) {
       ext = next;
       open.push({ f: g, e: (ge + 1) % 3 }, { f: g, e: third });
     }
-    // Turn the net to the angle where its box is smallest and still fits.
-    const best = ANGLES.map((angle, i) => ({ angle, e: ext[i] }))
+    // Turn the net to the angle where its box is smallest and still fits, including exact boundary edge angles so flat rectangles never skew.
+    const candidates = ANGLES.map((angle, i) => ({ angle, e: ext[i] }));
+    if (panel) {
+      const seen = new Set(), pts = members.flatMap((m) => flat[m]);
+      for (const m of members) for (let e = 0; e < 3; e++) {
+        if (joined.has(edgeKey(faces[m][e], faces[m][(e + 1) % 3]))) continue;
+        const p = flat[m][e], q = flat[m][(e + 1) % 3];
+        const a = ((-Math.atan2(q[1] - p[1], q[0] - p[0])) % (Math.PI / 2) + Math.PI / 2) % (Math.PI / 2);
+        const bucket = Math.round(a * 1000);
+        if (seen.has(bucket)) continue;
+        seen.add(bucket);
+        const cos = Math.cos(a), sin = Math.sin(a), box = [Infinity, -Infinity, Infinity, -Infinity];
+        for (const [px, py] of pts) {
+          const u = px * cos - py * sin, w = px * sin + py * cos;
+          box[0] = Math.min(box[0], u); box[1] = Math.max(box[1], u); box[2] = Math.min(box[2], w); box[3] = Math.max(box[3], w);
+        }
+        candidates.push({ angle: a, e: box });
+      }
+    }
+    const best = candidates
       .sort((p, q) => Number(fits([q.e])) - Number(fits([p.e])) || (p.e[1] - p.e[0]) * (p.e[3] - p.e[2]) - (q.e[1] - q.e[0]) * (q.e[3] - q.e[2]))[0];
     const cos = Math.cos(best.angle), sin = Math.sin(best.angle);
     for (const m of members) flat[m] = flat[m].map(([px, py]) => [px * cos - py * sin, px * sin + py * cos]);
   }
 
-  // Cut edges: pair the sides of every edge not folded inside a net.
-  const cuts = /** @type {{ key: string, a: { f: number, e: number }, b: { f: number, e: number } }[]} */ ([]);
-  for (const [key, list2] of sides) if (!joined.has(key)) for (let i = 0; i + 1 < list2.length; i += 2) cuts.push({ key, a: list2[i], b: list2[i + 1] });
+  // An edge whose two faces landed side by side in the same piece (a ring of
+  // faces closing around a hole) is no cut.
+  const same = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-6;
+  for (const [key, [s1, s2, ...more]] of sides) {
+    if (more.length || !s2 || joined.has(key) || net[s1.f] !== net[s2.f]) continue;
+    const a1 = flat[s1.f][s1.e], b1 = flat[s1.f][(s1.e + 1) % 3], a2 = flat[s2.f][s2.e], b2 = flat[s2.f][(s2.e + 1) % 3];
+    if (same(a1, b2) && same(b1, a2)) joined.add(key);
+  }
 
-  // Build order: start with the biggest net, then always the net sharing most edges with those placed.
-  const placed = [], left = new Set(nets.keys());
+  // Precompute each group's 2D outline and curvature so callers can filter groups cleanly before numbering seams.
+  const groupInfo = groups.map((members, index) => {
+    const boundary = [];
+    for (const f of members) for (let e = 0; e < 3; e++) {
+      if (!joined.has(edgeKey(faces[f][e], faces[f][(e + 1) % 3]))) boundary.push([flat[f][e], flat[f][(e + 1) % 3]]);
+    }
+    const polygons = regions(chain(boundary), 0).flat();
+    const curved = panel && members.some((f) => dot(normal[f], normal[members[0]]) < FLAT * len(normal[f]) * len(normal[members[0]]));
+    return { index, members, polygons, curved };
+  });
+  const kept = keep ? keep(groupInfo, { verts, faces, normal }) : new Set(groups.keys());
+
+  // Cut edges: pair the sides of every edge not folded inside a net, keeping only seams between kept pieces.
+  const cuts = /** @type {{ key: string, a: { f: number, e: number }, b: { f: number, e: number } }[]} */ ([]);
+  for (const [key, list2] of sides) if (!joined.has(key)) for (let i = 0; i + 1 < list2.length; i += 2) {
+    if (kept.has(net[list2[i].f]) && kept.has(net[list2[i + 1].f])) cuts.push({ key, a: list2[i], b: list2[i + 1] });
+  }
+
+  // Build order: start with the biggest piece, then always the piece sharing most edges with those placed.
+  const groupArea = groups.map((members) => members.reduce((sum, f) => sum + len(normal[f]) / 2, 0));
+  const placed = [], left = new Set(kept);
   while (left.size) {
     const shared = (n) => cuts.filter((c) => (net[c.a.f] === n && placed.includes(net[c.b.f])) || (net[c.b.f] === n && placed.includes(net[c.a.f]))).length;
-    const pick = [...left].sort((p, q) => shared(q) - shared(p) || nets[q].length - nets[p].length)[0];
+    const pick = [...left].sort((p, q) => shared(q) - shared(p) || (panel ? groupArea[q] - groupArea[p] : groups[q].length - groups[p].length))[0];
     placed.push(pick);
     left.delete(pick);
   }
-  const rank = new Int32Array(nets.length);
+  const rank = new Int32Array(groups.length).fill(-1);
   placed.forEach((n, i) => { rank[n] = i; });
   // Number the edges in build order, so the numbers count up as the model closes.
+  // Panels number each seam (all cut edges between the same two panels) once.
   const late = (c) => Math.max(rank[net[c.a.f]], rank[net[c.b.f]]);
   cuts.sort((p, q) => late(p) - late(q) || Math.min(rank[net[p.a.f]], rank[net[p.b.f]]) - Math.min(rank[net[q.a.f]], rank[net[q.b.f]]));
+  const seamOf = (c) => (panel ? [net[c.a.f], net[c.b.f]].sort((x, y) => x - y).join("-") : c);
+  const seamNumber = new Map();
+  for (const c of cuts) if (!seamNumber.has(seamOf(c))) seamNumber.set(seamOf(c), seamNumber.size + 1);
+  const number = (c) => seamNumber.get(seamOf(c));
   const numberOf = new Map();
-  cuts.forEach((c, i) => { numberOf.set(`${c.a.f}:${c.a.e}`, i + 1); numberOf.set(`${c.b.f}:${c.b.e}`, i + 1); });
+  for (const c of cuts) { numberOf.set(`${c.a.f}:${c.a.e}`, number(c)); numberOf.set(`${c.b.f}:${c.b.e}`, number(c)); }
 
   const pieces = placed.map((n, i) => {
-    const members = nets[n], id = `N${i + 1}`, folds = [], valleys = [], notes = [], boundary = [];
+    const { members, polygons, curved } = groupInfo[n], id = `${letter}${i + 1}`, folds = [], valleys = [];
+    /** @type {Map<number, { text: string, at: Point, length: number }>} panels: one note per seam, on its longest edge */
+    const notes = new Map(), netNotes = [];
     for (const f of members) for (let e = 0; e < 3; e++) {
       const p = flat[f][e], q = flat[f][(e + 1) % 3], key = edgeKey(faces[f][e], faces[f][(e + 1) % 3]);
       if (joined.has(key)) {
+        if (panel) continue; // a curved panel bends; it has no fold lines
         // Each fold once: from the face that has it running forwards in the lower face number.
         const other = sides.get(key).find((side) => side.f !== f);
         if (!other || other.f < f) continue;
@@ -144,42 +216,52 @@ export function unfold({ solids, s }) {
         valleys.push(dot(sub(verts[faces[other.f][(other.e + 2) % 3]], verts[faces[f][e]]), nf) > 0);
         continue;
       }
-      boundary.push([p, q]);
-      const number = numberOf.get(`${f}:${e}`);
-      if (!number) continue;
+      const seam = numberOf.get(`${f}:${e}`);
+      if (!seam) continue;
       // The number sits just inside the face, off the middle of its edge.
       const r = flat[f][(e + 2) % 3], dx = q[0] - p[0], dy = q[1] - p[1], dl = Math.hypot(dx, dy);
-      const reach = Math.abs((r[0] - p[0]) * dy - (r[1] - p[1]) * dx) / dl, step = Math.min(1.8, reach * 0.3);
-      notes.push({ text: String(number), at: [(p[0] + q[0]) / 2 - (dy / dl) * step, (p[1] + q[1]) / 2 + (dx / dl) * step] });
+      const reach = Math.abs((r[0] - p[0]) * dy - (r[1] - p[1]) * dx) / dl, step = Math.min(panel ? 3 : 1.8, reach * 0.3);
+      const note = { text: String(seam), at: /** @type {Point} */ ([(p[0] + q[0]) / 2 - (dy / dl) * step, (p[1] + q[1]) / 2 + (dx / dl) * step]), length: dl };
+      if (!panel) netNotes.push(note);
+      else if ((notes.get(seam)?.length ?? 0) < dl) notes.set(seam, note);
     }
     const surface = Float32Array.from(members.flatMap((f) => faces[f].flatMap((v) => verts[v])));
     const part = {
-      id, name: `net ${i + 1}`, polygons: regions(chain(boundary), 0).flat(), slots: [],
-      surface, faces: members.map((f) => flat[f]), folds, valleys, notes,
+      id, name: `${kind} ${i + 1}`, polygons, slots: [], surface,
+      ...(panel ? {} : { faces: members.map((f) => flat[f]), folds, valleys }),
+      notes: (panel ? [...notes.values()] : netNotes).map(({ text, at }) => ({ text, at })),
     };
-    return { part, hint: `${members.length} face${members.length > 1 ? "s" : ""}`, cross: false };
+    return { part, hint: panel ? (curved ? "curved: bend it" : "flat") : `${members.length} face${members.length > 1 ? "s" : ""}`, cross: false };
   });
 
   // Steps: fold each net, weld its own edges, then join it to the nets before it.
-  const steps = [{ text: "Fold along the thin lines with the traced side out: solid lines make a ridge, dashed lines a valley.", parts: [] }];
+  const steps = panel ? [] : [{ text: "Fold along the thin lines with the traced side out: solid lines make a ridge, dashed lines a valley.", parts: [] }];
   /** Edge numbers as words, runs shortened: "1 to 4 and 7". */
   const numbers = (cs) => {
     const runs = [];
-    for (const n of cs.map((c) => cuts.indexOf(c) + 1).sort((x, y) => x - y)) {
+    for (const n of [...new Set(cs.map(number))].sort((x, y) => x - y)) {
       const last = runs[runs.length - 1];
       if (last && n === last[1] + 1) last[1] = n; else runs.push([n, n]);
     }
     return list(runs.map(([x, y]) => (x === y ? String(x) : `${x} ${y > x + 1 ? "to" : "and"} ${y}`)));
   };
+  const fold = panel ? (id) => (pieces[Number(id.slice(1)) - 1].hint === "flat" ? "" : `bend ${id} to its curve`) : (id) => `fold ${id}`;
   placed.forEach((n, i) => {
-    const id = `N${i + 1}`, own = cuts.filter((c) => net[c.a.f] === n && net[c.b.f] === n);
+    const id = `${letter}${i + 1}`, own = cuts.filter((c) => net[c.a.f] === n && net[c.b.f] === n);
     const toEarlier = cuts.filter((c) => late(c) === i && !own.includes(c));
-    const earlier = [...new Set(toEarlier.map((c) => (rank[net[c.a.f]] === i ? net[c.b.f] : net[c.a.f])))].map((m) => `N${rank[m] + 1}`);
-    const parts = [id, ...earlier], plural = (cs) => (cs.length > 1 ? "edges" : "edge");
+    const earlier = [...new Set(toEarlier.map((c) => (rank[net[c.a.f]] === i ? net[c.b.f] : net[c.a.f])))].map((m) => `${letter}${rank[m] + 1}`);
+    const parts = [id, ...earlier], plural = (cs) => (new Set(cs.map(number)).size > 1 ? "edges" : "edge");
     const close = own.length ? `close ${id} with ${plural(own)} ${numbers(own)}` : "";
-    if (i === 0) steps.push({ text: own.length ? `Fold ${id} and weld ${plural(own)} ${numbers(own)} to the same numbers on it.` : `Fold ${id}.`, parts });
-    else if (!toEarlier.length) steps.push({ text: `${id} is a separate part: fold it${close ? `, ${close},` : ""} and set it where the 3D view shows.`, parts });
-    else steps.push({ text: `Join ${id} to ${list(earlier)}: weld ${plural(toEarlier)} ${numbers(toEarlier)} to the same numbers${close ? `, then ${close}` : ""}.`, parts });
+    const shape = fold(id), Shape = shape && shape[0].toUpperCase() + shape.slice(1);
+    if (i === 0 && panel) {
+      const lead = [shape && Shape, own.length && `${shape ? "weld" : "Weld"} ${plural(own)} ${numbers(own)} to the same numbers on ${shape ? "it" : id}`].filter(Boolean).join(", ");
+      steps.push({ text: framed
+        ? `${lead}${lead ? ", then weld it" : `Weld ${id}`} onto the frame where the 3D view shows it.`
+        : `${lead ? `${lead}, then start with ${id}` : `Start with ${id}`} as the base piece.`, parts });
+    } else if (i === 0) {
+      if (shape || own.length) steps.push({ text: own.length ? `${Shape || `Take ${id}`} and weld ${plural(own)} ${numbers(own)} to the same numbers on it.` : `${Shape}.`, parts });
+    } else if (!toEarlier.length) steps.push({ text: `${id} is a separate part: ${shape ? `${shape}${close ? `, ${close},` : ""} and set it` : close ? `${close} and set it` : "set it"} where the 3D view shows.`, parts });
+    else steps.push({ text: `Join ${id} to ${list(earlier)}${panel && shape ? ` (${shape} first)` : ""}: weld ${plural(toEarlier)} ${numbers(toEarlier)} to the same numbers${close ? `, then ${close}` : ""}.`, parts });
   });
   return { pieces, steps };
 }

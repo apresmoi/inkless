@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { Design } from "inkless";
 import { BlueprintTool } from "../src/blueprint/BlueprintTool";
+import { buildShapeGeometry, meshOrigin } from "../src/blueprint/shapeGeometry";
 
 // jsdom has no canvas: blank pages stand in for the renderer.
 vi.mock("inkless", async (load) => {
@@ -29,9 +30,9 @@ afterEach(() => {
   history.replaceState(null, "", "/"); // settings live in the address
 });
 
-const tool = (printer: "pm290" | "hp6" = "pm290") => {
+const tool = (printer: "pm290" | "hp6" = "pm290", extra: Partial<Parameters<typeof BlueprintTool>[0]> = {}) => {
   const onPrint = vi.fn();
-  render(<BlueprintTool printer={printer} state={{ kind: "browser", printer: { id: printer, status: "disconnected" }, canPrint: true }} onPrint={onPrint} onSave={vi.fn()} onEdit={vi.fn()} />);
+  render(<BlueprintTool printer={printer} state={{ kind: "browser", printer: { id: printer, status: "disconnected" }, canPrint: true }} onPrint={onPrint} onSave={vi.fn()} onEdit={vi.fn()} {...extra} />);
   return onPrint;
 };
 const printButton = () => screen.findByRole("button", { name: /^Print (all \d+|\d+ label)$/ }, { timeout: 4000 });
@@ -45,6 +46,47 @@ const steps = () => {
 };
 
 describe("blueprint tool", () => {
+  it("opens a custom model sent from the Model tab, cuts it into panels, and offers Edit in Model", async () => {
+    const onOpenModel = vi.fn();
+    const doc = { shapes: [{ kind: "box" as const, size: [60, 40, 30] as [number, number, number] }, { kind: "cylinder" as const, d: 16, h: 40, op: "cut" as const, at: [0, 0, -5] as [number, number, number] }] };
+    const { buildModel, decodeBuild, loadBuilder } = await import("inkless/blueprint");
+    const mesh = buildModel(await loadBuilder(), doc);
+    tool("pm290", { incoming: { name: "my part", mesh, sizeMm: mesh.sizeMm, doc, rev: 1 }, onOpenModel });
+    await printButton();
+    expect(screen.getByRole("radio", { name: "Panels" }).getAttribute("aria-checked")).toBe("true");
+    await waitFor(() => expect(steps()).toMatch(/Build the inner frame from A1/), { timeout: 8000 });
+    expect(steps()).toMatch(/bend P\d to its curve/i);
+    await waitFor(() => expect(decodeBuild(new URLSearchParams(location.search).get("k"))?.shapes).toHaveLength(2));
+    fireEvent.click(screen.getByRole("button", { name: "Edit in Model" }));
+    expect(onOpenModel).toHaveBeenCalledWith(doc);
+  });
+
+  it("hands off to the Model tab when Build in Model is clicked", async () => {
+    const onOpenModel = vi.fn();
+    tool("pm290", { onOpenModel });
+    await printButton();
+    fireEvent.click(screen.getByRole("button", { name: "Build in Model" }));
+    expect(onOpenModel).toHaveBeenCalledWith(undefined);
+  });
+
+  it("builds preview ghost geometry for every shape kind and matches meshOrigin", () => {
+    const shapes = [
+      { kind: "box", size: [40, 20, 10] },
+      { kind: "cylinder", d: 20, h: 30, top: 0 },
+      { kind: "sphere", d: 24 },
+      { kind: "extrude", profile: { shape: "star", points: 5, d: 30, inner: 0.5 }, h: 12, twist: 30, scale: 0.8 },
+      { kind: "revolve", profile: { shape: "circle", d: 8 }, r: 16, angle: 180 },
+    ] as const;
+    for (const s of shapes) {
+      const geo = buildShapeGeometry(s as never);
+      geo.computeBoundingBox();
+      expect(geo.getAttribute("position").count).toBeGreaterThan(0);
+      expect(geo.boundingBox!.min.z).toBeCloseTo(0, 1);
+      geo.dispose();
+    }
+    expect(meshOrigin(new Float32Array([-10, -20, 5, 30, 20, 25]))).toEqual([10, 0, 5]);
+  });
+
   it("cuts the duck with every method and explains how to build it", async () => {
     tool();
     await printButton();

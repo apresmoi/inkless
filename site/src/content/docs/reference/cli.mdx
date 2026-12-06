@@ -66,13 +66,23 @@ Fields you leave out keep their example; `\n` in a value starts a new line. Save
 ## Blueprint
 
 ```sh
-inkless blueprint <model.obj|stl|glb|gltf|vox> | --demo duck|rocket|chair|dino|vase
-  [--method slotted|stacked|radial|unfold] [--fill outline|solid|ribs]
+inkless blueprint <model.obj|stl|glb|gltf|vox|shapes.json> | --demo duck|rocket|chair|dino|vase
+  [--method slotted|stacked|radial|unfold|panels] [--fill outline|solid|ribs]
   [--size <mm, largest side> | --height <mm>] [--label roll|48x48|48x30|hp6]
   [--out design.json] [--preview dir] [--console]
 ```
 
 Writes a design file with one page per label. `--preview` also saves each label as a PNG.
+
+## Model
+
+```sh
+inkless model <shapes.json|->
+  [--site <url>] [--open] [--out normalized.json]
+  [--printer pm290|hp6] [--label roll|48x48|48x30|hp6]
+```
+
+Validates a 3D shapes JSON model (or stdin with `-`), prints its real bounding dimensions in mm, shape count, estimated panels label count, and a clickable `/model/?k=...` link to fine-tune groups, cuts and sizes in the browser before Blueprint. `--site` overrides `INKLESS_SITE` and the default site URL.
 
 ## Skill
 

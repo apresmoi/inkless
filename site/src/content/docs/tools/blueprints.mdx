@@ -9,7 +9,7 @@ A 3D pen draws in plastic. Blueprint turns a 3D model into flat pieces you trace
 
 ## Steps
 
-1. **Load a model.** OBJ, STL, GLB/glTF or MagicaVoxel VOX, or a demo: duck, rocket, chair, dino, vase.
+1. **Load a model.** OBJ, STL, GLB/glTF or MagicaVoxel VOX, or a demo: duck, rocket, chair, dino, vase. Or build your own in the <a href={withBase("/model/")}>3D modeler</a> (below).
 2. **Set the real size** in millimetres, by its largest side or by its height. A 50 mm duck and a 200 mm duck cut very differently.
 3. **Pick the labels:** the PM290 roll at any length, fixed 48 x 48 or 48 x 30 tiles, or HP6-C 36 x 12 labels. The tool counts how many labels you need.
 4. **Pick a cut.**
@@ -17,17 +17,40 @@ A 3D pen draws in plastic. Blueprint turns a 3D model into flat pieces you trace
    - *Stacked:* thin layers you stack and weld, with a centre cross to line them up.
    - *Radial:* fins around the centre that slide into level rings, good for round shapes.
    - *Unfold:* the surface flattened into nets, like papercraft. Edges with the same number get welded together. Solid folds bend one way, dashed folds the other.
+   - *Panels:* each face of the model is a flat panel (a curved face is one strip you bend), welded edge to edge over an inner frame of slotted pieces that sits a pen line inside. Best for models built from shapes.
 5. **Pick a fill** for each piece: *outline*, *solid* or *ribs* (outline with cross ribs for strength; not used by unfold).
 6. **Print.** Each piece is numbered in its middle. Pieces larger than one label are split, with alignment marks to line them up.
 7. **Build it.** The 3D view and the numbered steps show where each piece goes.
+
+## Build from shapes
+
+Open the dedicated <a href={withBase("/model/")}>3D modeler</a> to build a model from shapes like in a simple CAD. Add boxes, cylinders, cones, spheres, extrusions (a rectangle, circle, polygon or star pulled up one way or both ways, with a twist or a smaller top) and revolves (an outline turned around the axis, like a ring or a vase). Organize shapes into groups and layers, and adjust them with live 3D drag handles. Each shape can:
+
+- **Add** to the model, **Cut out** of it, or **Keep overlap** (only where it overlaps what is there).
+- Move and turn on X, Y and Z, and **mirror** a copy across X, Y or Z.
+
+Shapes and groups apply top to bottom with live cuts, so a cut takes away from everything above it. The model keeps its real size, and when it is ready, click **Send to Blueprint** to cut it into printable labels right away. This is constructive solid geometry, the way OpenSCAD and Tinkercad build models.
 
 ## From the terminal
 
 ```sh
 npx inkless blueprint duck.glb --method unfold --size 120 --label 48x48 --out duck.json
 npx inkless blueprint --demo rocket --method radial --height 150 --label roll --out rocket.json
+npx inkless blueprint shapes.json --out box.json   # built from shapes, cut into panels
 npx inkless preview duck.json   # every label as a PNG
 npx inkless print duck.json
 ```
 
 The result is a normal <a href={withBase("/reference/design-format/")}>design file</a> with one page per label.
+
+A shapes file is JSON, in millimetres and degrees:
+
+```json
+{ "shapes": [
+  { "kind": "box", "size": [60, 40, 30] },
+  { "kind": "cylinder", "d": 16, "h": 40, "op": "cut", "at": [0, 0, -5] },
+  { "kind": "extrude", "profile": { "shape": "star", "points": 5, "d": 40, "inner": 0.5 }, "h": 10, "at": [0, 0, 30] }
+] }
+```
+
+Kinds: `box` (`size`), `cylinder` (`d`, `h`, `top` diameter, 0 for a cone, `sides`), `sphere` (`d`), `extrude` (`profile`, `h`, `from` base or center, `twist`, `scale` of the top) and `revolve` (`profile`, `r` out from the axis, `angle`). Profiles: `rect` (`size`), `circle` (`d`), `polygon` (`sides`, `d`), `star` (`points`, `d`, `inner`) and `points` (a list of `[x, y]`). Every shape takes `op` (add, cut, keep), `at`, `turn` and `mirror`.

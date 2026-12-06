@@ -112,8 +112,9 @@ npx inkless print img.png --export-job /tmp/inkless/job.bin  # bytes only
 make check                             # every test, no printer
 ```
 
-Linux is verified for the PM290 hello on LeDeluge (the 4090 box); a portable Node
-and a copy of the package live in `~/inkless-test` there.
+Linux is verified for both the PM290 check and a full print on LeDeluge (the
+4090 box, 2026-12-06); a portable Node and a copy of the package live in
+`~/inkless-test` there.
 
 Windows prints through the outgoing COM port Windows creates for a paired SPP
 printer (`native/windows/spp.ps1`, PowerShell plus .NET SerialPort, no extra

@@ -1,7 +1,9 @@
 // The inkless console: label designer, image studio and blueprints over one
 // connection (the CLI's agent server or Web Serial in the browser).
 import { lazy, Suspense, useEffect, useReducer, useRef, useState } from "react";
-import { EXAMPLE_DESIGN, askLinks, decodeShare, designFromArtwork, designFromJson, shareLink, encodeShare, fillFormat, getFormat, listFormats, normalizeDesign, readShareHash, renderDesign, type Design, type Element, type Format, type PrinterId, formatPageList, parsePageList } from "inkless";
+import { EXAMPLE_DESIGN, askLinks, decodeShare, designFromArtwork, designFromJson, shareLink, encodeShare, fillFormat, getFormat, listFormats, normalizeDesign, readShareHash, renderDesign, type BuildDoc, type Design, type Element, type Format, type PrinterId, formatPageList, parsePageList } from "inkless";
+import type { IncomingModel } from "./blueprint/BlueprintTool";
+import type { BuiltModel } from "./model/ModelStudio";
 import type { Connection, ConnectionState } from "./connection";
 import { errorText } from "./connections/store";
 import { useCompact, useConnectionState } from "./hooks";
@@ -18,13 +20,15 @@ import { FormatPanel } from "./formats/FormatPanel";
 import { agentNote } from "./formats/handoff";
 import { Logo } from "./ui/controls";
 
-export type Tool = "label" | "image" | "blueprint";
-// three.js only loads when someone opens the blueprint tool.
+export type Tool = "label" | "image" | "model" | "blueprint";
+// three.js and the CSG engine only load when someone opens the model or blueprint tools.
+const ModelStudio = lazy(() => import("./model/ModelStudio").then((m) => ({ default: m.ModelStudio })));
 const BlueprintTool = lazy(() => import("./blueprint/BlueprintTool").then((m) => ({ default: m.BlueprintTool })));
 
 const TOOLS: { id: Tool; label: string }[] = [
   { id: "label", label: "Label" },
   { id: "image", label: "Image" },
+  { id: "model", label: "Model" },
   { id: "blueprint", label: "Blueprint" },
 ];
 
@@ -47,6 +51,8 @@ export function InklessConsole({ connection, initialTool = "label", initialDesig
   const [gallery, setGallery] = useState(false);
   const [saved, setSaved] = useState<Format[]>([]);
   const [marks, setMarks] = useState<Mark[]>([]);
+  const [sentModel, setSentModel] = useState<IncomingModel | null>(null);
+  const [modelSeed, setModelSeed] = useState<BuildDoc | null>(null);
   const design = history.present;
   const page = Math.min(pageIndex, design.pages.length - 1);
   const agentName = state.session?.agentName || "Agent";
@@ -115,6 +121,16 @@ export function InklessConsole({ connection, initialTool = "label", initialDesig
     setSelection([]);
     setGallery(false);
     switchTool("label");
+  }
+
+  function sendToBlueprint(built: BuiltModel) {
+    setSentModel({ ...built, rev: (sentModel?.rev ?? 0) + 1 });
+    switchTool("blueprint");
+  }
+
+  function openModel(doc?: BuildDoc) {
+    if (doc) setModelSeed(doc);
+    switchTool("model");
   }
 
   const loadSaved = () => connection.savedFormats?.().then(setSaved).catch(() => {});
@@ -216,10 +232,31 @@ export function InklessConsole({ connection, initialTool = "label", initialDesig
           <ImageStudio printer={design.printer} state={state} onUse={addToLabel} onPrint={print} onSave={save} />
         </div>
       )}
+      {visited.has("model") && (
+        <div className="tool-pane" hidden={tool !== "model"}>
+          <Suspense fallback={null}>
+            <ModelStudio
+              printer={design.printer}
+              initialDoc={modelSeed}
+              onSendToBlueprint={sendToBlueprint}
+              onNotice={(text, ok) => setNotice({ text, ok })}
+            />
+          </Suspense>
+        </div>
+      )}
       {visited.has("blueprint") && (
         <div className="tool-pane" hidden={tool !== "blueprint"}>
           <Suspense fallback={null}>
-            <BlueprintTool printer={design.printer} state={state} onPrint={print} leftoverFor={leftoverFor} onSave={save} onEdit={openLabels} />
+            <BlueprintTool
+              printer={design.printer}
+              state={state}
+              incoming={sentModel}
+              onPrint={print}
+              leftoverFor={leftoverFor}
+              onSave={save}
+              onEdit={openLabels}
+              onOpenModel={openModel}
+            />
           </Suspense>
         </div>
       )}

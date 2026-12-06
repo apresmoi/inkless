@@ -19,7 +19,7 @@ export function area(ring) {
 }
 
 /** @param {Ring} ring */
-const perimeter = (ring) => ring.reduce((sum, p, i) => sum + Math.hypot(...sub(ring[(i + 1) % ring.length], p)), 0);
+export const perimeter = (ring) => ring.reduce((sum, p, i) => sum + Math.hypot(...sub(ring[(i + 1) % ring.length], p)), 0);
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
 
 /** @param {Ring[]} rings @returns {Rect} */
@@ -130,17 +130,19 @@ function cutParams(a, b, c, d) {
  * Outline of a region built from several shapes (each a list of rings), as
  * rings. Every edge is split where other shapes cross it and kept when exactly
  * one of its two sides is inside. With "inside any shape" this is a union,
- * with "inside A and not inside B" a difference.
- * @param {Ring[][]} shapes @param {(p: Point) => boolean} isInside
+ * with "inside A and not inside B" a difference. `selfCross` also splits
+ * edges where a shape crosses itself.
+ * @param {Ring[][]} shapes @param {(p: Point) => boolean} isInside @param {boolean} [selfCross]
  */
-export function outline(shapes, isInside) {
+export function outline(shapes, isInside, selfCross = false) {
   const edges = shapes.map((rings) => rings.flatMap((ring) => ring.map((p, i) => [p, ring[(i + 1) % ring.length]])));
   const boxes = edges.map((list) => list.map(([a, b]) => bounds([[a, b]])));
   const kept = [];
   edges.forEach((own, s) => own.forEach(([a, b], e) => {
     const box = boxes[s][e], cuts = [0, 1];
     edges.forEach((list, t) => {
-      if (t !== s) list.forEach(([c, d], f) => {
+      if (t !== s || selfCross) list.forEach(([c, d], f) => {
+        if (t === s && f === e) return;
         const o = boxes[t][f];
         if (o.x0 <= box.x1 && o.x1 >= box.x0 && o.y0 <= box.y1 && o.y1 >= box.y0) cuts.push(...cutParams(a, b, c, d));
       });
@@ -155,6 +157,45 @@ export function outline(shapes, isInside) {
   }));
   return chain(kept);
 }
+
+/** How many times the rings wind around p, counter-clockwise positive. @param {Ring[]} rings @param {Point} p */
+function winding(rings, p) {
+  let w = 0;
+  for (const ring of rings) ring.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length], side = (b[0] - a[0]) * (p[1] - a[1]) - (p[0] - a[0]) * (b[1] - a[1]);
+    if (a[1] <= p[1] && b[1] > p[1] && side > 0) w++;
+    else if (a[1] > p[1] && b[1] <= p[1] && side < 0) w--;
+  });
+  return w;
+}
+
+/**
+ * A region shrunk by `d` on every side (holes grow), as regions. Each edge
+ * moves `d` inward, reflex corners get round joins, and only what the moved
+ * rings still wind around counts: corners that fold over cancel out, and
+ * parts thinner than 2d vanish. @param {Ring[]} region outer ring CCW, holes CW @param {number} d
+ * @returns {Ring[][]}
+ */
+export function shrink(region, d) {
+  const moved = region.map((ring) => ring.flatMap((p, i) => {
+    const prev = ring[(i + ring.length - 1) % ring.length], next = ring[(i + 1) % ring.length];
+    const n1 = leftNormal(prev, p), n2 = leftNormal(p, next);
+    const a1 = Math.atan2(n1[1], n1[0]), turn = Math.atan2(n1[0] * n2[1] - n1[1] * n2[0], n1[0] * n2[0] + n1[1] * n2[1]);
+    // A right turn opens a gap on the inner side: bridge it with an arc around the corner.
+    const steps = turn < 0 ? Math.ceil(-turn / (Math.PI / 12)) : 1;
+    return Array.from({ length: steps + 1 }, (_, k) => {
+      const a = turn < 0 ? a1 + (turn * k) / steps : k ? Math.atan2(n2[1], n2[0]) : a1;
+      return [p[0] + d * Math.cos(a), p[1] + d * Math.sin(a)];
+    });
+  }));
+  return regions(outline([moved], (pt) => winding(moved, pt) > 0, true).map((r) => simplify(r)).filter((r) => r.length >= 3), 0);
+}
+
+/** @param {Point} a @param {Point} b */
+const leftNormal = (a, b) => {
+  const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+  return [-dy / l, dx / l];
+};
 
 /** Make a ring run counter-clockwise (sign 1) or clockwise (sign -1). @param {Ring} ring @param {1 | -1} sign */
 const orient = (ring, sign) => (Math.sign(area(ring)) === sign ? ring : [...ring].reverse());

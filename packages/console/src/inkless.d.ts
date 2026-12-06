@@ -109,7 +109,7 @@ declare module "inkless" {
   }): Promise<{ handshake: boolean; bytesWritten: number; completed: boolean }>;
 
   export type Mesh = { positions: Float32Array };
-  export type BlueprintMethod = "slotted" | "stacked" | "radial" | "unfold";
+  export type BlueprintMethod = "slotted" | "stacked" | "radial" | "unfold" | "panels";
   export type LabelId = "roll" | "48x48" | "48x30" | "hp6";
   export type BlueprintSettings = {
     method: BlueprintMethod;
@@ -156,8 +156,34 @@ declare module "inkless" {
   export function loadModel(name: string, data: Uint8Array | ArrayBuffer | string): Mesh;
   export function makeBlueprint(mesh: Mesh, settings: BlueprintSettings): Blueprint;
   export function demoModel(name: (typeof DEMO_MODELS)[number]): Mesh;
+
+  /** A small CAD: shapes added, cut or kept in list order (mm, degrees). */
+  export type Vec2 = [number, number];
+  export type Vec3 = [number, number, number];
+  export type Profile =
+    | { shape: "rect"; size: Vec2 }
+    | { shape: "circle"; d: number }
+    | { shape: "polygon"; sides: number; d: number }
+    | { shape: "star"; points: number; d: number; inner: number }
+    | { shape: "points"; points: Vec2[] };
+  export type ShapeBody =
+    | { kind: "box"; size: Vec3 }
+    | { kind: "cylinder"; d: number; h: number; top?: number; sides?: number }
+    | { kind: "sphere"; d: number }
+    | { kind: "extrude"; profile: Profile; h: number; from?: "base" | "center"; twist?: number; scale?: number }
+    | { kind: "revolve"; profile: Profile; r?: number; angle?: number }
+    | { kind: "group"; shapes: Shape[] };
+  export type Shape = ShapeBody & { id?: string; hidden?: boolean; op?: "add" | "cut" | "keep"; at?: Vec3; turn?: Vec3; mirror?: ("x" | "y" | "z")[]; name?: string };
+  export type BuildDoc = { shapes: Shape[] };
+  export type Builder = unknown;
+  export const SHAPE_KINDS: readonly ShapeBody["kind"][];
+  export function normalizeBuild(doc: unknown): BuildDoc;
+  export function encodeBuild(doc: BuildDoc): string;
+  export function decodeBuild(text: string | null | undefined): BuildDoc | null;
+  export function loadBuilder(options?: { wasmUrl?: string }): Promise<Builder>;
+  export function buildModel(builder: Builder, doc: BuildDoc): Mesh & { sizeMm: number[] };
 }
 
 declare module "inkless/blueprint" {
-  export { BLUEPRINT_LABELS as LABELS, MODEL_TYPES, DEMO_MODELS, parseStl, parseObj, loadModel, makeBlueprint, demoModel } from "inkless";
+  export { BLUEPRINT_LABELS as LABELS, MODEL_TYPES, DEMO_MODELS, parseStl, parseObj, loadModel, makeBlueprint, demoModel, SHAPE_KINDS, normalizeBuild, encodeBuild, decodeBuild, loadBuilder, buildModel } from "inkless";
 }

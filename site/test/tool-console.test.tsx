@@ -25,9 +25,17 @@ describe("tool pages", () => {
     expect(consoleProps.last).toMatchObject({ connection: browserConnection, initialTool: "image", showAgentPanel: false });
   });
 
+  it("mount the console with the model tool", () => {
+    render(<ToolConsole tool="model" />);
+    expect(consoleProps.last).toMatchObject({ connection: browserConnection, initialTool: "model", showAgentPanel: false });
+  });
+
   it("follow tab switches in the address bar and the title", () => {
     render(<ToolConsole tool="label" />);
     const replace = vi.spyOn(history, "replaceState");
+    consoleProps.last!.onToolChange("model");
+    expect(replace).toHaveBeenCalledWith(history.state, "", `${import.meta.env.BASE_URL.replace(/\/$/, "")}/model/`);
+    expect(document.title).toBe("3D modeler · inkless");
     consoleProps.last!.onToolChange("blueprint");
     expect(replace).toHaveBeenCalledWith(history.state, "", `${import.meta.env.BASE_URL.replace(/\/$/, "")}/blueprint/`);
     expect(document.title).toBe("Blueprint · inkless");

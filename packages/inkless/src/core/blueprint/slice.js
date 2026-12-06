@@ -2,7 +2,7 @@
 // Mesh -> flat pieces. A plane cuts every shell, the cuts are joined into
 // regions, and each region becomes a piece. Where two pieces cross they get
 // interlocking slots, like an egg crate.
-import { chain, inside, outline, regions, simplify, spans } from "./geometry.js";
+import { chain, inside, outline, regions, shrink, simplify, spans } from "./geometry.js";
 
 /** @typedef {import("./index.js").Part} Part @typedef {import("./index.js").Frame} Frame @typedef {import("./geometry.js").Ring} Ring @typedef {import("./geometry.js").Point} Point */
 /** @typedef {ReturnType<typeof import("./mesh.js").shells>} Shells */
@@ -75,11 +75,15 @@ export const planes = (lo, hi, count) => Array.from({ length: count }, (_, i) =>
 /**
  * Pieces for a list of planes, numbered in order.
  * @param {Shells} shells @param {Frame[]} frames @param {string} letter @param {(i: number) => string} label
- * @param {number} minWidth @param {number} [fromU]
+ * @param {number} minWidth @param {number} [fromU] @param {number} [inset]  shrink every piece by this much (inner supports)
  * @returns {Part[]}
  */
-export function family(shells, frames, letter, label, minWidth, fromU) {
-  const parts = frames.flatMap((frame, i) => section(shells, frame, minWidth, fromU).map((polygons, k, all) => ({
+export function family(shells, frames, letter, label, minWidth, fromU, inset = 0) {
+  const cut = (frame) => {
+    const found = section(shells, frame, minWidth, fromU);
+    return inset ? found.flatMap((region) => shrink(region, inset)).filter((r) => regions(r, minWidth).length) : found;
+  };
+  const parts = frames.flatMap((frame, i) => cut(frame).map((polygons, k, all) => ({
     name: all.length > 1 ? `${label(i)}, piece ${k + 1}` : label(i),
     polygons,
     slots: [],
