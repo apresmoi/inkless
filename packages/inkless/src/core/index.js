@@ -13,4 +13,4 @@ export { renderDesign, renderPage, designFromArtwork } from "./design/render.js"
 export { applyFilter, FILTER_MODES } from "./design/filters.js";
 export { qrModules, code128Bars } from "./design/codes.js";
 export * from "./formats/index.js";
-export { encodeShare, decodeShare, shareLink, readShareHash, SITE_URL } from "./formats/share.js";
+export { encodeShare, decodeShare, shareLink, readShareHash, designFromJson, SITE_URL } from "./formats/share.js";

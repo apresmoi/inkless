@@ -8,7 +8,7 @@ import Barcode from "../components/Barcode.astro";
 import ConsoleShot from "../components/landing/ConsoleShot.astro";
 import BlueprintShot from "../components/landing/BlueprintShot.astro";
 import { withBase } from "../lib/base.js";
-import { contributing, description, github, title } from "../lib/meta.js";
+import { agentDescription, contributing, description, github, title } from "../lib/meta.js";
 
 const arrow = "M5 12h14M13 6l6 6-6 6";
 const external = "M7 17 17 7M8 7h9v9";
@@ -49,7 +49,7 @@ const printers = [
       ["Print width", "48 mm, 384 dots"],
       ["Paper", "54 mm sticker rolls"],
       ["Length", "5 to 500 mm"],
-      ["Terminal", "Prints on macOS and Linux"],
+      ["Terminal", "Prints on macOS, Windows and Linux"],
       ["Browser", "Through npx inkless console"],
     ],
     amazon: amazonProduct(PRINTER_ASINS.pm290),
@@ -64,12 +64,30 @@ const printers = [
       ["Label", "36 × 12 mm"],
       ["Dots", "288 × 96"],
       ["Tape", "12 mm"],
-      ["Terminal", "Prints on macOS and Linux"],
+      ["Terminal", "Prints on macOS, Windows and Linux"],
       ["Browser", "Through npx inkless console"],
     ],
     amazon: amazonProduct(PRINTER_ASINS.hp6),
   },
 ];
+
+// Structured data for search engines: a free app for the browser and the terminal.
+const structured = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "inkless",
+  description: agentDescription,
+  url: Astro.site ? new URL(withBase("/"), Astro.site).href : undefined,
+  applicationCategory: "UtilitiesApplication",
+  operatingSystem: "macOS, Windows, Linux, Web",
+  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  license: "https://opensource.org/licenses/MIT",
+  codeRepository: github,
+  keywords: "label printer, sticker printer, thermal printer, Bluetooth, AI agent, Claude, ChatGPT, Codex, 3D pen, PM290, HP6-C",
+};
+
+// What "Copy for your agent" puts on the clipboard: enough for any assistant to find the skill.
+const agentPrompt = `I want to print stickers and labels with inkless. Read ${Astro.site ? new URL(withBase("/skill.md"), Astro.site).href : "https://inkless.sh/skill.md"} and follow it: if you can run commands, use npx inkless; if not, give me a link that opens my label in the inkless designer.`;
 
 const commands = [
   { note: "See the exact dots. No printer needed.", cmd: "npx inkless preview photo.jpg" },
@@ -81,6 +99,7 @@ const commands = [
 <html lang="en">
   <head>
     <BaseHead title={title} description={description} path="/" />
+    <script type="application/ld+json" set:html={JSON.stringify(structured)} />
   </head>
   <body>
     <SiteHeader />
@@ -92,6 +111,7 @@ const commands = [
         <div class="cta">
           <a class="btn btn--primary" href={withBase("/label/")}>Open the label designer <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d={arrow} /></svg></a>
           <a class="btn" href="#quick-start">Use it from your terminal or agent</a>
+          <button type="button" class="btn" data-copy={agentPrompt} data-label="Copy for your agent" title="Copy a message that teaches ChatGPT, Claude, Gemini or your coding agent to use inkless">Copy for your agent</button>
         </div>
         <div class="hero__shot"><ConsoleShot /></div>
       </section>
@@ -243,7 +263,7 @@ const commands = [
           <ol>
             <li><span><b>Pair the printer</b> in your computer's Bluetooth settings and turn it on.</span></li>
             <li><span><b>Close the phone app.</b> Only one of them can hold the printer.</span></li>
-            <li><span><b>Run inkless</b> with Node 22 or newer, on macOS or Linux.</span></li>
+            <li><span><b>Run inkless</b> with Node 22 or newer, on macOS, Windows or Linux.</span></li>
           </ol>
           <p class="quick__more">Want your agent to drive it? After <code>skill install</code>, ask your coding agent for a label. Read <a href={withBase("/tools/console/")}>console and agents</a>.</p>
         </div>
@@ -267,7 +287,7 @@ const commands = [
         button.addEventListener("click", async () => {
           await navigator.clipboard.writeText(button.dataset.copy ?? "");
           button.textContent = "Copied";
-          setTimeout(() => (button.textContent = "Copy"), 1500);
+          setTimeout(() => (button.textContent = button.dataset.label ?? "Copy"), 1500);
         });
       }
     </script>

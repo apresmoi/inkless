@@ -16,7 +16,7 @@ coding agent. No ink, no vendor app, no account.
 | **PM290** (also sold as Labelnize, TYPONOS) | 48 mm print on 54 mm sticker rolls, any length |
 | **HP6-C** | 36 x 12 mm labels on 12 mm tape |
 
-macOS and Linux, Node 22 or newer. Pair the printer in your Bluetooth settings and close its
+macOS, Windows and Linux, Node 22 or newer. Pair the printer in your Bluetooth settings and close its
 phone app first. On macOS a small background app holds the Bluetooth link and asks for
 permission the first time; on Linux inkless uses BlueZ.
 

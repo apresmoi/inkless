@@ -14,7 +14,7 @@ import {
   listFormats, getFormat, fillFormat, refillDesign, formatFromDesign, validateFormat, placeholders, retargetDesign,
   FORM_FACTORS,
 } from "../src/core/formats/index.js";
-import { encodeShare, decodeShare, shareLink, readShareHash } from "../src/core/formats/share.js";
+import { encodeShare, decodeShare, shareLink, readShareHash, designFromJson } from "../src/core/formats/share.js";
 import { renderDesign } from "../src/core/design/render.js";
 
 const kit = { createCanvas: napi.createCanvas, loadImage: napi.loadImage, Path2D: napi.Path2D };
@@ -126,6 +126,16 @@ test("a share link carries a design in the hash and comes back the same", async 
   assert.deepEqual(await decodeShare(packed), design);
   assert.deepEqual(readShareHash("#format=wifi-qr&printer=pm290"), { format: "wifi-qr", printer: "pm290" });
   await assert.rejects(decodeShare((await encodeShare(design)).slice(0, 20)), /does not hold a label/);
+});
+
+test("links an assistant writes by hand: plain JSON or just words", () => {
+  const design = { version: 1, printer: "hp6", pages: [{ elements: [{ type: "text", text: "Basil & mint", x: 2, y: 2, w: 32, h: 8 }] }] };
+  const link = `https://inkless.sh/label/#j=${encodeURIComponent(JSON.stringify(design))}`;
+  const asked = readShareHash(new URL(link).hash);
+  assert.deepEqual(designFromJson(asked.json), design);
+  assert.deepEqual(readShareHash("#text=M3%20SCREWS%0A12%20MM&printer=hp6"), { text: "M3 SCREWS\n12 MM", printer: "hp6" });
+  assert.throws(() => designFromJson("{\"version\":1,"), /not valid JSON/);
+  assert.throws(() => designFromJson("{\"version\":1}"), /needs pages/);
 });
 
 // Saved formats, the console server and the CLI, each in a throwaway home folder.

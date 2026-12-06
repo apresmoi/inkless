@@ -52,14 +52,31 @@ export async function shareLink(design, site = SITE_URL) {
 }
 
 /**
- * What a console URL hash asks for: `#d=<design>` or `#format=<id>`.
- * @returns {{ design?: string, format?: string, printer?: string }}
+ * What a console URL hash asks for:
+ *   #d=<design>      a design packed by encodeShare (what the console's Copy link makes)
+ *   #j=<json>        a design as plain JSON, percent-encoded: what a chat assistant can write by hand
+ *   #text=<words>    just words; the console fits them to the label (\n makes a new line)
+ *   #format=<id>     start from a label format
+ * plus &printer=pm290|hp6.
+ * @returns {{ design?: string, json?: string, text?: string, format?: string, printer?: string }}
  */
 export function readShareHash(hash) {
   const params = new URLSearchParams(String(hash ?? "").replace(/^#/, ""));
-  return {
-    ...(params.get("d") && { design: params.get("d") }),
-    ...(params.get("format") && { format: params.get("format") }),
-    ...(params.get("printer") && { printer: params.get("printer") }),
-  };
+  const pick = (key, as = key) => (params.get(key) ? { [as]: params.get(key) } : {});
+  return { ...pick("d", "design"), ...pick("j", "json"), ...pick("text"), ...pick("format"), ...pick("printer") };
+}
+
+/**
+ * A design from a hand-written #j= link. Throws a plain sentence when the JSON is not a design.
+ * @param {string} json
+ */
+export function designFromJson(json) {
+  let design;
+  try {
+    design = JSON.parse(json);
+  } catch {
+    throw new Error("this link's label is not valid JSON; it may be cut short");
+  }
+  if (!design || typeof design !== "object" || !Array.isArray(design.pages)) throw new Error("this link's JSON is not a label design (it needs pages)");
+  return design;
 }

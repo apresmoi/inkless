@@ -45,7 +45,7 @@ same Bluetooth link, so a new one is mostly its job format.
 Connect and print. On a Mac, or in Safari or Firefox, run `npx inkless console` first and the
 website prints through it; Chrome and Edge elsewhere connect straight to the printer.
 
-**In the terminal** (Node 22 or newer, macOS or Linux): pair the printer in your Bluetooth
+**In the terminal** (Node 22 or newer, macOS, Windows or Linux): pair the printer in your Bluetooth
 settings, turn it on and close its phone app.
 
 ```sh

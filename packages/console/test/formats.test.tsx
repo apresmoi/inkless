@@ -84,6 +84,19 @@ describe("label formats in the console", () => {
     expect((screen.getByRole("combobox", { name: "Printer" }) as HTMLSelectElement).value).toBe("hp6");
   });
 
+  it("opens links an assistant writes by hand: plain JSON and just words", async () => {
+    const design = { version: 1, printer: "pm290", size: { widthMm: 48, heightMm: 30 }, pages: [{ elements: [{ id: "t", type: "text", text: "PANTRY JAR", x: 2, y: 2, w: 44, h: 10 }] }] };
+    location.hash = `#j=${encodeURIComponent(JSON.stringify(design))}`;
+    render(<InklessConsole connection={createBrowserConnection(undefined, undefined, memoryStorage())} />);
+    await waitFor(() => expect(layers().getAllByRole("option").some((o) => o.textContent?.includes("PANTRY JAR"))).toBe(true));
+    cleanup();
+
+    location.hash = "#text=CABLE%2004&printer=hp6";
+    render(<InklessConsole connection={createBrowserConnection(undefined, undefined, memoryStorage())} />);
+    await waitFor(() => expect(layers().getAllByRole("option").some((o) => o.textContent?.includes("CABLE 04"))).toBe(true));
+    expect((screen.getByRole("combobox", { name: "Printer" }) as HTMLSelectElement).value).toBe("hp6");
+  });
+
   it("copies the design with instructions, and a link that holds it", async () => {
     const writeText = vi.fn(async (_text: string) => {});
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });

@@ -67,7 +67,8 @@ declare module "inkless" {
   export function encodeShare(design: Design): Promise<string>;
   export function decodeShare(text: string): Promise<Design>;
   export function shareLink(design: Design, site?: string): Promise<string>;
-  export function readShareHash(hash: string): { design?: string; format?: string; printer?: string };
+  export function readShareHash(hash: string): { design?: string; json?: string; text?: string; format?: string; printer?: string };
+  export function designFromJson(json: string): Design;
 
   export type RenderedPage = { bits: Uint8Array; width: number; height: number; ink: number };
   export type CanvasKit = { createCanvas(width: number, height: number): any; loadImage(src: string): Promise<any>; Path2D?: any };

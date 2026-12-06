@@ -1,7 +1,7 @@
 // The inkless console: label designer, image studio and blueprints over one
 // connection (the CLI's agent server or Web Serial in the browser).
 import { lazy, Suspense, useEffect, useReducer, useRef, useState } from "react";
-import { EXAMPLE_DESIGN, decodeShare, encodeShare, fillFormat, getFormat, listFormats, normalizeDesign, readShareHash, renderDesign, type Design, type Element, type Format, type PrinterId, formatPageList, parsePageList } from "inkless";
+import { EXAMPLE_DESIGN, decodeShare, designFromArtwork, designFromJson, encodeShare, fillFormat, getFormat, listFormats, normalizeDesign, readShareHash, renderDesign, type Design, type Element, type Format, type PrinterId, formatPageList, parsePageList } from "inkless";
 import type { Connection, ConnectionState } from "./connection";
 import { errorText } from "./connections/store";
 import { useConnectionState } from "./hooks";
@@ -128,13 +128,18 @@ export function InklessConsole({ connection, initialTool = "label", initialDesig
   useEffect(() => {
     if (connection.kind !== "browser" || typeof location === "undefined") return;
     const asked = readShareHash(location.hash);
+    const printer = asked.printer === "hp6" || asked.printer === "pm290" ? asked.printer : undefined;
     if (asked.design) {
       attempt(async () => openLabels(normalizeDesign(await decodeShare(asked.design!))));
+    } else if (asked.json) {
+      attempt(async () => openLabels(normalizeDesign(designFromJson(asked.json!))));
+    } else if (asked.text) {
+      openLabels(designFromArtwork({ kind: "text", text: asked.text.replace(/\\n/g, "\n") }, { printer }));
     } else if (asked.format) {
       attempt(async () => {
         const format = getFormat(asked.format!) ?? (await connection.savedFormats?.())?.find((f) => f.id === asked.format);
         if (!format) throw new Error(`There is no format called ${asked.format}`);
-        startFrom(format, asked.printer as PrinterId | undefined);
+        startFrom(format, printer);
       });
     }
   }, [connection]);
