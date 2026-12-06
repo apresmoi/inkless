@@ -33,6 +33,7 @@ const withTimeout = (promise, ms, message) =>
  * @param {{ printer?: any, address?: string, name?: string, list?: boolean, launch?: (args: string[]) => import("node:child_process").ChildProcess }} options
  */
 export async function openMacTransport({ printer, address, name, list = false, launch = launchApp }) {
+  if (launch === launchApp) helperApp(); // fail before opening anything when the helper is missing
   // Unix socket paths are limited to ~104 bytes; /tmp keeps it short.
   const dir = await mkdtemp("/tmp/inkless-");
   const socketPath = join(dir, "bt.sock");
@@ -45,11 +46,17 @@ export async function openMacTransport({ printer, address, name, list = false, l
     if (printer.connect.requirePaired) args.push("--require-paired");
     if (printer.connect.openBasebandFirst) args.push("--open-baseband");
   }
-  const child = launch(args);
   const cleanup = async () => {
     server.close();
     await rm(dir, { recursive: true, force: true });
   };
+  let child;
+  try {
+    child = launch(args);
+  } catch (error) {
+    await cleanup();
+    throw error;
+  }
   let socket;
   try {
     socket = await withTimeout(

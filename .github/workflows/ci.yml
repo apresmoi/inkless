@@ -44,3 +44,4 @@ jobs:
       # Only this package's dependencies: about ten packages, under a second.
       - run: npm ci -w inkless
       - run: npm test -w inkless
+        timeout-minutes: 5

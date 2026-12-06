@@ -33,5 +33,6 @@ jobs:
           test "${GITHUB_REF_NAME}" = "v${version}" || { echo "tag ${GITHUB_REF_NAME} is not v${version}"; exit 1; }
       - run: npm ci -w inkless -w @inkless/console
       - run: npm test -w inkless
+        timeout-minutes: 5
       # prepack builds the console and the macOS helper into the package.
       - run: npm publish -w inkless --access public --provenance

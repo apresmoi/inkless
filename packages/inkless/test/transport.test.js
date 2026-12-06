@@ -42,3 +42,19 @@ test("device list mode", async () => {
   await transport.close();
   assert.deepEqual(transport.info.devices.map((d) => d.name), ["PM290"]);
 });
+
+test("a helper that cannot launch leaves nothing open", async () => {
+  const launch = () => { throw new Error("helper missing"); };
+  await assert.rejects(openMacTransport({ printer: pm290, launch }), /helper missing/);
+  // If the socket server had leaked, this process would never exit and the run would hang.
+});
+
+test("a missing helper app fails before opening a socket", async () => {
+  const saved = process.env.INKLESS_MACOS_HELPER;
+  process.env.INKLESS_MACOS_HELPER = "/nonexistent/InklessBluetooth.app";
+  try {
+    await assert.rejects(openMacTransport({ list: true }), /helper is missing/);
+  } finally {
+    if (saved === undefined) delete process.env.INKLESS_MACOS_HELPER; else process.env.INKLESS_MACOS_HELPER = saved;
+  }
+});
