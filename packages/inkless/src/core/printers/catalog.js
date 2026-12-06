@@ -8,23 +8,23 @@ export const ADAPT_PRINTER_ISSUE_URL = "https://github.com/apresmoi/inkless/issu
 export const ADAPT_PRINTER_PROMPT =
   "Can I adapt my Bluetooth thermal printer to inkless? Read https://inkless.sh/skill.md and follow the 'Adapt your printer to inkless' section: help me probe my paired printer, capture a reference print if needed, collect its Amazon printer and paper refill links, and open a PR or GitHub issue on apresmoi/inkless.";
 
-/** A product page on amazon.com, with the associate tag. @param {string} asin */
-export const amazonProduct = (asin) => `https://www.amazon.com/dp/${asin}?tag=${AMAZON_TAG}`;
+/** A product page on Amazon, with the associate tag. @param {string} asin @param {string} [host] */
+export const amazonProduct = (asin, host = "www.amazon.com") => `https://${host}/dp/${asin}?tag=${AMAZON_TAG}`;
 
-/** A targeted Amazon search URL with the associate tag (resilient for refill packs). @param {string} query */
-export const amazonSearch = (query) => `https://www.amazon.com/s?k=${encodeURIComponent(query)}&tag=${AMAZON_TAG}`;
+/** A targeted Amazon search URL with the associate tag (resilient for refill packs). @param {string} query @param {string} [host] */
+export const amazonSearch = (query, host = "www.amazon.com") => `https://${host}/s?k=${encodeURIComponent(query)}&tag=${AMAZON_TAG}`;
 
-/** Turn an Amazon link entry ({ asin } or { query }) into a tagged URL. @param {{ asin?: string, query?: string }} entry */
-export const amazonLink = (entry) => (entry.asin ? amazonProduct(entry.asin) : amazonSearch(entry.query ?? ""));
+/** Turn an Amazon link entry ({ asin } or { query }) into a tagged URL. @param {{ asin?: string, query?: string, host?: string }} entry */
+export const amazonLink = (entry) => (entry.asin ? amazonProduct(entry.asin, entry.host) : amazonSearch(entry.query ?? "", entry.host));
 
 /** Listings checked on 2026-12-06. Sellers relabel these printers, so check the model before buying. */
 export const PRINTER_ASINS = {
   pm290: "B0FLXNYD1G", // TYPONOS PM290 mini sticker printer with 3 rolls
-  hp6: "B0CYC6HMZ5", // vretti HP6C Bluetooth label maker with tape
+  hp6: "B0F6L6CLPL", // VCKHRRY HP6-C Bluetooth 12 mm label maker (amazon.de; US B0CYC6HMZ5 out of stock)
 };
 
 /**
- * @typedef {{ asin?: string, query?: string, label: string, detail?: string }} AmazonItem
+ * @typedef {{ asin?: string, query?: string, host?: string, label: string, detail?: string }} AmazonItem
  * @typedef {object} PrinterCatalogEntry
  * @property {"pm290" | "hp6"} id
  * @property {string} name
@@ -67,14 +67,14 @@ export const PRINTER_CATALOG = [
     amazon: {
       printer: { asin: PRINTER_ASINS.pm290, label: "Buy on Amazon" },
       refills: [
-        { query: "TYPONOS PM290 54mm thermal sticker paper roll refill", label: "54 mm paper refills", detail: "54 mm self-adhesive thermal rolls" },
+        { asin: "B0FLXV24TF", label: "54 mm paper refills", detail: "54 mm x 3.2 m self-adhesive thermal rolls (3-pack)" },
       ],
     },
   },
   {
     id: "hp6",
     name: "HP6-C",
-    aliases: ["vretti HP6C", "Xprinter HP6-C"],
+    aliases: ["vretti HP6C", "VCKHRRY", "Xprinter HP6-C"],
     also: "Handheld 12 mm label maker",
     blurb: "Small labels on 12 mm tape. Great for cables, jars, boxes and shelves.",
     shortMedia: "36 x 12 mm tape",
@@ -92,9 +92,9 @@ export const PRINTER_CATALOG = [
       ["Browser", "Through npx inkless console"],
     ],
     amazon: {
-      printer: { asin: PRINTER_ASINS.hp6, label: "Buy on Amazon" },
+      printer: { asin: PRINTER_ASINS.hp6, host: "www.amazon.de", label: "Buy on Amazon" },
       refills: [
-        { query: "vretti HP6C 12x40mm thermal label tape refill", label: "12 mm tape refills", detail: "12 x 40 mm thermal label tape" },
+        { asin: "B0DJW6K87X", host: "www.amazon.de", label: "12 mm tape refills", detail: "12 x 40 mm waterproof thermal label tape (6 rolls)" },
       ],
     },
   },

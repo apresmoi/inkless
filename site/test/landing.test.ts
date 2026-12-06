@@ -33,7 +33,9 @@ describe("landing page", () => {
     expect(html).toContain('src="/inkless/printers/pm290.jpg"');
     expect(html).toContain('src="/inkless/printers/hp6.jpg"');
     expect(html).toContain('href="https://www.amazon.com/dp/B0FLXNYD1G?tag=apresmoi-20"');
-    expect(html).toContain('href="https://www.amazon.com/dp/B0CYC6HMZ5?tag=apresmoi-20"');
+    expect(html).toContain('href="https://www.amazon.com/dp/B0FLXV24TF?tag=apresmoi-20"');
+    expect(html).toContain('href="https://www.amazon.de/dp/B0F6L6CLPL?tag=apresmoi-20"');
+    expect(html).toContain('href="https://www.amazon.de/dp/B0DJW6K87X?tag=apresmoi-20"');
     expect(html).toContain("54 mm paper refills");
     expect(html).toContain("12 mm tape refills");
     expect(html).toMatch(/rel="sponsored noopener nofollow"/);

@@ -419,8 +419,8 @@ const commands = [
   .printer h3 { margin-top: 18px; font: 600 24px/1.1 var(--sans); letter-spacing: -0.02em; }
   .printer > p { color: var(--ink-soft); font-size: 15px; margin-top: 8px; }
   .printer .printer__also { margin-top: 4px; font: 500 12px var(--mono); color: var(--muted); }
-  .printer__media { position: relative; aspect-ratio: 5 / 4; border-radius: 12px; overflow: hidden; background: #1c1f24; border: 1px solid var(--line); display: grid; place-items: center; }
-  .printer__photo { width: 100%; height: 100%; object-fit: cover; object-position: center; display: block; }
+  .printer__media { position: relative; width: 100%; aspect-ratio: 1 / 1; border-radius: 12px; overflow: hidden; background: #1d2025; border: 1px solid var(--line); }
+  .printer__photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
   .printer__pill { position: absolute; right: 10px; bottom: 10px; font: 500 11px var(--mono); padding: 4px 8px; border-radius: 7px; background: rgba(14, 16, 20, 0.82); color: rgba(255, 255, 255, 0.85); border: 1px solid var(--line); }
   dl { margin: 18px 0 22px; display: grid; gap: 0; }
   dl div { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
@@ -428,7 +428,7 @@ const commands = [
   dd { margin: 0; text-align: right; }
   .printer .btn { margin-top: auto; align-self: flex-start; }
   .printer--add { border-style: dashed; border-color: var(--line-strong); background: transparent; }
-  .printer__plus { aspect-ratio: 5 / 4; display: grid; place-items: center; border-radius: 12px; border: 1px dashed var(--line-strong); font: 300 56px var(--sans); color: var(--accent); }
+  .printer__plus { width: 100%; aspect-ratio: 1 / 1; display: grid; place-items: center; border-radius: 12px; border: 1px dashed var(--line-strong); font: 300 56px var(--sans); color: var(--accent); }
   .printer__links { margin-top: auto; padding-top: 22px; display: flex; flex-wrap: wrap; gap: 10px; }
   .printer__links .btn { margin-top: 0; }
   .printers__note { margin-top: 16px; color: var(--muted); font-size: 13px; }

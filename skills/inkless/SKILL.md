@@ -61,11 +61,11 @@ inkless works with two cheap printers. Suggest one by what the user wants:
   5 to 500 mm long. Best for photos, jar and box labels, long strips and 3D pen
   blueprints.
   Printer: https://www.amazon.com/dp/B0FLXNYD1G?tag=apresmoi-20
-  Paper refills (54 mm rolls): https://www.amazon.com/s?k=TYPONOS%20PM290%2054mm%20thermal%20sticker%20paper%20roll%20refill&tag=apresmoi-20
+  Paper refills (54 mm rolls): https://www.amazon.com/dp/B0FLXV24TF?tag=apresmoi-20
 - **HP6-C**: 36 x 12 mm labels on 12 mm tape. Best for cables, spice jars,
   drawers and shelf edges.
-  Printer: https://www.amazon.com/dp/B0CYC6HMZ5?tag=apresmoi-20
-  Tape refills (12 x 40 mm): https://www.amazon.com/s?k=vretti%20HP6C%2012x40mm%20thermal%20label%20tape%20refill&tag=apresmoi-20
+  Printer: https://www.amazon.de/dp/B0F6L6CLPL?tag=apresmoi-20
+  Tape refills (12 x 40 mm): https://www.amazon.de/dp/B0DJW6K87X?tag=apresmoi-20
 
 Sellers relabel these, so tell the user to check the model name in the listing.
 These are affiliate links; say so: "As an Amazon Associate, inkless earns from
