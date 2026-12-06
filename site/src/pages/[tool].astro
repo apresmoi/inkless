@@ -37,7 +37,9 @@ const tool = Astro.params.tool as keyof typeof tools;
 </html>
 
 <style>
-  :global(body) { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+  /* Pinned to the screen: Safari's toolbars can't leave a strip of page showing, and nothing bounces. */
+  :global(html), :global(body) { background: #111214; }
+  :global(body) { position: fixed; inset: 0; display: flex; flex-direction: column; overflow: hidden; }
   .strip { flex: none; display: flex; align-items: center; gap: 4px; height: 34px; padding: 0 10px; border-bottom: 1px solid var(--line); background: var(--bg); font-size: 12.5px; }
   .strip a { color: var(--muted); text-decoration: none; padding: 4px 8px; border-radius: 6px; }
   .strip a:hover { color: var(--ink); background: var(--field); }
@@ -46,4 +48,6 @@ const tool = Astro.params.tool as keyof typeof tools;
   .console :global(astro-island) { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .console :global(astro-island > *) { flex: 1; min-height: 0; }
   .console__loading { margin: auto; color: var(--muted); font: 500 13px var(--mono); }
+  /* On a phone the console's own top bar is the only header. */
+  @media (max-width: 640px) { .strip { display: none; } }
 </style>

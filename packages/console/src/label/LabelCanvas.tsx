@@ -2,7 +2,7 @@
 // element on top to select, move, resize and rotate.
 import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { DOTS_PER_MM, type Design, type Element, type PrinterId, type RenderedPage } from "inkless";
-import { useElementSize, useRenderedPage } from "../hooks";
+import { useElementSize, useCompact, useRenderedPage } from "../hooks";
 import { Bits, gridSize } from "../ui/Bits";
 import { Icon } from "../ui/controls";
 import { PRINTER_NAMES, elementsInRect, freehandElement, moveElements, pageSize, retarget, snapTo, updateElement, type Size } from "../state/design";
@@ -52,12 +52,15 @@ export function LabelCanvas({
   const size = pageSize(design, page);
   const { result: rendered, error } = useRenderedPage(design, pageIndex);
 
-  const fit = Math.max(1, Math.min((mat.width - 140) / size.w, (mat.height - 90 - CARDS_SPACE) / size.h, 24));
+  // Room around the label: the hud on top, the size notes, and on a desk the other printers' cards below.
+  const compact = useCompact();
+  const room = compact ? { x: 40, y: 110, top: 70, bottom: 40, cards: 0 } : { x: 140, y: 90, top: 56, bottom: 0, cards: CARDS_SPACE };
+  const fit = Math.max(1, Math.min((mat.width - room.x) / size.w, (mat.height - room.y - room.cards) / size.h, 24));
   const scale = zoom === "fit" ? fit : zoom;
   const paper = { w: size.w * scale, h: size.h * scale };
-  const stage = { w: Math.max(mat.width, paper.w + 140), h: Math.max(mat.height, paper.h + 90 + CARDS_SPACE) };
+  const stage = { w: Math.max(mat.width, paper.w + room.x), h: Math.max(mat.height, paper.h + room.y + room.cards) };
   const left = Math.round((stage.w - paper.w) / 2);
-  const top = Math.round(56 + Math.max(0, (stage.h - 56 - CARDS_SPACE - paper.h) / 2));
+  const top = Math.round(room.top + Math.max(0, (stage.h - room.top - room.cards - paper.h - room.bottom) / 2));
 
   const toMm = (event: PointerEvent | ReactPointerEvent) => {
     const rect = overlayRef.current!.getBoundingClientRect();

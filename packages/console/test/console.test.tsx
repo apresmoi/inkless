@@ -169,10 +169,23 @@ describe("tools", () => {
     expect(screen.getByText("Drop a picture").closest("[hidden]")).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: "Blueprint" }));
     expect(await screen.findByRole("button", { name: /^Print all \d+$/ }, { timeout: 4000 })).toBeTruthy();
-    expect(screen.getAllByText("Assemble").length).toBeGreaterThan(0);
+    expect(await screen.findByRole("button", { name: "How to build it" }, { timeout: 4000 })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Edit the labels" }));
     expect(onToolChange).toHaveBeenLastCalledWith("label");
     expect(screen.getByRole("tab", { name: "Label" }).getAttribute("aria-selected")).toBe("true");
+  });
+});
+
+describe("blank paper after PM290 labels", () => {
+  it("prints with the mm set next to the printer, 12 by default", async () => {
+    const sent: (number | undefined)[] = [];
+    const { connection } = fakeConnection({ print: vi.fn(async (design: Design) => { sent.push(design.feedMm); }) });
+    render(<InklessConsole connection={connection} initialDesign={EXAMPLE_DESIGN} />);
+    const feed = screen.getByRole("spinbutton", { name: "Blank after each label, mm" }) as HTMLInputElement;
+    expect(feed.value).toBe("12");
+    fireEvent.change(feed, { target: { value: "5" } });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Print" })); });
+    expect(sent).toEqual([5]);
   });
 });
 
@@ -205,5 +218,38 @@ describe("printing some labels", () => {
     expect(tiles().getAllByRole("button", { name: /^Label/ }).map((t) => t.getAttribute("aria-pressed"))).toEqual(["false", "true", "false"]);
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Print 1 of 3" })); });
     expect(printed[1]).toEqual(["p1"]);
+  });
+});
+
+describe("phone layout", () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+  const phone = () => vi.stubGlobal("matchMedia", (query: string) => ({ matches: true, media: query, addEventListener() {}, removeEventListener() {} }));
+
+  it("keeps one panel under the label and brings up the settings of what you pick", async () => {
+    phone();
+    const { connection } = fakeConnection();
+    render(<InklessConsole connection={connection} />);
+    const panel = screen.getByRole("radiogroup", { name: "Panel" });
+    expect(within(panel).getByRole("radio", { name: "Edit" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.queryByRole("listbox", { name: "Layers" })).toBeNull();
+    fireEvent.click(within(panel).getByRole("radio", { name: /Layers/ }));
+    const layers = screen.getByRole("listbox", { name: "Layers" });
+    fireEvent.click(within(layers).getAllByRole("option")[0]);
+    expect(screen.getByRole("listbox", { name: "Layers" })).toBeTruthy(); // picking a layer keeps the list
+    fireEvent.click(within(panel).getByRole("radio", { name: "Label" }));
+    fireEvent.click(screen.getByRole("button", { name: "Text" }));
+    expect(within(panel).getByRole("radio", { name: "Edit" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("textbox", { name: "Text" })).toBeTruthy();
+  });
+
+  it("puts the printer, the feed and the agent copy behind the ⋯ button", () => {
+    phone();
+    const { connection } = fakeConnection();
+    render(<InklessConsole connection={connection} />);
+    const more = screen.getByRole("button", { name: "Printer and more" });
+    expect(screen.getByRole("combobox", { name: "Printer" }).closest(".topbar-more")?.classList.contains("open")).toBe(false);
+    fireEvent.click(more);
+    expect(more.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("combobox", { name: "Printer" }).closest(".topbar-more")?.classList.contains("open")).toBe(true);
   });
 });

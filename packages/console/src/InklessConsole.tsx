@@ -79,11 +79,15 @@ export function InklessConsole({ connection, initialTool = "label", initialDesig
   // After a failed print: which labels of which design did not come out.
   const [leftover, setLeftover] = useState<{ design: Design; pages: number[] } | null>(null);
   const leftoverFor = (target: Design) => (leftover?.design === target ? formatPageList(leftover.pages) : undefined);
+  // Blank paper after each PM290 label, remembered in this browser; a design can set its own.
+  const [feedMm, setFeedMm] = useState(readFeed);
+  const changeFeed = (mm: number) => { setFeedMm(mm); try { localStorage.setItem(FEED_KEY, String(mm)); } catch { /* private mode: keep it for this visit */ } };
   const print = (target: Design, pages?: string) => attempt(async () => {
     const chosen = pages ? parsePageList(pages, target.pages.length) : target.pages.map((_, i) => i);
+    const sent = target.printer === "pm290" && target.feedMm === undefined ? { ...target, feedMm } : target;
     setLeftover(null);
     try {
-      await connection.print(chosen.length === target.pages.length ? target : { ...target, pages: chosen.map((i) => target.pages[i]) });
+      await connection.print(chosen.length === target.pages.length ? sent : { ...sent, pages: chosen.map((i) => target.pages[i]) });
     } catch (error) {
       const rest = (error as { remaining?: number[] }).remaining;
       if (rest?.length && target.pages.length > 1) setLeftover({ design: target, pages: rest.map((j) => chosen[j]) });
@@ -180,6 +184,8 @@ export function InklessConsole({ connection, initialTool = "label", initialDesig
         design={design}
         showLive={showAgentPanel}
         onPrinter={(printer) => set(retarget(design, printer).design)}
+        feedMm={feedMm}
+        onFeed={changeFeed}
         onConnect={() => attempt(() => connection.connect(design.printer))}
         onAgent={showAgentPanel ? handOff : copyForAgent}
       />
@@ -233,8 +239,18 @@ export function InklessConsole({ connection, initialTool = "label", initialDesig
   );
 }
 
+const FEED_KEY = "inkless.feedMm";
+/** The PM290's blank paper after each label: what this browser last chose, or 12 mm. */
+function readFeed(): number {
+  try {
+    const mm = Number(localStorage.getItem(FEED_KEY) ?? "");
+    if (localStorage.getItem(FEED_KEY) !== null && mm >= 0 && mm <= 50) return mm;
+  } catch { /* storage blocked */ }
+  return 12;
+}
+
 function TopBar({
-  tool, onTool, state, design, showLive, onPrinter, onConnect, onAgent,
+  tool, onTool, state, design, showLive, onPrinter, feedMm, onFeed, onConnect, onAgent,
 }: {
   tool: Tool;
   onTool: (tool: Tool) => void;
@@ -242,12 +258,25 @@ function TopBar({
   design: Design;
   showLive: boolean;
   onPrinter: (printer: PrinterId) => void;
+  feedMm: number;
+  onFeed: (mm: number) => void;
   onConnect: () => void;
   /** Copy the label for an agent (website) or hand it to the connected one (CLI). */
   onAgent: () => void;
 }) {
   const { status, message } = state.printer;
   const session = state.session;
+  const [more, setMore] = useState(false);
+  const moreRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!more) return;
+    const away = (event: PointerEvent) => {
+      const target = event.target as HTMLElement;
+      if (!moreRef.current?.contains(target) && !target.closest?.(".more-btn")) setMore(false);
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [more]);
   const length = design.printer === "pm290" ? ` · ${design.size.heightMm} mm long` : "";
   const statusText = {
     disconnected: state.kind === "agent" ? "Check printer" : "Connect",
@@ -275,22 +304,35 @@ function TopBar({
           {session?.live ? `Live with ${session.agentName || "your agent"}` : "Waiting for the console server"}
         </div>
       )}
-      <button type="button" className="btn small agent-btn" onClick={onAgent}
-        title={showLive ? "Send this label to your agent" : "Copy this label and how to use it, then paste it to your agent"}>
-        {showLive ? "Send to agent" : "Copy for agent"}
-      </button>
-      <label className="printer">
-        <select aria-label="Printer" value={design.printer} onChange={(event) => onPrinter(event.target.value as PrinterId)}>
-          <option value="pm290">{PRINTER_NAMES.pm290} · 48 mm roll{length}</option>
-          <option value="hp6">{PRINTER_NAMES.hp6} · 36×12 mm labels</option>
-        </select>
-      </label>
+      {/* On a phone these sit behind the ⋯ button; on a desk they are inline. */}
+      <div className={`topbar-more${more ? " open" : ""}`} ref={moreRef}>
+        <button type="button" className="btn small agent-btn" onClick={() => { setMore(false); onAgent(); }}
+          title={showLive ? "Send this label to your agent" : "Copy this label and how to use it, then paste it to your agent"}>
+          {showLive ? "Send to agent" : "Copy for agent"}
+        </button>
+        <label className="printer">
+          <select aria-label="Printer" value={design.printer} onChange={(event) => onPrinter(event.target.value as PrinterId)}>
+            <option value="pm290">{PRINTER_NAMES.pm290} · 48 mm roll{length}</option>
+            <option value="hp6">{PRINTER_NAMES.hp6} · 36×12 mm labels</option>
+          </select>
+        </label>
+        {design.printer === "pm290" && (
+          <label className="feed" title="Blank paper after each label, so its end clears the tear edge">
+            <input type="number" min={0} max={50} step={1} value={feedMm} aria-label="Blank after each label, mm"
+              onChange={(event) => { const mm = Number(event.target.value); if (event.target.value !== "" && mm >= 0 && mm <= 50) onFeed(mm); }} />
+            <span>mm after</span>
+          </label>
+        )}
+      </div>
       {state.canPrint && (
         <button type="button" className={`link-status ${status}`} title={message} onClick={onConnect} disabled={status === "connecting" || status === "printing"}>
           <b />
           {statusText}
         </button>
       )}
+      <button type="button" className={`more-btn${more ? " on" : ""}`} aria-label="Printer and more" aria-expanded={more} onClick={() => setMore(!more)}>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="4" cy="10" r="1.6" /><circle cx="10" cy="10" r="1.6" /><circle cx="16" cy="10" r="1.6" /></svg>
+      </button>
     </header>
   );
 }

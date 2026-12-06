@@ -57,7 +57,7 @@ export function ImageStudio({
   }
 
   return (
-    <div className="main label-main" onDragOver={(event) => event.preventDefault()} onDrop={onDrop}>
+    <div className="main label-main image-main" onDragOver={(event) => event.preventDefault()} onDrop={onDrop}>
       <aside className="side">
         <Section title="Picture">
           <button type="button" className="drop" onClick={() => fileInput.current?.click()}>

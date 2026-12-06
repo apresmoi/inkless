@@ -72,3 +72,14 @@ export function useElementSize(ref: RefObject<HTMLElement | null>) {
   }, [ref]);
   return size;
 }
+
+/** Phones and tablets held upright: the console stacks into one column with the label pinned on top. */
+export const COMPACT_QUERY = "(max-width: 1023px)";
+export function useCompact() {
+  const query = typeof matchMedia === "function" ? matchMedia(COMPACT_QUERY) : null;
+  return useSyncExternalStore(
+    (change) => { query?.addEventListener("change", change); return () => query?.removeEventListener("change", change); },
+    () => !!query?.matches,
+    () => false,
+  );
+}
