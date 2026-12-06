@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">inkless</string>
+    <string name="title_activity_main">inkless</string>
+    <string name="package_name">sh.inkless.app</string>
+    <string name="custom_url_scheme">sh.inkless.app</string>
+</resources>
