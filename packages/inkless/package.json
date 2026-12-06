@@ -42,6 +42,7 @@
     "console-dist",
     "skills",
     "native/linux",
+    "native/windows",
     "native/macos/build/InklessBluetooth.app",
     "LICENSE"
   ],

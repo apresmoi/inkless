@@ -90,8 +90,8 @@ BITMAP 0,0,48,<height>,1,<data>ALLEND
   `PRINT` prints a second copy.
 - `SIZE` height must equal `bitmap dots / 8` exactly, or the buffer replays.
 - 48 bytes/row = 384 dots = 48 mm at 203 dpi.
-- Each label carries 7 mm of blank rows after it: the tear edge sits about 6 mm
-  past the head, and without them the label's end stays inside.
+- Each label carries 12 mm of blank rows after it: the tear edge sits about
+  10.5 mm past the head, and without them the label's end stays inside.
 - After a label completes, the printer drops a new job for about 1 s (0.5 s fails,
   1 s works); labels on one link are sent 1.5 s apart.
 - The shared job builder matches the captured app framing: no GAP command,
@@ -114,6 +114,15 @@ make check                             # every test, no printer
 
 Linux is verified for the PM290 hello on LeDeluge (the 4090 box); a portable Node
 and a copy of the package live in `~/inkless-test` there.
+
+Windows prints through the outgoing COM port Windows creates for a paired SPP
+printer (`native/windows/spp.ps1`, PowerShell plus .NET SerialPort, no extra
+dependencies). Verified 2026-12-06: a PM290 check and a full print from a
+Windows 11 VM on LeDeluge (`~/windows-vm`, dockur/windows with the box's Intel
+Bluetooth passed through; it takes that radio from Linux while running). Over
+SSH, WinRT pairing fails; `BluetoothAuthenticateDeviceEx` plus
+`BluetoothSetServiceState` for SPP pairs it. A default execution policy blocks
+`npm.ps1`, so use the `.cmd` shims there.
 
 ## Gotchas
 
