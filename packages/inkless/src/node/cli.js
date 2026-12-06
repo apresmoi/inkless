@@ -259,6 +259,36 @@ const withPrinter = async (printer, values, log, job) => {
   }
 };
 
+/** Which paired Bluetooth devices are supported printers: [{ printer, name, address }]. */
+export const supportedPrinters = (devices) => devices.flatMap((d) => {
+  const printer = Object.values(printers).find((p) => d.name.toLowerCase().includes(p.bluetoothName.toLowerCase()));
+  return printer ? [{ printer, name: d.name, address: d.address }] : [];
+});
+
+const pairedPrinters = async () => supportedPrinters(await pairedDevices().catch(() => []));
+
+/**
+ * The printer to talk to when the command did not name one: the only paired
+ * printer, or a choice when there are several (asked in a terminal, an error
+ * that lists them otherwise, so agents never print on a guess).
+ */
+async function choosePrinter(values, log, { model } = {}) {
+  const paired = (await pairedPrinters()).filter((p) => !model || p.printer.id === model);
+  if (values.address) return paired.find((p) => p.address.toLowerCase() === values.address.toLowerCase()) ?? null;
+  if (paired.length <= 1) return paired[0] ?? null;
+  const list = paired.map((p, i) => `  ${i + 1}. ${p.name}  ${p.address}  (--printer ${p.printer.id} --address ${p.address})`).join("\n");
+  if (!process.stdin.isTTY || !process.stdout.isTTY) fail(`several printers are paired; pick one with --printer and --address:\n${list}`);
+  const { createInterface } = await import("node:readline/promises");
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    const answer = Number(await rl.question(`Which printer?\n${list}\n> `));
+    if (!paired[answer - 1]) fail("no printer picked; nothing sent");
+    return paired[answer - 1];
+  } finally {
+    rl.close();
+  }
+}
+
 async function listPrinters(log) {
   for (const p of Object.values(printers)) {
     const size = p.media.kind === "roll" ? `${p.media.widthMm} mm roll` : `${p.media.widthMm}x${p.media.heightMm} mm labels`;
@@ -270,6 +300,14 @@ async function listPrinters(log) {
 }
 
 async function printOrPreview(command, input, values, log) {
+  const namesItsPrinter = values.format || input?.endsWith(".json");
+  if (command === "print" && !values["export-job"] && !values.printer && !values.name && !namesItsPrinter) {
+    const chosen = await choosePrinter(values, log);
+    if (chosen) {
+      values = { ...values, printer: chosen.printer.id, address: chosen.address };
+      log(`using ${chosen.name} ${chosen.address}`);
+    }
+  }
   const design = await designFromInput(input, values, getPrinter(values.printer));
   const printer = getPrinter(design.printer);
   if (values.printer && values.printer !== design.printer && input?.endsWith(".json")) fail(`the design is for ${design.printer}; drop --printer or edit the design`);
@@ -286,8 +324,10 @@ async function printOrPreview(command, input, values, log) {
     const job = printer.buildJob({ ...pages[0], density: design.density ?? density });
     return log(`saved ${job.length} printer bytes to ${await save(values["export-job"], job)}; nothing sent`);
   }
+  // A design names its printer; find that one among the paired printers.
+  const address = values.address ?? (values.name ? undefined : (await choosePrinter(values, log, { model: printer.id }))?.address);
   const count = await printPages(design, pages, {
-    openTransport, address: values.address, name: values.name, density, log,
+    openTransport, address, name: values.name, density, log,
     onStatus: (m) => process.env.INKLESS_VERBOSE && log(m),
   });
   log(`printed ${count} ${count === 1 ? "label" : "labels"}; the ${printer.name} confirmed it finished`);
@@ -417,9 +457,23 @@ export async function main(argv, { log = console.log } = {}) {
   if (command === "help") return log(USAGE);
   if (command === "printers") return listPrinters(log);
   if (command === "check") {
-    const printer = getPrinter(values.printer);
-    await withPrinter(printer, values, log);
-    return log(`${printer.name} answered its ${printer.handshakeName}; nothing printed`);
+    // Named: check that one. Otherwise check every paired supported printer.
+    const targets = values.printer || values.address || values.name
+      ? [{ printer: getPrinter(values.printer ?? (await choosePrinter(values, log))?.printer.id), address: values.address, name: values.name }]
+      : await pairedPrinters();
+    if (!targets.length) fail("no supported printer is paired; pair it in your Bluetooth settings, or pass --printer and --address");
+    let failed = 0;
+    for (const t of targets) {
+      try {
+        await withPrinter(t.printer, { address: t.address, name: t.name }, log);
+        log(`${t.printer.name} answered its ${t.printer.handshakeName}; nothing printed`);
+      } catch (error) {
+        failed++;
+        log(`${t.name ?? t.printer.name} ${t.address ?? ""}: ${error.message}`.replace(/ +:/, ":"));
+      }
+    }
+    if (failed) process.exitCode = 1;
+    return;
   }
   if (command === "print" || command === "preview") return printOrPreview(command, input, values, log);
   if (command === "blueprint") return runBlueprint(input, values, log);

@@ -115,3 +115,13 @@ test("help lists every command", async () => {
   for (const word of ["console show", "console say", "console wait", "console get", "console stop", "blueprint", "skill install"]) assert.ok(stdout.includes(word), word);
   assert.ok(!stdout.includes("\u2014"));
 });
+
+test("paired devices map to supported printers by name", async () => {
+  const { supportedPrinters } = await import("../src/node/cli.js");
+  const found = supportedPrinters([
+    { name: "HP6-C", address: "03:02:f9:5e:d3:23" },
+    { name: "AirPods", address: "38:ec:0d:57:be:9f" },
+    { name: "PM290", address: "82:a7:35:02:f3:e2" },
+  ]);
+  assert.deepEqual(found.map((p) => [p.printer.id, p.address]), [["hp6", "03:02:f9:5e:d3:23"], ["pm290", "82:a7:35:02:f3:e2"]]);
+});

@@ -35,8 +35,11 @@ npx inkless preview art.png --out /tmp/inkless/preview.png   # look at it first
 npx inkless print art.png                                    # then print (only when asked)
 npx inkless print "line one\nline two"                       # plain text
 npx inkless preview label.json                               # a design file
-npx inkless check                                            # is the printer there? prints nothing
+npx inkless check                                            # every paired printer answers? prints nothing
 ```
+With one supported printer paired, `print` uses it. With several, `print` stops and lists
+them: pass `--printer <id> --address <MAC>` from that list. Never guess a printer.
+
 
 The preview PNG is exactly what the printer burns, one pixel per dot. A design
 with several pages makes `preview-1.png`, `preview-2.png`, ... and prints one

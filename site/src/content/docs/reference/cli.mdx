@@ -11,10 +11,12 @@ Node 22 or newer, on macOS or Linux. Pair the printer and close its phone app fi
 
 ```sh
 inkless preview <file|text>    # the exact black and white result as a PNG; no printer
-inkless check                  # the printer answers; nothing prints
+inkless check                  # every paired printer answers; nothing prints
 inkless print <file|text>      # print, then wait until the printer is done
 inkless printers               # supported printers and the ones you paired
 ```
+With one supported printer paired, `print` uses it. With several, it asks which one in a terminal, or lists them so you can pass `--printer` and `--address`.
+
 
 `print` and `preview` take an image, a text file, quoted text (`"line one\nline two"`), `-` for stdin, or a design file (`*.json` with `"version": 1`). A design prints every page.
 
