@@ -1,5 +1,7 @@
 // @ts-check
 import { parseArgs } from "node:util";
+import { spawn } from "node:child_process";
+import { homedir } from "node:os";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, extname, join, resolve } from "node:path";
 import { printers, getPrinter } from "../core/printers/index.js";
@@ -8,6 +10,7 @@ import { DEMO_MODELS, LABELS, MODEL_TYPES, demoModel, loadModel, makeBlueprint }
 import { previewPng } from "./artwork.js";
 import { designFor, printPages, readDesignFile, renderPages } from "./design.js";
 import { openTransport, pairedDevices } from "./transports/index.js";
+import { canPick, picker } from "./picker.js";
 import { startConsoleServer } from "./console/server.js";
 import { printerActions } from "./console/actions.js";
 import { ask, call, findServer, openBrowser, requireServer, startBackground } from "./console/client.js";
@@ -267,36 +270,82 @@ export const supportedPrinters = (devices) => devices.flatMap((d) => {
 
 const pairedPrinters = async () => supportedPrinters(await pairedDevices().catch(() => []));
 
+const configPath = () => join(homedir(), ".inkless", "config.json");
+
+async function readConfig() {
+  try { return JSON.parse(await readFile(configPath(), "utf8")); } catch { return {}; }
+}
+
+async function saveDefaultPrinter(p) {
+  const config = await readConfig();
+  config.defaultPrinter = { printer: p.printer.id, name: p.name, address: p.address };
+  await save(configPath(), JSON.stringify(config, null, 2) + "\n");
+}
+
+const listLines = (paired) => paired.map((p, i) => `  ${i + 1}. ${p.name}  ${p.address}  (--printer ${p.printer.id} --address ${p.address})`).join("\n");
+
 /**
  * The printer to talk to when the command did not name one: the only paired
- * printer, or a choice when there are several (asked in a terminal, an error
- * that lists them otherwise, so agents never print on a guess).
+ * printer, the default set with `inkless printers`, or a pick from a list.
+ * Without a terminal (agents) it stops and lists them, so nothing prints on a guess.
  */
 async function choosePrinter(values, log, { model } = {}) {
   const paired = (await pairedPrinters()).filter((p) => !model || p.printer.id === model);
   if (values.address) return paired.find((p) => p.address.toLowerCase() === values.address.toLowerCase()) ?? null;
   if (paired.length <= 1) return paired[0] ?? null;
-  const list = paired.map((p, i) => `  ${i + 1}. ${p.name}  ${p.address}  (--printer ${p.printer.id} --address ${p.address})`).join("\n");
-  if (!process.stdin.isTTY || !process.stdout.isTTY) fail(`several printers are paired; pick one with --printer and --address:\n${list}`);
-  const { createInterface } = await import("node:readline/promises");
-  const rl = createInterface({ input: process.stdin, output: process.stdout });
-  try {
-    const answer = Number(await rl.question(`Which printer?\n${list}\n> `));
-    if (!paired[answer - 1]) fail("no printer picked; nothing sent");
-    return paired[answer - 1];
-  } finally {
-    rl.close();
-  }
+  const preferred = (await readConfig()).defaultPrinter;
+  const fallback = preferred && paired.find((p) => p.address.toLowerCase() === preferred.address?.toLowerCase());
+  if (fallback) return fallback;
+  if (!canPick()) fail(`several printers are paired; pick one with --printer and --address, or set a default with inkless printers:\n${listLines(paired)}`);
+  const { result } = picker({
+    title: "Which printer?",
+    rows: paired.map((p) => ({ label: p.name, detail: p.address })),
+    hint: "↑↓ move · enter print here · q cancel · inkless printers sets a default",
+  });
+  const picked = await result;
+  if (!picked) fail("no printer picked; nothing sent");
+  return paired[picked.index];
+}
+
+/** Open the system's Bluetooth settings to pair a printer. */
+function openBluetoothSettings(log) {
+  if (process.platform === "darwin") spawn("open", ["x-apple.systempreferences:com.apple.BluetoothSettings"], { stdio: "ignore", detached: true }).unref();
+  else log("Pair it with bluetoothctl: power on, scan on, pair <MAC>, trust <MAC>");
 }
 
 async function listPrinters(log) {
-  for (const p of Object.values(printers)) {
-    const size = p.media.kind === "roll" ? `${p.media.widthMm} mm roll` : `${p.media.widthMm}x${p.media.heightMm} mm labels`;
-    log(`${p.id.padEnd(7)} ${p.name}${p.aliases.length ? ` (${p.aliases.join(", ")})` : ""}, ${size}`);
+  const paired = await pairedPrinters();
+  const preferred = (await readConfig()).defaultPrinter;
+  const isDefault = (p) => preferred && p.address.toLowerCase() === preferred.address?.toLowerCase();
+  if (!canPick()) {
+    for (const p of Object.values(printers)) {
+      const size = p.media.kind === "roll" ? `${p.media.widthMm} mm roll` : `${p.media.widthMm}x${p.media.heightMm} mm labels`;
+      log(`${p.id.padEnd(7)} ${p.name}${p.aliases.length ? ` (${p.aliases.join(", ")})` : ""}, ${size}`);
+    }
+    log(paired.length ? `\npaired:\n${paired.map((p) => `  ${p.name}  ${p.address}${isDefault(p) ? "  (default)" : ""}`).join("\n")}` : "\nno supported printer is paired");
+    return;
   }
-  const devices = await pairedDevices().catch((e) => (log(`paired devices: ${e.message}`), []));
-  const known = devices.filter((d) => Object.values(printers).some((p) => d.name.toLowerCase().includes(p.bluetoothName.toLowerCase())));
-  log(known.length ? `\npaired:\n${known.map((d) => `  ${d.name}  ${d.address}`).join("\n")}` : "\nno supported printer is paired");
+  // Live list: check each printer in turn while the list is open.
+  for (;;) {
+    const rows = [
+      ...paired.map((p) => ({ label: p.name, detail: `${p.address}${isDefault(p) ? "  default" : ""}`, status: "checking…", tone: /** @type {const} */ ("wait") })),
+      { label: "Pair a new printer…", detail: "opens Bluetooth settings" },
+    ];
+    const view = picker({ title: "Printers on this computer", rows, hint: "↑↓ move · enter set as default · c check again · q quit", keys: { c: "check" } });
+    (async () => {
+      for (const [i, p] of paired.entries()) {
+        await withPrinter(p.printer, { address: p.address }, () => {})
+          .then(() => view.update(i, { status: "ready", tone: "ok" }))
+          .catch(() => view.update(i, { status: "off, asleep or busy", tone: "bad" }));
+      }
+    })();
+    const picked = await view.result;
+    if (!picked) return;
+    if (picked.action === "check") continue;
+    if (picked.index === paired.length) return openBluetoothSettings(log);
+    await saveDefaultPrinter(paired[picked.index]);
+    return log(`${paired[picked.index].name} is now the default printer`);
+  }
 }
 
 async function printOrPreview(command, input, values, log) {
