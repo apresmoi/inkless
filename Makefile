@@ -9,7 +9,7 @@ node_modules: package.json packages/inkless/package.json
 	npm install
 	touch node_modules
 
-$(HELPER): packages/inkless/native/macos/main.m packages/inkless/native/macos/Info.plist
+$(HELPER): packages/inkless/native/macos/main.m packages/inkless/native/macos/Info.plist packages/inkless/native/apple/InklessBLEPipe.h packages/inkless/native/apple/InklessBLEPipe.m
 	sh packages/inkless/native/macos/build.sh
 
 # No printer needed: captured-job parity, protocols, transports and the CLI.

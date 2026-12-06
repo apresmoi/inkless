@@ -53,6 +53,7 @@ Options for print and preview:
 Connection (print, check, console):
   --address <MAC>          pick the printer by Bluetooth address
   --name <text>            pick a paired printer by name
+  --ble                    use Bluetooth Low Energy (macOS) instead of Classic SPP
 
 Blueprint:
   --method slotted|stacked|radial|unfold
@@ -114,6 +115,7 @@ const OPTIONS = /** @type {const} */ ({
   feed: { type: "string" },
   address: { type: "string" },
   name: { type: "string" },
+  ble: { type: "boolean", default: false },
   method: { type: "string" },
   fill: { type: "string" },
   height: { type: "string" },
@@ -137,7 +139,7 @@ const OPTIONS = /** @type {const} */ ({
 });
 
 const ART = ["printer", "style", "level", "size", "width", "invert"];
-const CONNECT = ["address", "name"];
+const CONNECT = ["address", "name", "ble"];
 const FORMAT = ["format", "set"];
 
 /** Per command: the options it accepts and how many words follow it, so a typo never silently does nothing. */
@@ -258,7 +260,7 @@ async function savePreviews(pages, base, log) {
 }
 
 const withPrinter = async (printer, values, log, job) => {
-  const transport = await openTransport({ printer, address: values.address, name: values.name });
+  const transport = await openTransport({ printer, address: values.address, name: values.name, ble: values.ble });
   try {
     log(`connected to ${transport.info.name || printer.name} ${transport.info.address ?? ""}`.trim());
     await runSession({ transport, printer, job, onStatus: (m) => process.env.INKLESS_VERBOSE && log(m) });
@@ -355,7 +357,7 @@ async function listPrinters(log) {
 
 async function printOrPreview(command, input, values, log) {
   const namesItsPrinter = values.format || input?.endsWith(".json");
-  if (command === "print" && !values["export-job"] && !values.printer && !values.name && !namesItsPrinter) {
+  if (command === "print" && !values["export-job"] && !values.printer && !values.name && !values.ble && !namesItsPrinter) {
     const chosen = await choosePrinter(values, log);
     if (chosen) {
       values = { ...values, printer: chosen.printer.id, address: chosen.address };
@@ -384,12 +386,12 @@ async function printOrPreview(command, input, values, log) {
     const job = printer.buildJob({ ...pages[0], density: design.density ?? density, feedMm: design.feedMm });
     return log(`saved ${job.length} printer bytes to ${await save(values["export-job"], job)}; nothing sent`);
   }
-  // A design names its printer; find that one among the paired printers.
-  const address = values.address ?? (values.name ? undefined : (await choosePrinter(values, log, { model: printer.id }))?.address);
+  // A design names its printer; find that one among the paired printers (Classic SPP only).
+  const address = values.address ?? (values.name || values.ble ? undefined : (await choosePrinter(values, log, { model: printer.id }))?.address);
   let count;
   try {
     count = await printPages(design, pages, {
-      openTransport, address, name: values.name, density, log, only,
+      openTransport, address, name: values.name, ble: values.ble, density, log, only,
       onStatus: (m) => process.env.INKLESS_VERBOSE && log(m),
     });
   } catch (error) {

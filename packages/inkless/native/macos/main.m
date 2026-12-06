@@ -13,6 +13,7 @@
 
 #import <AppKit/AppKit.h>
 #import <IOBluetooth/IOBluetooth.h>
+#import "../apple/InklessBLEPipe.h"
 #import <errno.h>
 #import <signal.h>
 #import <sys/socket.h>
@@ -92,7 +93,13 @@ static void Fail(NSString *message) {
 }
 @end
 
-@interface Pipe : NSObject <IOBluetoothRFCOMMChannelDelegate>
+@protocol BytePipe <NSObject>
+- (void)start;
+- (void)write:(NSData *)data;
+- (void)quit;
+@end
+
+@interface Pipe : NSObject <IOBluetoothRFCOMMChannelDelegate, BytePipe>
 @property(nonatomic, copy) NSDictionary<NSString *, id> *options;
 @property(nonatomic, strong) IOBluetoothDevice *device;
 @property(nonatomic, strong) IOBluetoothRFCOMMChannel *channel;
@@ -205,7 +212,47 @@ static void Fail(NSString *message) {
 }
 @end
 
-static void ReadLoop(Pipe *pipe) {
+@interface BLEAdapter : NSObject <BytePipe>
+@property(nonatomic, copy) NSDictionary<NSString *, id> *options;
+@property(nonatomic, strong) InklessBLEPipe *ble;
+@end
+
+@implementation BLEAdapter
+- (void)start {
+    InklessBLEOptions *opts = [InklessBLEOptions new];
+    opts.name = self.options[@"name"];
+    opts.address = self.options[@"address"];
+    self.ble = [[InklessBLEPipe alloc] initWithOptions:opts];
+    self.ble.onOpen = ^(NSUInteger mtu, NSString *name, NSString *address) {
+        SendJSON('O', @{
+            @"mtu": @(mtu),
+            @"name": name ?: @"",
+            @"address": address ?: @"",
+        });
+    };
+    self.ble.onData = ^(NSData *bytes) {
+        SendFrame('D', bytes);
+    };
+    self.ble.onError = ^(NSString *message) {
+        Fail(message);
+    };
+    [self.ble open];
+}
+
+- (void)write:(NSData *)data {
+    [self.ble write:data completion:^(NSError * _Nullable error) {
+        if (error) Fail(error.localizedDescription ?: @"BLE write failed");
+        else SendFrame('A', nil);
+    }];
+}
+
+- (void)quit {
+    [self.ble close];
+    exit(0);
+}
+@end
+
+static void ReadLoop(id<BytePipe> pipe) {
     FrameReader *reader = [FrameReader new];
     uint8_t buffer[65536];
     for (;;) {
@@ -255,7 +302,8 @@ static BOOL SelfTest(void) {
     if (frames.count != 2 || [frames[0][0] intValue] != 'W' || ![frames[0][1] isEqual:payload]) return NO;
     if ([frames[1][0] intValue] != 'Q' || [frames[1][1] length] != 0) return NO;
     uint8_t oversized[5] = {'W', 0xFF, 0xFF, 0xFF, 0xFF};
-    return ![[FrameReader new] push:oversized length:5 into:frames];
+    if ([[FrameReader new] push:oversized length:5 into:frames]) return NO;
+    return InklessBLERunSelfTest();
 }
 
 int main(int argc, const char *argv[]) {
@@ -271,6 +319,7 @@ int main(int argc, const char *argv[]) {
         NSString *socketPath = nil;
         pid_t parent = 0;
         BOOL list = NO;
+        BOOL useBLE = NO;
         for (int i = 1; i < argc; i++) {
             NSString *arg = @(argv[i]);
             NSString *value = i + 1 < argc ? @(argv[i + 1]) : nil;
@@ -280,6 +329,7 @@ int main(int argc, const char *argv[]) {
             else if ([arg isEqualToString:@"--name"] && value) { options[@"name"] = value; i++; }
             else if ([arg isEqualToString:@"--require-paired"]) options[@"requirePaired"] = @YES;
             else if ([arg isEqualToString:@"--open-baseband"]) options[@"openBaseband"] = @YES;
+            else if ([arg isEqualToString:@"--ble"]) useBLE = YES;
             else if ([arg isEqualToString:@"--list"]) list = YES;
         }
         if (!socketPath || (gSocket = ConnectSocket(socketPath)) < 0) {
@@ -288,6 +338,19 @@ int main(int argc, const char *argv[]) {
         }
         if (parent > 1) WatchParent(parent);
         if (list) {
+            if (useBLE) {
+                NSApplication *app = NSApplication.sharedApplication;
+                [app setActivationPolicy:NSApplicationActivationPolicyProhibited];
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    [InklessBLEPipe scanWithTimeout:4.0 completion:^(NSArray<NSDictionary<NSString *, id> *> *devices, NSString * _Nullable error) {
+                        if (error) Fail(error);
+                        SendJSON('L', devices);
+                        exit(0);
+                    }];
+                });
+                [app run];
+                return 0;
+            }
             NSMutableArray *devices = [NSMutableArray array];
             for (IOBluetoothDevice *device in IOBluetoothDevice.pairedDevices) {
                 [devices addObject:@{
@@ -301,13 +364,21 @@ int main(int argc, const char *argv[]) {
         }
         if (!options[@"address"] && !options[@"name"]) Fail(@"pass --address or --name");
 
-        Pipe *pipe = [Pipe new];
-        pipe.options = options;
-        pipe.writeQueue = dispatch_queue_create("inkless.bluetooth.write", DISPATCH_QUEUE_SERIAL);
+        id<BytePipe> pipe = nil;
+        if (useBLE) {
+            BLEAdapter *adapter = [BLEAdapter new];
+            adapter.options = options;
+            pipe = adapter;
+        } else {
+            Pipe *spp = [Pipe new];
+            spp.options = options;
+            spp.writeQueue = dispatch_queue_create("inkless.bluetooth.write", DISPATCH_QUEUE_SERIAL);
+            pipe = spp;
+        }
         [NSThread detachNewThreadWithBlock:^{ ReadLoop(pipe); }];
         NSApplication *app = NSApplication.sharedApplication;
         [app setActivationPolicy:NSApplicationActivationPolicyProhibited];
-        [pipe performSelector:@selector(start) withObject:nil afterDelay:0.1];
+        [(NSObject *)pipe performSelector:@selector(start) withObject:nil afterDelay:0.1];
         [app run];
     }
     return 1;

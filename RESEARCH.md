@@ -125,6 +125,48 @@ hardware-verified Swift CLI from `card.png`, and the JavaScript port matches the
 byte for byte. Replace that with a fresh capture of a physically verified app
 print.
 
+## Verified BLE path (CoreBluetooth, macOS / iOS)
+
+Verified on 2026-12-06 against both printers over macOS CoreBluetooth
+(`packages/inkless/native/apple/InklessBLEPipe.{h,m}`, exposed in the CLI via
+`--ble`). Both printers accept the exact same job bytes, handshakes, and
+completion rules as Classic SPP, with **no Jieli RCSP authentication** and
+**no NUL scrubbing**.
+
+| Field | PM290 | HP6-C |
+|---|---|---|
+| Advertised name | `PM290` | `HP6-C` |
+| Advertised services | `AF30` | none |
+| Manufacturer data | `82a73502f3e2` (6-byte Classic MAC) | `00000302f95ed323` (`00 00` + 6-byte MAC) |
+| Print service | `FF00` | `FF00` |
+| Write characteristic | `FF02` (`writeNR` only; `FF04` also answers `CONFIG?`) | `FF02` (`write`, `writeNR`) |
+| Reply notify | `FF01` (`CONFIG`, `f0 00 ...`, `63 00`) | `FF01` (`64 f2 ...`, `64 ff ...`) |
+| Flow-control notify | `FF03` (`01 07` then `02 7f 00`, one-shot; no per-packet refills) | `FF03` (`01 07`, `02 c0 00`, plus `01 01` per-packet refills) |
+| Reported chunk limit (`02 lo hi`) | 127 bytes (`0x007f`) | 192 bytes (`0x00c0`) |
+| CoreBluetooth `maxWriteWithoutResponse` | 500 bytes | 237 bytes (20 at connect, 237 after discovery) |
+| Write type & pacing | `writeWithoutResponse`, <= 127 B, 12 ms pace | `writeWithoutResponse`, <= 192 B, 12 ms pace |
+
+Key findings that resolved the historical BLE issues:
+
+- **No RCSP auth needed on `FF02`.** Both printers answer their SPP handshake
+  (`CONFIG?` on PM290, `64 12 01 ... 9b` on HP6-C) on `FF02`/`FF01` immediately
+  after subscribing to `FF01` and `FF03`. Never send RCSP opcode 11 on `AE01`.
+- **Root cause of the old horizontal wrap and truncation.** PM290's `FF03`
+  announces a 127-byte firmware packet limit (`02 7f 00`) and takes ~0.7 to 1.0 s
+  after notification subscribe to warm up. The discarded BLE experiments sent
+  160-byte headers, used `GAP 0 mm,0 mm` / `\r\nALLEND\r\n` instead of the
+  captured SPP framing, and scrubbed `00/0A/0D/1A` bytes after misattributing
+  unpaced buffer overflow to C-string truncation. Sending the exact SPP job in
+  <= 127-byte chunks paced at 12 ms (without gating on `FF03` credit refills,
+  which PM290 does not emit) delivers all bytes cleanly and returns `f0 00 ...`
+  followed by `63 00`.
+- **HP6-C vs PM290 `FF03` difference.** HP6-C emits `01 01` credit refills on
+  `FF03` as packets drain (~5 ms/packet), whereas PM290 emits `01 07` and
+  `02 7f 00` only once and never refills `FF03`. Gating on `FF03` credits stalls
+  PM290 after 7 packets (889 bytes, producing a partial ~2 mm stripe); pacing
+  every BLE write at 12 ms while clamping to `min(announcedChunk, mtuNR)` and
+  checking `canSendWriteWithoutResponse` works reliably on both printers.
+
 ## Historical BLE findings
 
 The printer advertised service `AF30`. The relevant discovered GATT layout
