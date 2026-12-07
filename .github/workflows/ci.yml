@@ -44,7 +44,7 @@ jobs:
           node-version: 22
           cache: npm
       # Only this package's dependencies: about ten packages, under a second.
-      - run: npm ci -w inkless
+      - run: npm ci --include-workspace-root -w inkless
       - run: npx depcruise --config .dependency-cruiser.cjs packages/inkless/src
       - run: npm test -w inkless
         timeout-minutes: 5

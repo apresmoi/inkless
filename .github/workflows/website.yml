@@ -48,7 +48,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci -w inkless-site -w @inkless/console
+      - run: npm ci --include-workspace-root -w inkless-site -w @inkless/console
       - run: npm run check:deps
       - run: npm test -w @inkless/console
       - run: npm test
