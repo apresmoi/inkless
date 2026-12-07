@@ -2,9 +2,9 @@
 // printer's real size. Same pipeline as `inkless print photo.jpg`.
 import { useMemo, useRef, useState, type DragEvent } from "react";
 import { designFromArtwork, type Design, type Element, type ImageFilter, type PrinterId } from "inkless";
-import type { ConnectionState } from "../connection";
-import { useElementSize, useRenderedPage } from "../hooks";
-import { imageAspect, readFileAsDataUrl } from "../kit";
+import type { ConnectionState } from "../shared/connection";
+import { useElementSize, useRenderedPage } from "../shared/hooks";
+import { imageAspect, readFileAsDataUrl } from "../shared/kit";
 import { Bits, gridSize } from "../ui/Bits";
 import { Section, Seg } from "../ui/controls";
 import { FilterControls } from "../ui/FilterControls";

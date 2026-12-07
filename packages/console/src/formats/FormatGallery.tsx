@@ -2,7 +2,7 @@
 // renderer, filtered by printer and shape. The website's Formats page uses it too.
 import { useMemo, useState, type ReactNode } from "react";
 import { FORM_FACTORS, fillFormat, type FormFactor, type Format, type PrinterId } from "inkless";
-import { useRenderedPage } from "../hooks";
+import { useRenderedPage } from "../shared/hooks";
 import { PRINTER_NAMES } from "../state/design";
 import { Bits } from "../ui/Bits";
 

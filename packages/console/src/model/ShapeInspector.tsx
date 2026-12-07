@@ -1,7 +1,7 @@
 // Right-side inspector for the active shape or group in the 3D Model Studio.
 import type { Profile, Vec3 } from "inkless";
 import { Icon, Row, Section, Seg, Slider } from "../ui/controls";
-import { KIND_NAMES, describeShape, isGroup, type ModelShape } from "./tree";
+import { KIND_NAMES, describeShape, isGroup, type ModelShape } from "../state/modelTree";
 
 const PROFILES: Record<Exclude<Profile["shape"], "points">, Profile> = {
   rect: { shape: "rect", size: [20, 20] },

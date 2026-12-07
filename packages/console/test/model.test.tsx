@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import * as THREE from "three";
-import { buildGhostObject } from "../src/blueprint/shapeGeometry";
+import { buildGhostObject } from "../src/scene/shapeGeometry";
 import { ModelStudio, STARTER_BUILD, type BuiltModel } from "../src/model/ModelStudio";
 import {
   addShape,
@@ -24,7 +24,7 @@ import {
   ungroupShape,
   type GroupShape,
   type ModelBuildDoc,
-} from "../src/model/tree";
+} from "../src/state/modelTree";
 
 HTMLCanvasElement.prototype.getContext = (() => null) as never;
 

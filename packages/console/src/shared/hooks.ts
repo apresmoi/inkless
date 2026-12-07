@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react";
-import { renderDesign, renderPage, type Design, type RenderedPage } from "inkless";
+import { renderDesign, renderPage, type Design } from "inkless";
 import type { Connection } from "./connection";
 import { browserKit } from "./kit";
-import { errorText } from "./connections/store";
+import { errorText } from "./errors";
 
 export function useConnectionState(connection: Connection) {
   return useSyncExternalStore(connection.subscribe, connection.getState, connection.getState);

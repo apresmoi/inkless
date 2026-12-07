@@ -12,7 +12,7 @@ import {
   type ModelBuildDoc,
   type ModelShape,
   type ShapeToolKind,
-} from "./tree";
+} from "../state/modelTree";
 
 export type SelectMode = "single" | "toggle" | "range";
 

@@ -12,6 +12,7 @@ on:
       - "test/fixtures/**"
       - "package.json"
       - "package-lock.json"
+      - ".dependency-cruiser.cjs"
       - ".npmrc"
       - ".github/workflows/ci.yml"
   push:
@@ -23,6 +24,7 @@ on:
       - "test/fixtures/**"
       - "package.json"
       - "package-lock.json"
+      - ".dependency-cruiser.cjs"
       - ".npmrc"
       - ".github/workflows/ci.yml"
   workflow_dispatch:
@@ -43,5 +45,6 @@ jobs:
           cache: npm
       # Only this package's dependencies: about ten packages, under a second.
       - run: npm ci -w inkless
+      - run: npx depcruise --config .dependency-cruiser.cjs packages/inkless/src
       - run: npm test -w inkless
         timeout-minutes: 5

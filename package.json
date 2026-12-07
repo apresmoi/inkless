@@ -8,9 +8,13 @@
   ],
   "scripts": {
     "test": "npm test --workspaces --if-present",
-    "build": "npm run build --workspaces --if-present"
+    "build": "npm run build --workspaces --if-present",
+    "check:deps": "depcruise --config .dependency-cruiser.cjs packages/inkless/src packages/console/src packages/app/src site/src"
   },
   "engines": {
     "node": ">=22"
+  },
+  "devDependencies": {
+    "dependency-cruiser": "^18.9.0"
   }
 }

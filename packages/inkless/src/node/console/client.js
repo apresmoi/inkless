@@ -61,6 +61,15 @@ export async function startBackground({ noOpen, port, printer, address, name }) 
   throw new Error("the console server did not start");
 }
 
+/** Push a design to the console, starting one in the background if none runs. */
+export async function showDesign(design, { noOpen, port, address, name, agentName, log = console.log } = {}) {
+  let server = await findServer();
+  const started = !server;
+  server ??= await startBackground({ noOpen, port, printer: design.printer, address, name });
+  await ask(server.port, "PUT", "/api/design", { design, from: "agent", agentName });
+  log(`${started ? "console started" : "console updated"}: http://127.0.0.1:${server.port}`);
+}
+
 /** Open a page in the default browser; failures are not worth stopping for. */
 export function openBrowser(url) {
   const [cmd, ...args] = process.platform === "darwin" ? ["open", url] : process.platform === "win32" ? ["cmd", "/c", "start", "", url] : ["xdg-open", url];

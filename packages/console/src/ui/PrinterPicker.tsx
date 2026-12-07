@@ -11,7 +11,8 @@ import {
   getPrinterCatalog,
   type PrinterId,
 } from "inkless";
-import type { ConnectionState, PairedPrinters } from "../connection";
+import type { ConnectionState, PairedPrinters } from "../shared/connection";
+import { errorText } from "../shared/errors";
 import pm290Img from "../assets/printers/pm290.jpg";
 import hp6Img from "../assets/printers/hp6.jpg";
 
@@ -76,7 +77,7 @@ export function PrinterPicker({
       const res = await onScan();
       setPaired(res);
     } catch (error) {
-      setScanError(error instanceof Error ? error.message : String(error));
+      setScanError(errorText(error));
     } finally {
       setScanning(false);
     }

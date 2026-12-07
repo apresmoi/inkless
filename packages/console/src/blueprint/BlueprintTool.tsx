@@ -5,15 +5,16 @@ import {
   DOTS_PER_MM,
   type Blueprint, type BlueprintMethod, type BlueprintSettings, type BuildDoc, type Design, type LabelId, type Mesh, type Page, type PrinterId, type RenderedPage,
 } from "inkless";
-import type { ConnectionState } from "../connection";
-import { errorText } from "../connections/store";
-import { useElementSize, useCompact, useRenderedDesign } from "../hooks";
+import type { ConnectionState } from "../shared/connection";
+import { errorText } from "../shared/errors";
+import { useElementSize, useCompact, useRenderedDesign } from "../shared/hooks";
+import { readBuildFromUrl } from "../shared/buildUrl";
+import { ModelView } from "../scene/ModelView";
 import { Bits, gridSize } from "../ui/Bits";
 import { Section, Seg, Slider } from "../ui/controls";
-import { DEFAULTS, readBlueprintFromUrl, readBuildFromUrl, readModelIdFromUrl, writeBlueprintToUrl } from "./urlState";
-import { ModelSearch, fetchModel, modelIndex, type GalleryModel, type ModelIndex } from "./ModelSearch";
 import { PrintBar } from "../ui/PrintBar";
-import { ModelView } from "./ModelView";
+import { DEFAULTS, readBlueprintFromUrl, readModelIdFromUrl, writeBlueprintToUrl } from "./urlState";
+import { ModelSearch, fetchModel, modelIndex, type GalleryModel, type ModelIndex } from "./ModelSearch";
 
 const TILTS = [-1.5, 1, 2, -2, -1, 1.5];
 

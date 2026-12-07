@@ -2,7 +2,7 @@
 // Matches the exact coordinate frame of core/blueprint/build.js (mm, Z up, base at z = 0).
 import * as THREE from "three";
 import type { Profile, Shape, Vec2, Vec3 } from "inkless";
-import type { MirrorAxis, ModelShape, ShapeOp } from "../model/tree";
+import type { MirrorAxis, ModelShape, ShapeOp } from "../state/modelTree";
 
 const SEGMENTS = 32;
 const ZERO: Vec3 = [0, 0, 0];
@@ -220,7 +220,7 @@ export function buildGhostObject(shape: ModelShape, style: GhostStyle = {}): THR
       const childStyle: GhostStyle = childOp === "add"
         ? { accent: style.accent, fill, wire, opacity }
         : { accent: style.accent, opacity: style.opacity };
-      const place = (obj: THREE.Group, opOverride?: number) => {
+      const place = (obj: THREE.Group) => {
         const pivot = new THREE.Group();
         const at = child.at ?? ZERO;
         const turn = child.turn ?? ZERO;
@@ -228,7 +228,6 @@ export function buildGhostObject(shape: ModelShape, style: GhostStyle = {}): THR
         pivot.rotation.set(THREE.MathUtils.degToRad(turn[0]), THREE.MathUtils.degToRad(turn[1]), THREE.MathUtils.degToRad(turn[2]));
         pivot.position.set(at[0], at[1], at[2]);
         pivot.add(obj);
-        void opOverride;
         return pivot;
       };
       root.add(place(buildGhostObject(child, childStyle)));
@@ -247,4 +246,25 @@ export function buildGhostObject(shape: ModelShape, style: GhostStyle = {}): THR
 
   const geo = buildShapeGeometry(shape as Shape);
   return ghostVisual(geo, fill, wire, opacity);
+}
+
+function disposeMaterial(mat: THREE.Material | THREE.Material[] | undefined) {
+  if (!mat) return;
+  if (Array.isArray(mat)) {
+    mat.forEach(disposeMaterial);
+    return;
+  }
+  const textured = mat as THREE.Material & { map?: THREE.Texture | null };
+  textured.map?.dispose();
+  mat.dispose();
+}
+
+/** Dispose all geometries, materials, and textures in a Three.js group, then clear it. */
+export function disposeGroup(group: THREE.Group) {
+  group.traverse((obj) => {
+    const item = obj as THREE.Mesh;
+    item.geometry?.dispose();
+    disposeMaterial(item.material as THREE.Material | THREE.Material[] | undefined);
+  });
+  group.clear();
 }

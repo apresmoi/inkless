@@ -12,6 +12,7 @@ on:
       - "packages/inkless/package.json"
       - "package.json"
       - "package-lock.json"
+      - ".dependency-cruiser.cjs"
       - ".npmrc"
       - ".github/workflows/website.yml"
   push:
@@ -23,6 +24,7 @@ on:
       - "packages/inkless/package.json"
       - "package.json"
       - "package-lock.json"
+      - ".dependency-cruiser.cjs"
       - ".npmrc"
       - ".github/workflows/website.yml"
   workflow_dispatch:
@@ -47,6 +49,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci -w inkless-site -w @inkless/console
+      - run: npm run check:deps
       - run: npm test -w @inkless/console
       - run: npm test
         working-directory: site

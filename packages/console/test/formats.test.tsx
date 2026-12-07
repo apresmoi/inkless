@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { encodeShare, fillFormat, getFormat, type Design } from "inkless";
 import { InklessConsole, createBrowserConnection } from "../src";
 import { createAgentConnection } from "../src/connections/agent";
-import type { Connection } from "../src/connection";
+import type { Connection } from "../src/shared/connection";
 import { createStore } from "../src/connections/store";
 import { agentNote } from "../src/formats/handoff";
 

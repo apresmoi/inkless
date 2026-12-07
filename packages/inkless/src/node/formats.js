@@ -3,7 +3,7 @@
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { getFormat, validateFormat } from "../core/formats/index.js";
-import { inklessHome } from "./console/paths.js";
+import { inklessHome } from "./paths.js";
 
 export const formatsDir = () => join(inklessHome(), "formats");
 

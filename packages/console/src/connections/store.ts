@@ -1,4 +1,4 @@
-import type { ConnectionState } from "../connection";
+import type { ConnectionState } from "../shared/connection";
 
 /** The connection state as an immutable snapshot that listeners get on every change. */
 export function createStore(initial: ConnectionState) {
@@ -32,5 +32,3 @@ export function withTimeout<T>(promise: Promise<T>, ms: number, what: string): P
     );
   });
 }
-
-export const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));

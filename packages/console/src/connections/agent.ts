@@ -1,8 +1,9 @@
 // Client of the `inkless console` server (see design/CONTRACT.md): the agent and
 // the human share one design; the host prints it.
 import type { Design, Format } from "inkless";
-import type { ChatMessage, Connection, ConnectionState, SessionStatus } from "../connection";
-import { createStore, errorText } from "./store";
+import type { ChatMessage, Connection, ConnectionState, SessionStatus } from "../shared/connection";
+import { errorText } from "../shared/errors";
+import { createStore } from "./store";
 
 type ServerState = {
   rev: number;

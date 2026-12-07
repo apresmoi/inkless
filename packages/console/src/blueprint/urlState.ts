@@ -1,8 +1,10 @@
 // Blueprint settings in the page address, as short as possible: only values
 // that differ from the defaults, one letter per setting, "_" between them.
 //   ?b=mu_s150_p1.5_dr  ->  unfold, 150 mm, 1.2 -> 1.5 mm pen, the rocket demo
-import { decodeBuild, encodeBuild } from "inkless/blueprint";
 import type { BlueprintSettings, BuildDoc, LabelId } from "inkless";
+import { setBuildParam } from "../shared/buildUrl";
+
+export { readBuildFromUrl } from "../shared/buildUrl";
 
 export type BlueprintState = BlueprintSettings & { demo: string };
 
@@ -54,12 +56,6 @@ export const readBlueprintFromUrl = () => decodeBlueprint(typeof location === "u
 /** A model from the glyphcss/polycss list goes in its own parameter, ?m=<id>. */
 export const readModelIdFromUrl = () => (typeof location === "undefined" ? null : new URLSearchParams(location.search).get("m"));
 
-/** Shapes you built go in their own parameter, ?k=1.<base64url> (or legacy raw JSON), so a link can carry them. */
-export function readBuildFromUrl(): BuildDoc | null {
-  if (typeof location === "undefined") return null;
-  return decodeBuild(new URLSearchParams(location.search).get("k"));
-}
-
 /** Put the settings (and a listed model's id, or the shapes you built) in the address without adding a history entry. */
 export function writeBlueprintToUrl(state: BlueprintState, modelId: string | null = null, build: BuildDoc | null = null) {
   if (typeof location === "undefined") return;
@@ -69,7 +65,6 @@ export function writeBlueprintToUrl(state: BlueprintState, modelId: string | nul
   else url.searchParams.delete(PARAM);
   if (modelId) url.searchParams.set("m", modelId);
   else url.searchParams.delete("m");
-  if (build) url.searchParams.set("k", encodeBuild(build));
-  else url.searchParams.delete("k");
+  setBuildParam(url, build);
   if (url.href !== location.href) history.replaceState(history.state, "", url);
 }

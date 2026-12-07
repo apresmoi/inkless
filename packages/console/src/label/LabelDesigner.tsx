@@ -6,11 +6,13 @@ import {
   ELEMENT_ICONS, SIZE_PRESETS, addElement, addPage, elementDetail, elementName, moveLayer, newElement, pageSize,
   alignElements, moveElements, removeElements, removePage, retarget, setLength, updateElement, type AddKind, type Edge,
 } from "../state/design";
-import { useCompact } from "../hooks";
-import { imageAspect, readFileAsDataUrl } from "../kit";
+import { useCompact } from "../shared/hooks";
+import { imageAspect, readFileAsDataUrl } from "../shared/kit";
 import { Icon, NumField, Section, Seg } from "../ui/controls";
 import { LabelCanvas, type Mark } from "./LabelCanvas";
 import { BurnControl, Properties } from "./Properties";
+
+export type { Mark } from "./LabelCanvas";
 
 const ADD: { kind: AddKind; label: string }[] = [
   { kind: "text", label: "Text" },

@@ -2,7 +2,7 @@
 // element on top to select, move, resize and rotate.
 import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { DOTS_PER_MM, type Design, type Element, type PrinterId, type RenderedPage } from "inkless";
-import { useElementSize, useCompact, useRenderedPage } from "../hooks";
+import { useElementSize, useCompact, useRenderedPage } from "../shared/hooks";
 import { Bits, gridSize } from "../ui/Bits";
 import { Icon } from "../ui/controls";
 import { PRINTER_NAMES, elementsInRect, freehandElement, moveElements, pageSize, retarget, snapTo, updateElement, type Size } from "../state/design";
