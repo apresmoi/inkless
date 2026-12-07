@@ -2,7 +2,7 @@
 // Matches the exact coordinate frame of core/blueprint/build.js (mm, Z up, base at z = 0).
 import * as THREE from "three";
 import type { Profile, Shape, Vec2, Vec3 } from "inkless";
-import type { MirrorAxis, ModelShape, ShapeOp } from "../state/modelTree";
+import type { MirrorAxis, ModelShape, ShapeOp } from "../state";
 
 const SEGMENTS = 32;
 const ZERO: Vec3 = [0, 0, 0];

@@ -1,6 +1,6 @@
 // @ts-check
 // Label format commands: list, show and save.
-import { formatFromDesign, listFormats } from "../../core/formats/index.js";
+import { formatFromDesign, listFormats, printers } from "../../core/index.js";
 import { readDesignFile } from "../design.js";
 import { findFormat, saveFormat, savedFormats } from "../formats.js";
 import { fail } from "./args.js";
@@ -24,7 +24,7 @@ export async function runFormats(command, input, values, log) {
     const sets = f.fields.map((field) => `--set ${field.key}="${field.example.replace(/\n/g, "\\n")}"`).join(" ");
     return log(`\ntry: inkless preview --format ${f.id} ${sets}`);
   }
-  if (values.printer && !["pm290", "hp6"].includes(values.printer)) fail("--printer is pm290 or hp6");
+  if (values.printer && !printers[values.printer]) fail(`--printer is ${Object.keys(printers).join(", ")}`);
   const formats = [...listFormats(), ...(await savedFormats())].filter((f) => !values.printer || f.printers.includes(values.printer));
   for (const f of formats) {
     log(`${f.id.padEnd(18)} ${f.name.padEnd(18)} ${`${f.size.widthMm}x${f.size.heightMm} mm`.padEnd(10)} ${f.formFactor.padEnd(7)} ${f.printers.join(",").padEnd(10)} ${f.saved ? "saved  " : ""}${f.fields.map((x) => x.key).join(" ")}`);

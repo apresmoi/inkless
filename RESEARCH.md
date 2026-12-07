@@ -213,3 +213,55 @@ stop BLE advertising until a power cycle and must not be sent.
 
 The discarded experiment implementations remain recoverable from git history.
 The maintained code and fixture tests now encode the verified behavior above.
+
+## JADENS JD-166 (PeriPage A40 / PD-A4 family, 2026-12-07)
+
+Hardware verified on a real JADENS JD-166 portable A4 thermal printer (firmware
+`V2.0.2`, serial `D4352B382601061`, solid yellow = power on, blinking
+yellow/green = charging).
+
+### Transports
+
+- **BLE (verified, default on macOS):** advertises `JD-166_77E0_BLE` with
+  manufacturer data `00002119850077e0` (2 zero bytes + 6-byte BLE MAC
+  `21:19:85:00:77:e0`). Exposes both ISSC Transparent UART
+  (`49535343-FE7D-4AE5-8FA9-9FAFD205E455`) and the exact `FF00` service
+  (`FF02` write/writeNR, `FF01` notify, `FF03` flow-control notify reporting
+  185-byte chunks) already supported by `InklessBLEPipe` with zero OS pairing.
+- **Classic Bluetooth SPP:** `98:52:11:00:77:e0` (`JD-166_77E0`), SDP service
+  `SPP slave` (`0x1101`) on RFCOMM channel 1.
+- **USB Printer Class:** VID `0x353D`, PID `0x127D`, interface 0
+  (`class=07 sub=01 proto=02`), bulk OUT `0x01` (64 B), bulk IN `0x81` (64 B),
+  IEEE 1284 ID `MFG:JADENS ;CMD:XPP,XL;MDL:JD-166;CLS:PRINTER;DES:JD-166;`.
+  Answers the exact same PeriPage `10 FF ...` commands directly over USB bulk.
+
+### Protocol and hardware measurements
+
+Confirmed by both disassembling `CPrinterPeriPage` in Jadens's official CUPS
+filter (`JD-166.ppd`, `cupsModelNumber: 24`, `Personality: "peripage"`) and
+live BLE prints on real A4 paper:
+
+- **Queries:** `10 ff 70` returns pipe-delimited device info
+  (`JD-166_77E0|98:52:11:00:77:E0|21:19:85:00:77:E0|V2.0.2|D4352B382601061|100|20`);
+  `10 ff 20 f0` returns model (`JD-166`), `10 ff 20 f1` firmware (`V2.0.2`),
+  `10 ff 20 f2` serial, `10 ff 30 12` 12-byte Classic+BLE MACs, `10 ff 50 f1`
+  2-byte battery (`[state, percent]`), and `10 ff 40` 1-byte status (`00` ok).
+- **Geometry and polarity:** 208 bytes/row = 1664 dots = 208 mm at 203 dpi
+  (8 dots/mm), MSB-first, **1 = burn** (black). Measured on 210 mm A4 paper:
+  exact 1 mm blank margin on each side.
+- **Job sequence:** `10 ff fe 01` (start), `10 ff 10 03 <media>` (`00` fold/black-mark,
+  `01` continuous roll/cut sheet, `02` gap, `03` perforated), `1b 40 00`
+  (ESC @ 0), `10 ff 10 00 <density>` (`0..4`, default 2, acks `4f 4b` `OK`),
+  `1b 61 01` (center align), compressed raster block
+  `1f 00 <w_u16be> <h_u16be> <len_u32be> <raw DEFLATE + big-endian Adler-32>`,
+  optional `1b 4a <dots>` feed, `10 50` (cut line on roll) or `1d 0c` (form feed
+  on fold/perforated/gap), and `10 ff fe 45` (end job).
+- **Compression window (`windowBits = 10`):** Jadens's driver calls
+  `deflateInit2_(..., windowBits=10)` and strips the 2-byte zlib header. Keeping
+  LZ77 back-reference distances <= 1024 bytes ensures the printer MCU's inflate
+  ring buffer never overflows. Core implements this in pure browser-safe JS
+  (`deflateWindow10`).
+- **Live BLE reply timeline:** `+36 ms` `4f 4b` (`OK` for density), `+155 ms`
+  `fb 00` (printing started), `+2.1 s` `aa` (end-of-job completion), `+5.2 s`
+  `fb 02` (motor/head idle, ~3.1 s after `aa`). Settle delay between pages is
+  set to 3500 ms.

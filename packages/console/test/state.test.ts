@@ -1,8 +1,7 @@
 import { normalizeDesign } from "inkless";
 import { describe, expect, it } from "vitest";
 import { EXAMPLE_DESIGN, type Design } from "inkless";
-import { historyReducer, startHistory } from "../src/state/history";
-import { addElement, alignElements, elementsInRect, freehandElement, moveElements, moveLayer, newElement, pageSize, removeElements, retarget, setLength, snapTo, updateElement } from "../src/state/design";
+import { addElement, alignElements, elementsInRect, freehandElement, historyReducer, moveElements, moveLayer, newElement, pageSize, removeElements, retarget, setLength, snapTo, startHistory, updateElement } from "../src/state";
 
 const withTitle = (design: Design, title: string) => ({ ...design, title });
 

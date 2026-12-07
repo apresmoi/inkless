@@ -2,10 +2,9 @@
 // element on top to select, move, resize and rotate.
 import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { DOTS_PER_MM, type Design, type Element, type PrinterId, type RenderedPage } from "inkless";
-import { useElementSize, useCompact, useRenderedPage } from "../shared/hooks";
-import { Bits, gridSize } from "../ui/Bits";
-import { Icon } from "../ui/controls";
-import { PRINTER_NAMES, elementsInRect, freehandElement, moveElements, pageSize, retarget, snapTo, updateElement, type Size } from "../state/design";
+import { useElementSize, useCompact, useRenderedPage } from "../shared";
+import { Bits, Icon, gridSize } from "../ui";
+import { PRINTER_NAMES, elementsInRect, freehandElement, moveElements, pageSize, retarget, snapTo, updateElement, type Size } from "../state";
 import type { Guides } from "inkless";
 
 export type Mark = { id: string; text: string };
@@ -293,26 +292,38 @@ function ElementBox({
   );
 }
 
-/** Small 1-bit previews: this printer, and how the design lands on the other one. */
-function FitCards({ design, pageIndex, rendered, onSwitch }: { design: Design; pageIndex: number; rendered: RenderedPage | null; onSwitch: (printer: PrinterId) => void }) {
-  const other: PrinterId = design.printer === "pm290" ? "hp6" : "pm290";
-  const moved = useMemo(() => retarget(design, other), [design, other]);
+const ALL_PRINTERS: PrinterId[] = ["pm290", "hp6", "jd166"];
+
+/** Small 1-bit preview of how the design lands on another printer. */
+function FitCard({ design, pageIndex, target, onSwitch }: { design: Design; pageIndex: number; target: PrinterId; onSwitch: (printer: PrinterId) => void }) {
+  const moved = useMemo(() => retarget(design, target), [design, target]);
   const { result: otherPage } = useRenderedPage(moved.design, Math.min(pageIndex, moved.design.pages.length - 1));
   const cardScale = (s: Size) => Math.min(144 / s.w, 60 / s.h);
-  const here = pageSize(design, design.pages[pageIndex] ?? design.pages[0]);
   const there = pageSize(moved.design, moved.design.pages[Math.min(pageIndex, moved.design.pages.length - 1)]);
+  return (
+    <button type="button" className="fit" onClick={() => onSwitch(target)} title={`Move this design to the ${PRINTER_NAMES[target]}`}>
+      {otherPage && <Bits page={otherPage} pxPerMm={cardScale(there)} className="mini" />}
+      <span>{PRINTER_NAMES[target]} · {there.w}×{there.h} mm</span>
+      {moved.notes.map((note) => <span key={note} className="warn">{note}</span>)}
+      <span className="switch">Switch to {PRINTER_NAMES[target]}</span>
+    </button>
+  );
+}
+
+/** Small 1-bit previews: this printer, and how the design lands on the other ones. */
+function FitCards({ design, pageIndex, rendered, onSwitch }: { design: Design; pageIndex: number; rendered: RenderedPage | null; onSwitch: (printer: PrinterId) => void }) {
+  const others = ALL_PRINTERS.filter((id) => id !== design.printer);
+  const cardScale = (s: Size) => Math.min(144 / s.w, 60 / s.h);
+  const here = pageSize(design, design.pages[pageIndex] ?? design.pages[0]);
   return (
     <div className="fits" onPointerDown={(event) => event.stopPropagation()}>
       <div className="fit">
         {rendered && <Bits page={rendered} pxPerMm={cardScale(here)} className="mini" />}
         <span>{PRINTER_NAMES[design.printer]} · 1-bit preview</span>
       </div>
-      <button type="button" className="fit" onClick={() => onSwitch(other)} title={`Move this design to the ${PRINTER_NAMES[other]}`}>
-        {otherPage && <Bits page={otherPage} pxPerMm={cardScale(there)} className="mini" />}
-        <span>{PRINTER_NAMES[other]} · {there.w}×{there.h} mm</span>
-        {moved.notes.map((note) => <span key={note} className="warn">{note}</span>)}
-        <span className="switch">Switch to {PRINTER_NAMES[other]}</span>
-      </button>
+      {others.map((other) => (
+        <FitCard key={other} design={design} pageIndex={pageIndex} target={other} onSwitch={onSwitch} />
+      ))}
     </div>
   );
 }

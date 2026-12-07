@@ -2,7 +2,7 @@
 // Saved label formats live in ~/.inkless/formats/<id>.json, next to the built-in library.
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { getFormat, validateFormat } from "../core/formats/index.js";
+import { getFormat, validateFormat } from "../core/index.js";
 import { inklessHome } from "./paths.js";
 
 export const formatsDir = () => join(inklessHome(), "formats");

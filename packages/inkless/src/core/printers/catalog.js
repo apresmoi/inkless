@@ -21,12 +21,13 @@ export const amazonLink = (entry) => (entry.asin ? amazonProduct(entry.asin, ent
 export const PRINTER_ASINS = {
   pm290: "B0FLXNYD1G", // TYPONOS PM290 mini sticker printer with 3 rolls
   hp6: "B0F6L6CLPL", // VCKHRRY HP6-C Bluetooth 12 mm label maker (amazon.de; US B0CYC6HMZ5 out of stock)
+  jd166: "B0H751BVYJ", // JADENS JD-166 portable A4 thermal printer (amazon.de)
 };
 
 /**
  * @typedef {{ asin?: string, query?: string, host?: string, label: string, detail?: string }} AmazonItem
  * @typedef {object} PrinterCatalogEntry
- * @property {"pm290" | "hp6"} id
+ * @property {"pm290" | "hp6" | "jd166"} id
  * @property {string} name
  * @property {string[]} aliases
  * @property {string} also
@@ -95,6 +96,33 @@ export const PRINTER_CATALOG = [
       printer: { asin: PRINTER_ASINS.hp6, host: "www.amazon.de", label: "Buy on Amazon" },
       refills: [
         { asin: "B0DJW6K87X", host: "www.amazon.de", label: "12 mm tape refills", detail: "12 x 40 mm waterproof thermal label tape (6 rolls)" },
+      ],
+    },
+  },
+  {
+    id: "jd166",
+    name: "JD-166",
+    aliases: ["JADENS", "PD-A4", "PeriPage A40"],
+    also: "JADENS portable A4 thermal printer (PeriPage family)",
+    blurb: "A slim portable A4 thermal printer. Prints full sheets, checklists, diagrams and 1:1 3D pen blueprints.",
+    shortMedia: "A4 sheet / roll",
+    paper: "210 mm A4 / US Letter thermal paper",
+    printArea: "208 mm wide (A4 208 x 297 mm, or 10 to 500 mm roll)",
+    dots: "1664 wide, 8 per mm",
+    imagePath: "/printers/jd166.jpg",
+    w: 208,
+    h: 297,
+    specs: [
+      ["Print width", "208 mm, 1664 dots"],
+      ["Paper", "A4 / US Letter sheets or rolls"],
+      ["Height", "A4 (297 mm), Letter (279 mm), or 10 to 500 mm"],
+      ["Terminal", "Prints over BLE (no pairing on Mac) or SPP"],
+      ["Browser", "Through npx inkless console"],
+    ],
+    amazon: {
+      printer: { asin: PRINTER_ASINS.jd166, host: "www.amazon.de", label: "Buy on Amazon" },
+      refills: [
+        { query: "JADENS A4 thermal printer paper 210x297mm fanfold roll", label: "A4 thermal paper", detail: "210 x 297 mm A4 thermal paper rolls or fan-fold sheets" },
       ],
     },
   },

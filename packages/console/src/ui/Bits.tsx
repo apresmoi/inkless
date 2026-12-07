@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type CSSProperties } from "react";
 import { DOTS_PER_MM, type RenderedPage } from "inkless";
-import { paintBits } from "../shared/kit";
+import { paintBits } from "../shared";
 
 /** A 1-bit page at `pxPerMm`, every dot a crisp square. */
 export function Bits({ page, pxPerMm, className, style }: { page: RenderedPage; pxPerMm: number; className?: string; style?: CSSProperties }) {

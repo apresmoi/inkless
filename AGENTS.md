@@ -1,7 +1,7 @@
 # inkless operator notes
 
 Node CLI (`packages/inkless`) for 1-bit Bluetooth thermal printers: the PM290 / Jieli
-sticker printer and the HP6-C label maker.
+sticker printer, the HP6-C label maker, and the JADENS JD-166 portable A4 printer.
 
 ## Layout
 
@@ -69,6 +69,30 @@ and a `34 12` magic before the terminator. A job is speed `0a 19`, density
   when a status frame (`ff`) reports printing and a later one reports idle
   (payload byte 3, bit `0x08`).
 
+## JD-166 (third printer, A4 portable)
+
+A 203 dpi JADENS portable A4 / US Letter thermal printer (`JD-166`, PeriPage
+A40 / `PD-A4` protocol family, CUPS `cupsModelNumber: 24`). Verified on real
+hardware (FW `V2.0.2`, serial `D4352B382601061`, 2026-12-07).
+
+- Transports: BLE (`FF00`/`FF02`/`FF01`/`FF03`, advertised as `JD-166_XXXX_BLE`,
+  flow chunk 185 bytes, zero OS pairing required on macOS), Classic BT SPP
+  (RFCOMM channel 1, `SPP slave`, `JD-166_XXXX`), and USB Printer Class
+  (`0x353D:0x127D`, bulk OUT `0x01`, bulk IN `0x81`).
+- Raster is 208 bytes/row = 1664 dots = 208 mm at 8 dots/mm, **1 = burn**
+  (no inversion, MSB first), leaving 1 mm margin on each side of 210 mm A4 paper.
+- Framing matches official `CPrinterPeriPage`: start `10 ff fe 01`, media
+  `10 ff 10 03 <00 fold|01 roll|02 gap|03 perforated>`, init `1b 40 00`,
+  density `10 ff 10 00 <0..4>` (default 2, replies `4f 4b`), align `1b 61 01`,
+  compressed raster `1f 00 <w_u16be> <h_u16be> <len_u32be> <raw DEFLATE windowBits=10 + big-endian Adler-32>`,
+  optional feed `1b 4a <n>`, end-of-page `10 50` (roll) or `1d 0c` (fold/mark),
+  and end job `10 ff fe 45`.
+- Handshake is `10 ff 70` (pipe-delimited device info with MACs, firmware, SN,
+  and battery). Completion is `0xaa` (after `fb 00` printing status; `fb 02`
+  idle follows ~3.1 s later, so `settleMs` is 3500 ms).
+- `windowBits = 10` (max LZ77 distance 1024) is mandatory so the printer MCU's
+  small inflate buffer never overflows. Core uses pure-JS `deflateWindow10`.
+
 ## Polarity
 
 TSPL is **0 = burn, 1 = skip**. Rasters are authored 1 = black
@@ -105,8 +129,10 @@ npx inkless help
 npx inkless printers                   # supported + paired
 npx inkless check                      # PM290 CONFIG query, no print
 npx inkless check --printer hp6 --address <MAC>   # HP6-C serial query, no print
+npx inkless check --printer jd166                 # JD-166 device info over BLE, no print
 npx inkless preview img.png            # exact 1-bit PNG -> /tmp/inkless/preview.png
 npx inkless print img.png --printer hp6           # 36x12 mm label
+npx inkless print --format a4-checklist           # JD-166 A4 checklist over BLE
 npx inkless print img.png --dark       # DENSITY 15
 npx inkless print img.png --export-job /tmp/inkless/job.bin  # bytes only
 make check                             # every test, no printer

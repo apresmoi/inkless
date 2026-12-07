@@ -5,14 +5,9 @@ import {
   DOTS_PER_MM,
   type Blueprint, type BlueprintMethod, type BlueprintSettings, type BuildDoc, type Design, type LabelId, type Mesh, type Page, type PrinterId, type RenderedPage,
 } from "inkless";
-import type { ConnectionState } from "../shared/connection";
-import { errorText } from "../shared/errors";
-import { useElementSize, useCompact, useRenderedDesign } from "../shared/hooks";
-import { readBuildFromUrl } from "../shared/buildUrl";
-import { ModelView } from "../scene/ModelView";
-import { Bits, gridSize } from "../ui/Bits";
-import { Section, Seg, Slider } from "../ui/controls";
-import { PrintBar } from "../ui/PrintBar";
+import { errorText, useElementSize, useCompact, useRenderedDesign, type ConnectionState } from "../shared";
+import { ModelView, readBuildFromUrl } from "../scene";
+import { Bits, PrintBar, Section, Seg, Slider, gridSize } from "../ui";
 import { DEFAULTS, readBlueprintFromUrl, readModelIdFromUrl, writeBlueprintToUrl } from "./urlState";
 import { ModelSearch, fetchModel, modelIndex, type GalleryModel, type ModelIndex } from "./ModelSearch";
 
@@ -32,7 +27,7 @@ const METHODS: { value: BlueprintMethod; label: string; about: string }[] = [
   { value: "unfold", label: "Unfold", about: "A simpler model unfolded into flat nets, like papercraft: fold them and weld edges with the same number." },
   { value: "panels", label: "Panels", about: "Each surface of the model is a flat panel (thin walls print once, skipping edge strips and inner backs), welded edge to edge. Thick volumes add an inner slotted frame." },
 ];
-const LABEL_NAMES: Record<LabelId, string> = { roll: "Roll", "48x48": "48 x 48", "48x30": "48 x 30", hp6: "36 x 12" };
+const LABEL_NAMES: Record<LabelId, string> = { roll: "Roll", "48x48": "48 x 48", "48x30": "48 x 30", hp6: "36 x 12", a4: "A4 (208 x 297)" };
 const accept = MODEL_TYPES.map((t) => `.${t}`).join(",");
 
 /** The piece a label belongs to: page ids are the piece id, or "A1-2" for its second tile. */
@@ -66,8 +61,12 @@ export function BlueprintTool({
   const { result: pages } = useRenderedDesign(blueprint?.design ?? null);
   const set = (patch: Partial<BlueprintSettings>) => setSettings((s) => ({ ...s, ...patch }));
 
-  // The HP6-C only takes its own labels; the PM290 never does.
-  const label: LabelId = printer === "hp6" ? "hp6" : settings.label === "hp6" ? "roll" : settings.label ?? "roll";
+  // Each printer only uses its own paper formats.
+  const label: LabelId = printer === "hp6"
+    ? "hp6"
+    : printer === "jd166"
+      ? "a4"
+      : (settings.label && BLUEPRINT_LABELS[settings.label]?.printer === "pm290" ? settings.label : "roll");
 
   function loadDemo(name: Demo) {
     try {

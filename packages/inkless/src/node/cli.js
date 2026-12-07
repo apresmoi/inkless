@@ -24,15 +24,16 @@ A design file is JSON with "version": 1 (see the skill for the format). A design
 several pages; print makes one label per page and preview writes preview-1.png, preview-2.png...
 
 Options for print and preview:
-  --printer pm290|hp6      which printer (default pm290; a design file names its own)
+  --printer pm290|hp6|jd166
+                           which printer (default pm290; a design file names its own)
   --style floyd|atkinson|ordered|threshold
                            how a photo's grays become dots (default floyd)
   --level <0-255>          lightness cut-off (default 128)
-  --size <W>x<H>           label size in mm on the PM290 roll, e.g. 48x30
-  --width <dots>           PM290 print width, 1-384 (default 384)
+  --size <W>x<H>           label or page size in mm, e.g. 48x30 (PM290) or 208x297 (JD-166)
+  --width <dots>           print width in dots (1-384 PM290, 1-1664 JD-166)
   --invert                 swap black and white
   --dark | --light         burn harder or softer
-  --feed <mm>              PM290: blank paper after each label (default 12)
+  --feed <mm>              blank paper after each print (default 12 PM290, 0 JD-166)
   --out <file.png>         preview: base name to save to (default /tmp/inkless/preview.png; several pages add -1, -2...)
   --format <id>            start from a label format instead of a file (see inkless formats)
   --set key=value          fill a format field; repeat it for each field (\\n makes a new line)
@@ -59,9 +60,9 @@ Blueprint:
   --fill outline|solid|ribs  how each piece is drawn for the pen (default outline)
   --size <mm>                real size of the finished object's largest side (default 120)
   --height <mm>              or its real height instead
-  --label roll|48x48|48x30|hp6
-                             labels to print on: the PM290 roll at any length, fixed PM290
-                             labels, or HP6-C 36x12 mm (default roll, hp6 with --printer hp6)
+  --label roll|48x48|48x30|hp6|a4
+                             paper to print on: PM290 roll or fixed labels, HP6-C 36x12 mm,
+                             or JD-166 A4 208x297 mm (default matches --printer)
   --demo duck|rocket|chair|dino|vase   use a built-in model instead of a file
   --out <design.json>        where to save the labels (default blueprint.json)
   --preview <dir>            also save a PNG of every label there
@@ -72,9 +73,9 @@ Model:
   --site <url>               website base URL (overrides INKLESS_SITE and https://inkless.sh)
   --open                     open the model link in your browser
   --out <file.json>          save the normalized shapes JSON
-  --printer pm290|hp6        printer for the panels label estimate
-  --label roll|48x48|48x30|hp6
-                             label size for the panels label estimate
+  --printer pm290|hp6|jd166  printer for the panels label estimate
+  --label roll|48x48|48x30|hp6|a4
+                             paper size for the panels label estimate
 
 Console:
   inkless console                   start the console in the foreground and open the browser

@@ -2,9 +2,7 @@
 // Printing, previewing, checking and discovering Bluetooth printers.
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
-import { printers, getPrinter } from "../../core/printers/index.js";
-import { formatPageList, parsePageList } from "../../core/pages.js";
-import { runSession } from "../../core/session.js";
+import { formatPageList, getPrinter, parsePageList, printers, runSession } from "../../core/index.js";
 import { previewPng } from "../artwork.js";
 import { designFor, printPages, renderPages } from "../design.js";
 import { configPath } from "../paths.js";
@@ -18,7 +16,7 @@ async function designFromInput(input, values, printer) {
   if (filled) return filled;
   const sizeMatch = values.size ? /^(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)$/.exec(values.size) : null;
   if (values.size && !sizeMatch) fail("--size looks like 48x30 (millimetres)");
-  const widthDots = intOption(values.width, "width", 1, 384);
+  const widthDots = intOption(values.width, "width", 1, printer.media.widthDots);
   if ((values.size || widthDots) && printer.media.kind === "label") {
     fail(`${printer.name} labels are a fixed ${printer.media.widthMm}x${printer.media.heightMm} mm; drop --size and --width`);
   }
@@ -103,7 +101,11 @@ export async function listPrinters(log) {
   const isDefault = (p) => preferred && p.address.toLowerCase() === preferred.address?.toLowerCase();
   if (!canPick()) {
     for (const p of Object.values(printers)) {
-      const size = p.media.kind === "roll" ? `${p.media.widthMm} mm roll` : `${p.media.widthMm}x${p.media.heightMm} mm labels`;
+      const size = p.media.kind === "roll"
+        ? `${p.media.widthMm} mm roll`
+        : p.media.kind === "sheet"
+          ? `${p.media.widthMm}x${p.media.heightMm} mm A4 sheet / roll`
+          : `${p.media.widthMm}x${p.media.heightMm} mm labels`;
       log(`${p.id.padEnd(7)} ${p.name}${p.aliases.length ? ` (${p.aliases.join(", ")})` : ""}, ${size}`);
     }
     log(paired.length ? `\npaired:\n${paired.map((p) => `  ${p.name}  ${p.address}${isDefault(p) ? "  (default)" : ""}`).join("\n")}` : "\nno supported printer is paired");
@@ -141,7 +143,7 @@ export async function runCheck(values, log) {
   let failed = 0;
   for (const t of targets) {
     try {
-      await withPrinter(t.printer, { address: t.address, name: t.name }, log);
+      await withPrinter(t.printer, { address: t.address, name: t.name, ble: values.ble }, log);
       log(`${t.printer.name} answered its ${t.printer.handshakeName}; nothing printed`);
     } catch (error) {
       failed++;
@@ -183,7 +185,8 @@ export async function printOrPreview(command, input, values, log) {
     return log(`saved ${job.length} printer bytes to ${await save(values["export-job"], job)}; nothing sent`);
   }
   // A design names its printer; find that one among the paired printers (Classic SPP only).
-  const address = values.address ?? (values.name || values.ble ? undefined : (await choosePrinter(values, log, { model: printer.id }))?.address);
+  const autoBle = values.ble ?? (process.platform === "darwin" && Boolean(printer.connect?.preferBleOnMac) && !values.address);
+  const address = values.address ?? (values.name || autoBle ? undefined : (await choosePrinter(values, log, { model: printer.id }))?.address);
   let count;
   try {
     count = await printPages(design, pages, {

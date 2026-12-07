@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EXAMPLE_DESIGN, type Design } from "inkless";
-import { createAgentConnection } from "../src/connections/agent";
+import { createAgentConnection } from "../src/connections";
 
 class FakeEventSource {
   static last: FakeEventSource;

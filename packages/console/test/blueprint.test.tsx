@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { Design } from "inkless";
-import { BlueprintTool } from "../src/blueprint/BlueprintTool";
-import { buildShapeGeometry, meshOrigin } from "../src/scene/shapeGeometry";
+import { BlueprintTool } from "../src/blueprint";
+import { buildShapeGeometry, meshOrigin } from "../src/scene";
 
 // jsdom has no canvas: blank pages stand in for the renderer.
 vi.mock("inkless", async (load) => {

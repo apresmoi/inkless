@@ -57,7 +57,7 @@ export async function shareLink(design, site = SITE_URL) {
  *   #j=<json>        a design as plain JSON, percent-encoded: what a chat assistant can write by hand
  *   #text=<words>    just words; the console fits them to the label (\n makes a new line)
  *   #format=<id>     start from a label format
- * plus &printer=pm290|hp6.
+ * plus &printer=pm290|hp6|jd166.
  * @returns {{ design?: string, json?: string, text?: string, format?: string, printer?: string }}
  */
 export function readShareHash(hash) {

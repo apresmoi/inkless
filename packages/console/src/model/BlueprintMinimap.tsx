@@ -4,8 +4,8 @@
 import { useEffect, useState } from "react";
 import { makeBlueprint } from "inkless/blueprint";
 import { DOTS_PER_MM, type Blueprint, type LabelId, type Mesh } from "inkless";
-import { useRenderedDesign } from "../shared/hooks";
-import { Bits } from "../ui/Bits";
+import { useRenderedDesign } from "../shared";
+import { Bits } from "../ui";
 
 const STACK_PX = 54;
 

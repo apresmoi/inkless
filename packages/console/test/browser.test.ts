@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { normalizeDesign } from "inkless";
-import { createBrowserConnection, type Serial } from "../src/connections/browser";
+import { createBrowserConnection, type Serial } from "../src/connections";
 
 const CONFIG_REPLY = new TextEncoder().encode("CONFIG 0123456789\r\n");
 

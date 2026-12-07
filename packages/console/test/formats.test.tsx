@@ -2,10 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { encodeShare, fillFormat, getFormat, type Design } from "inkless";
 import { InklessConsole, createBrowserConnection } from "../src";
-import { createAgentConnection } from "../src/connections/agent";
-import type { Connection } from "../src/shared/connection";
-import { createStore } from "../src/connections/store";
-import { agentNote } from "../src/formats/handoff";
+import { createAgentConnection, createStore } from "../src/connections";
+import type { Connection } from "../src/shared";
+import { agentNote } from "../src/formats";
 
 // jsdom has no canvas: pages render blank, the layout and data are what is tested here.
 vi.mock("inkless", async (load) => {

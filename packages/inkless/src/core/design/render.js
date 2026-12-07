@@ -1,7 +1,7 @@
 // @ts-check
 // Design document -> 1-bit pages. Browser and Node share this: the caller
 // injects canvas creation and image loading (DOM canvas or @napi-rs/canvas).
-import { countInk, rgbaToGray } from "../bits.js";
+import { countInk, rgbaToGray } from "../primitives/index.js";
 import { applyFilter } from "./filters.js";
 import { code128Bars, qrModules } from "./codes.js";
 import { DOTS_PER_MM, PRINTER_SIZES, PT_TO_MM, normalizeDesign, pageDots } from "./schema.js";
@@ -300,7 +300,7 @@ export async function renderPage(design, pageIndex, kit) {
  * fills the printer's label: how `inkless print photo.jpg` and the image
  * studio share one pipeline.
  * @param {{ kind: "image", src: string } | { kind: "text", text: string }} art
- * @param {{ printer?: "pm290" | "hp6", heightMm?: number, filter?: import("./schema.js").ImageFilter, aspect?: number }} [options]
+ * @param {{ printer?: "pm290" | "hp6" | "jd166", heightMm?: number, filter?: import("./schema.js").ImageFilter, aspect?: number }} [options]
  *   aspect: source width / height, used to size a PM290 label to the artwork.
  */
 export function designFromArtwork(art, options = {}) {

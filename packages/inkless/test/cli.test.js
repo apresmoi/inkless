@@ -227,6 +227,25 @@ test("paired devices map to supported printers by name", async () => {
     { name: "HP6-C", address: "03:02:f9:5e:d3:23" },
     { name: "AirPods", address: "38:ec:0d:57:be:9f" },
     { name: "PM290", address: "82:a7:35:02:f3:e2" },
+    { name: "JD-166_77E0", address: "98:52:11:00:77:e0" },
   ]);
-  assert.deepEqual(found.map((p) => [p.printer.id, p.address]), [["hp6", "03:02:f9:5e:d3:23"], ["pm290", "82:a7:35:02:f3:e2"]]);
+  assert.deepEqual(
+    found.map((p) => [p.printer.id, p.address]),
+    [["hp6", "03:02:f9:5e:d3:23"], ["pm290", "82:a7:35:02:f3:e2"], ["jd166", "98:52:11:00:77:e0"]],
+  );
+});
+
+test("JD-166 exports a compressed 1F 00 job and lays out A4 blueprints", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "inkless-jd166-"));
+  const jobPath = join(dir, "job.bin");
+  const { stdout } = await cli("print", "HELLO JD-166", "--printer", "jd166", "--size", "208x30", "--export-job", jobPath);
+  assert.match(stdout, /JD-166 1664x240 dots/);
+  const job = await readFile(jobPath);
+  assert.deepEqual([...job.subarray(0, 4)], [0x10, 0xff, 0xfe, 0x01]);
+  assert.deepEqual([...job.subarray(20, 24)], [0x1f, 0x00, 0x00, 0xd0]);
+  assert.deepEqual([...job.subarray(job.length - 4)], [0x10, 0xff, 0xfe, 0x45]);
+
+  const bpPath = join(dir, "duck-a4.json");
+  const bp = await cli("blueprint", "--demo", "duck", "--printer", "jd166", "--out", bpPath);
+  assert.match(bp.stdout, /4 pieces on 4 labels \(a4\)/);
 });

@@ -6,9 +6,7 @@
 // - Over Web Serial: Chrome and Edge reach a paired printer's Bluetooth serial
 //   port (SPP) directly, on Windows, Linux and ChromeOS. Each label is one session.
 import { getFormat, getPrinter, renderDesign, runSession, validateFormat, type CanvasKit, type Format, type PrinterId, type Transport } from "inkless";
-import type { Connection } from "../shared/connection";
-import { errorText } from "../shared/errors";
-import { browserKit } from "../shared/kit";
+import { browserKit, errorText, type Connection } from "../shared";
 import { createStore, withTimeout } from "./store";
 
 type SerialPort = {

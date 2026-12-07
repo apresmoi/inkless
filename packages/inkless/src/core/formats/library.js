@@ -17,6 +17,7 @@ const label = (printer, widthMm, heightMm, elements) => ({
 });
 const pm290 = (heightMm, elements) => label("pm290", 48, heightMm, elements);
 const hp6 = (elements) => label("hp6", 36, 12, elements);
+const jd166 = (heightMm, elements) => label("jd166", 208, heightMm, elements);
 
 export const BUILT_IN = [
   {
@@ -336,6 +337,54 @@ export const BUILT_IN = [
       rule("rule", 15, 27.5, 18),
       text("name", 8, 29.5, 32, 4.5, "{{name}}", { align: "center", font: "serif" }),
       text("note", 12, 35, 24, 3.2, "{{note}}", { align: "center" }),
+    ]),
+  },
+  {
+    id: "a4-checklist",
+    name: "A4 checklist",
+    description: "A full A4 task sheet with checkboxes, a date header, notes box, and a reference QR.",
+    formFactor: "sheet",
+    printers: ["jd166"],
+    fields: [
+      { key: "title", label: "Title", example: "PRE-FLIGHT CHECKLIST" },
+      { key: "date", label: "Date", example: "2026-12-07 · REV 1" },
+      { key: "items", label: "Items", example: "[ ] Power & battery check\n[ ] Paper roll aligned\n[ ] Test banner verified\n[ ] Spare rolls packed\n[ ] Firmware noted" },
+      { key: "notes", label: "Notes", example: "Thermal paper fades in direct sunlight. Store flat." },
+      { key: "link", label: "QR link", example: "https://inkless.sh" },
+    ],
+    design: jd166(297, [
+      box("header-bar", 10, 10, 188, 22, { fill: true, radiusMm: 2 }),
+      bold("title", 16, 14, 176, 10, "{{title}}", { invert: true }),
+      mono("date", 16, 24.5, 176, 5, "{{date}}", { invert: true }),
+      text("items", 12, 42, 184, 150, "{{items}}", { font: "mono", sizePt: 16, lineHeight: 1.9 }),
+      rule("mid-rule", 10, 200, 188, 0.5),
+      mono("notes-caption", 12, 206, 130, 6, "NOTES", { weight: 700 }),
+      box("notes-box", 10, 214, 138, 68, { strokeMm: 0.5, radiusMm: 2 }),
+      text("notes", 15, 220, 128, 56, "{{notes}}", { sizePt: 12, lineHeight: 1.4 }),
+      qr("link", 156, 214, 42, "{{link}}"),
+      mono("qr-caption", 156, 260, 42, 10, "SCAN FOR\nDETAILS", { align: "center", sizePt: 9 }),
+    ]),
+  },
+  {
+    id: "a4-sign",
+    name: "A4 sign",
+    description: "A bold full-page door or wall notice with a big headline, details, and QR code.",
+    formFactor: "sheet",
+    printers: ["jd166"],
+    fields: [
+      { key: "kicker", label: "Banner", example: "WORKSHOP NOTICE" },
+      { key: "headline", label: "Headline", example: "PRINTING\nIN PROGRESS" },
+      { key: "detail", label: "Details", example: "Do not unplug the USB hub or lift the top cover while the status light is active." },
+      { key: "link", label: "QR link", example: "https://inkless.sh" },
+    ],
+    design: jd166(297, [
+      box("frame", 8, 8, 192, 281, { strokeMm: 1.2, radiusMm: 3 }),
+      box("top-band", 14, 14, 180, 22, { fill: true, radiusMm: 1.5 }),
+      bold("kicker", 18, 19, 172, 12, "{{kicker}}", { align: "center", invert: true, font: "mono" }),
+      bold("headline", 18, 54, 172, 86, "{{headline}}", { align: "center", lineHeight: 1.1 }),
+      rule("rule", 28, 154, 152, 0.8),
+      text("detail", 20, 168, 168, 46, "{{detail}}", { align: "center", sizePt: 16, lineHeight: 1.4 }),
+      qr("link", 78, 224, 52, "{{link}}"),
     ]),
   },
 ];

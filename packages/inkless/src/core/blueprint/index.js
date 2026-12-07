@@ -18,7 +18,7 @@ export { decodeBuild, encodeBuild } from "./codec.js";
 
 /**
  * @typedef {{ positions: Float32Array }} Mesh  triangle soup, 9 floats per triangle, model units, Z up
- * @typedef {"roll" | "48x48" | "48x30" | "hp6"} LabelId  PM290 roll (any length) or fixed labels; hp6 is the HP6-C 36 x 12 mm label
+ * @typedef {"roll" | "48x48" | "48x30" | "hp6" | "a4"} LabelId  PM290 roll (any length) or fixed labels; hp6 is 36 x 12 mm; a4 is JD-166 208 x 297 mm
  * @typedef {object} BlueprintSettings
  * @property {"slotted" | "stacked" | "radial" | "unfold" | "panels"} method
  *   slotted: interlocking cross sections; stacked: level layers; radial: fins
@@ -29,8 +29,8 @@ export { decodeBuild, encodeBuild } from "./codec.js";
  * @property {"largest" | "height"} [sizeBy]  sizeMm is its largest side (default) or its height
  * @property {number} [heightMm]   same as sizeMm with sizeBy "height"
  * @property {number} penMm        pen line width, default 1.2
- * @property {LabelId} [label]     default roll, or hp6 when printer is hp6
- * @property {"pm290" | "hp6"} [printer]  only picks the label when label is not set
+ * @property {LabelId} [label]     default roll, hp6 for hp6, or a4 for jd166
+ * @property {"pm290" | "hp6" | "jd166"} [printer]  only picks the label when label is not set
  * @property {"edge" | "cut"} [join]  how labels of a split piece meet: edge (default) butts the paper edges, counting
  *   the blank paper as part of the piece, with match lines across; cut trims along a dashed line. Edge needs the roll.
  * @property {number} [slicesX]  slotted: pieces across X (default 2)
@@ -61,7 +61,7 @@ export { decodeBuild, encodeBuild } from "./codec.js";
  *
  * @typedef {object} Blueprint
  * @property {Part[]} parts
- * @property {import("../design/schema.js").Design} design  one or more labels per part; big parts are tiled with alignment marks
+ * @property {import("../design/index.js").Design} design  one or more labels per part; big parts are tiled with alignment marks
  * @property {{ step: number, text: string, parts: string[] }[]} assembly
  * @property {Mesh} mesh  the model scaled into the parts' frame, for a 3D view
  * @property {number[]} sizeMm  the finished object's width, depth and height
@@ -79,7 +79,7 @@ export function makeBlueprint(mesh, settings) {
   const s = { ...DEFAULTS, ...settings };
   if (settings.sizeMm === undefined && settings.heightMm !== undefined) Object.assign(s, { sizeMm: settings.heightMm, sizeBy: "height" });
   if (!(s.sizeMm > 0) || !(s.penMm > 0) || !(s.ribSpacingMm > 0)) throw new Error("blueprint: size, pen line and rib spacing must be above zero");
-  const label = settings.label ?? (settings.printer === "hp6" ? "hp6" : "roll");
+  const label = settings.label ?? (settings.printer === "hp6" ? "hp6" : settings.printer === "jd166" ? "a4" : "roll");
   if (!LABELS[label]) throw new Error(`blueprint: unknown label "${label}"; use ${Object.keys(LABELS).join(", ")}`);
   if (!METHODS[s.method]) throw new Error(`blueprint: unknown method "${s.method}"; use ${Object.keys(METHODS).join(", ")}`);
   Object.assign(s, {

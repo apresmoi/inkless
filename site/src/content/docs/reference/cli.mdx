@@ -24,11 +24,11 @@ For a design with several labels, `--pages 2,4-5` prints only those. If a print 
 
 | Option | Effect |
 | --- | --- |
-| `--printer pm290\|hp6` | Which printer; default PM290 |
+| `--printer pm290\|hp6\|jd166` | Which printer; default PM290 |
 | `--style floyd\|atkinson\|ordered\|threshold` | How grays become dots; photos default to floyd, text to threshold |
 | `--level <0-255>` | Lightness cut-off; default 128, text 160 |
-| `--size <W>x<H>` | Fixed label size in mm on the PM290 roll, e.g. `48x30` |
-| `--width <dots>` | PM290 print width, 1 to 384 |
+| `--size <W>x<H>` | Fixed size in mm, e.g. `48x30` (PM290) or `208x297` (JD-166) |
+| `--width <dots>` | Print width in dots (1 to 384 PM290, 1 to 1664 JD-166) |
 | `--invert` | Swap black and white |
 | `--dark` / `--light` | Burn harder or softer |
 | `--out <file.png>` | Where `preview` saves; default `/tmp/inkless/preview.png` |
@@ -54,7 +54,7 @@ See <a href={withBase("/tools/console/")}>console and agents</a> for the loop.
 ## Formats
 
 ```sh
-inkless formats [--printer pm290|hp6]
+inkless formats [--printer pm290|hp6|jd166]
 inkless formats show <id> [--json]
 inkless formats save <design.json> --name "My label" [--description ...]
 inkless preview --format <id> --set key=value [--set ...] [--printer ..]
@@ -68,7 +68,7 @@ Fields you leave out keep their example; `\n` in a value starts a new line. Save
 ```sh
 inkless blueprint <model.obj|stl|glb|gltf|vox|shapes.json> | --demo duck|rocket|chair|dino|vase
   [--method slotted|stacked|radial|unfold|panels] [--fill outline|solid|ribs]
-  [--size <mm, largest side> | --height <mm>] [--label roll|48x48|48x30|hp6]
+  [--size <mm, largest side> | --height <mm>] [--label roll|48x48|48x30|hp6|a4]
   [--out design.json] [--preview dir] [--console]
 ```
 
@@ -79,7 +79,7 @@ Writes a design file with one page per label. `--preview` also saves each label 
 ```sh
 inkless model <shapes.json|->
   [--site <url>] [--open] [--out normalized.json]
-  [--printer pm290|hp6] [--label roll|48x48|48x30|hp6]
+  [--printer pm290|hp6|jd166] [--label roll|48x48|48x30|hp6|a4]
 ```
 
 Validates a 3D shapes JSON model (or stdin with `-`), prints its real bounding dimensions in mm, shape count, estimated panels label count, and a clickable `/model/?k=...` link to fine-tune groups, cuts and sizes in the browser before Blueprint. `--site` overrides `INKLESS_SITE` and the default site URL.

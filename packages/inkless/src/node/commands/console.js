@@ -1,7 +1,6 @@
 // @ts-check
 // Foreground console server and agent console subcommands (show, say, wait, get, stop, link).
-import { getPrinter } from "../../core/printers/index.js";
-import { SITE_URL, shareLink } from "../../core/formats/share.js";
+import { SITE_URL, getPrinter, shareLink } from "../../core/index.js";
 import { designFor } from "../design.js";
 import { startConsoleServer } from "../console/server.js";
 import { printerActions } from "../console/actions.js";

@@ -1,7 +1,7 @@
 // @ts-check
 // PM290 / Labelnize / TYPONOS: TSPL text with a binary BITMAP over Classic SPP.
 // Framing matches the captured vendor-app jobs byte for byte (see RESEARCH.md).
-import { packRows } from "../bits.js";
+import { packRows } from "../primitives/index.js";
 
 const WIDTH_DOTS = 384;
 const BYTES_PER_ROW = WIDTH_DOTS / 8;

@@ -16,15 +16,16 @@ const PM290 = { printer: "pm290", width: 48, band: 3, minWindow: 6, idMm: 4.5, i
 /**
  * The labels a blueprint can use. The roll has no fixed height: each label
  * is as long as its piece (up to maxHeight).
- * @type {Record<import("./index.js").LabelId, { printer: "pm290" | "hp6", width: number, height?: number, maxHeight?: number, edges?: number[], band: number, minWindow: number, idMm: number, idPt: number, captionPt: number, noteMm: number, notePt: number }>}
+ * @type {Record<import("./index.js").LabelId, { printer: "pm290" | "hp6" | "jd166", width: number, height?: number, maxHeight?: number, edges?: number[], band: number, minWindow: number, idMm: number, idPt: number, captionPt: number, noteMm: number, notePt: number }>}
  */
 export const LABELS = {
   // edges: blank paper beside the print as the label reads, [left, right] or [left, right, top, bottom],
-  // measured from all-black prints on 2026-12-06.
+  // measured from all-black prints on 2026-12-06 (PM290/HP6-C) and 2026-12-07 (JD-166: 1 mm each side on 210 mm A4).
   roll: { ...PM290, maxHeight: 500, edges: [2, 3.5] },
   "48x48": { ...PM290, height: 48 },
   "48x30": { ...PM290, height: 30 },
   hp6: { printer: "hp6", width: 36, height: 12, edges: [3, 1.5, 0.5, 1.5], band: 2.2, minWindow: 0, idMm: 3.4, idPt: 7, captionPt: 5, noteMm: 2, notePt: 5 },
+  a4: { printer: "jd166", width: 208, height: 297, edges: [1, 1], band: 4, minWindow: 10, idMm: 6, idPt: 12, captionPt: 8, noteMm: 3, notePt: 7 },
 };
 
 /** The room for a piece on one label: width and height in mm. @param {keyof typeof LABELS} label */
@@ -151,7 +152,7 @@ function inset(tri, d) {
 
 /**
  * @param {Piece} piece @param {Required<import("./index.js").BlueprintSettings>} s
- * @returns {import("../design/schema.js").Page[]}
+ * @returns {import("../design/index.js").Page[]}
  */
 function piecePages({ part, hint, cross }, s) {
   const L = LABELS[s.label];
@@ -241,7 +242,7 @@ function piecePages({ part, hint, cross }, s) {
       });
     }
     const join = Object.entries({ left: "<", right: ">", top: "^", bottom: "v" }).filter(([side]) => sides[side]).map(([, arrow]) => arrow).join(" ");
-    const caption = [`${part.id} ${k}/${n}`, s.printer === "pm290" && hint, join && `join ${join}`].filter(Boolean).join(" · ");
+    const caption = [`${part.id} ${k}/${n}`, s.printer !== "hp6" && hint, join && `join ${join}`].filter(Boolean).join(" · ");
     elements.push({
       id: `${pageId}-caption`, type: "text", text: caption, font: "mono", sizePt: L.captionPt, align: "left",
       x: MARGIN_MM, y: r2(pageH - MARGIN_MM - L.band), w: L.width - 2 * MARGIN_MM, h: L.band,
@@ -254,7 +255,7 @@ function piecePages({ part, hint, cross }, s) {
 /**
  * Every piece on labels.
  * @param {Piece[]} pieces @param {Parameters<typeof piecePages>[1]} s
- * @returns {{ design: import("../design/schema.js").Design, tiled: string[] }}
+ * @returns {{ design: import("../design/index.js").Design, tiled: string[] }}
  */
 export function layout(pieces, s) {
   const perPiece = pieces.map((piece) => piecePages(piece, s));

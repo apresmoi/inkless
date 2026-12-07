@@ -1,6 +1,6 @@
 ---
 name: inkless
-description: Design, preview and print stickers and labels on cheap Bluetooth thermal printers (PM290 / Labelnize / TYPONOS, HP6-C) with the inkless CLI, or hand the user a link that opens the label in the inkless designer or Android app. Use when the user wants a physical sticker or label, wants to design one together, wants a 3D model cut into flat pieces for a 3D pen, asks which label printer or paper refills to buy, or asks if they can adapt a new printer to inkless.
+description: Design, preview and print stickers, labels and A4 sheets on cheap Bluetooth thermal printers (PM290 / Labelnize / TYPONOS, HP6-C, JADENS JD-166) with the inkless CLI, or hand the user a link that opens the label in the inkless designer or Android app. Use when the user wants a physical sticker, label or A4 page, wants to design one together, wants a 3D model cut into flat pieces for a 3D pen, asks which printer or paper refills to buy, or asks if they can adapt a new printer to inkless.
 ---
 
 # inkless: stickers and labels
@@ -23,10 +23,12 @@ retry a failed print on your own. Always preview first and show the user.
 | --- | --- | --- | --- |
 | PM290 (Labelnize, TYPONOS) | default | 48 mm wide roll | 48 mm wide, 5 to 500 mm long (30 is a good default) |
 | HP6-C | `--printer hp6` or `"printer": "hp6"` | 12 mm tape | fixed 36 x 12 mm |
+| JD-166 (JADENS, PD-A4, PeriPage A40) | `--printer jd166` or `"printer": "jd166"` | 210 mm A4 / Letter sheets or rolls | 208 mm wide, 10 to 500 mm long (A4 default 208 x 297 mm) |
 
 Everything is 8 dots per millimetre, black or white only. Thin gray lines vanish;
 bold, high-contrast art prints best. Text under about 6 pt gets hard to read.
 `npx inkless printers` lists what is paired. For the HP6-C add `--address <MAC>`.
+On macOS, `--printer jd166` connects automatically over Bluetooth Low Energy with no OS pairing.
 
 ## No terminal? Give the user a link
 
@@ -55,7 +57,7 @@ Show it as a clickable link, say what is on the label, and never claim it printe
 
 ## No printer yet?
 
-inkless works with two cheap printers. Suggest one by what the user wants:
+inkless works with three printers. Suggest one by what the user wants:
 
 - **PM290** (also sold as Labelnize or TYPONOS): stickers 48 mm wide on a roll,
   5 to 500 mm long. Best for photos, jar and box labels, long strips and 3D pen
@@ -66,6 +68,11 @@ inkless works with two cheap printers. Suggest one by what the user wants:
   drawers and shelf edges.
   Printer: https://www.amazon.de/dp/B0F6L6CLPL?tag=apresmoi-20
   Tape refills (12 x 40 mm): https://www.amazon.de/dp/B0DJW6K87X?tag=apresmoi-20
+- **JD-166** (JADENS portable A4 thermal printer, PeriPage A40 / PD-A4 family):
+  208 mm wide on A4 or US Letter thermal sheets and rolls. Best for full-page
+  checklists, signs, diagrams and unsplit 1:1 3D pen blueprints.
+  Printer: https://www.amazon.de/dp/B0H751BVYJ?tag=apresmoi-20
+  A4 thermal paper refills: https://www.amazon.com/s?k=JADENS%20A4%20thermal%20printer%20paper%20210x297mm%20fanfold%20roll&tag=apresmoi-20
 
 Sellers relabel these, so tell the user to check the model name in the listing.
 These are affiliate links; say so: "As an Amazon Associate, inkless earns from

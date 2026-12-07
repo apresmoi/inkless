@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { DOTS_PER_MM, formatPageList, parsePageList, type Design } from "inkless";
-import type { ConnectionState } from "../shared/connection";
-import { useRenderedDesign } from "../shared/hooks";
+import { useRenderedDesign, type ConnectionState } from "../shared";
 import { Bits } from "./Bits";
 
 /**

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { Mesh, Part, Vec3 } from "inkless";
-import type { ModelShape } from "../state/modelTree";
+import type { ModelShape } from "../state";
 import { disposeGroup } from "./shapeGeometry";
 import { applyPartHighlights, attachPartPicker, populateBlueprintContent, type PartVisual } from "./blueprintScene";
 import { createShapeGizmo, type GhostTransform, type GizmoMode, type ShapeGizmoController, type SnapMm, type StickerBox } from "./shapeGizmo";

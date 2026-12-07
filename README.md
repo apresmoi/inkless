@@ -20,8 +20,8 @@ browser, your terminal or your coding agent. No vendor app, account or cloud.
 
 - **Label designer:** text, images, QR codes, barcodes, shapes and freehand drawing, laid
   out at real size with a grid, margins and alignment. What you see is the exact 1-bit print.
-- **Formats:** 15 ready-made layouts (parts bin, cable flag, Wi-Fi QR, asset tag, name
-  badge and more) with fields to fill in. Save your own, and share them as links.
+- **Formats:** 17 ready-made layouts (parts bin, cable flag, Wi-Fi QR, asset tag, name
+  badge, A4 checklist and more) with fields to fill in. Save your own, and share them as links.
 - **Image studio:** turn a photo into something a thermal printer can burn: dithering,
   edges, outlines or halftone.
 - **Blueprint:** cut a 3D model into flat numbered pieces, printed on labels, that you
@@ -35,6 +35,7 @@ browser, your terminal or your coding agent. No vendor app, account or cloud.
 | --- | --- | --- | --- |
 | **PM290** (also sold as Labelnize, TYPONOS) | 48 mm print on 54 mm sticker rolls, any length | ✅ Prints | ✅ Prints through `inkless console` |
 | **HP6-C** | 36 x 12 mm labels on 12 mm tape | ✅ Prints | ✅ Through `inkless console` |
+| **JD-166** (JADENS, PD-A4, PeriPage A40) | 208 mm print on A4 / US Letter sheets or rolls | ✅ Prints (pairing-free BLE on Mac, or SPP) | ✅ Through `inkless console` |
 
 Got another one? [Add it](CONTRIBUTING.md#add-a-printer). Most of these printers share the
 same Bluetooth link, so a new one is mostly its job format.

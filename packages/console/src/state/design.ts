@@ -6,13 +6,13 @@ export type AddKind = "text" | "image" | "shape" | "qr" | "barcode" | "line";
 
 const round = (value: number, step = 0.1) => Math.round(value / step) * step;
 
-export const PRINTER_NAMES: Record<PrinterId, string> = { pm290: "PM290", hp6: "HP6-C" };
+export const PRINTER_NAMES: Record<PrinterId, string> = { pm290: "PM290", hp6: "HP6-C", jd166: "JD-166" };
 
-/** Label sizes offered per printer; the PM290 roll also takes any length. */
-export const SIZE_PRESETS: Record<PrinterId, number[]> = { pm290: [30, 48], hp6: [] };
+/** Label/page heights offered per printer; roll and A4 printers also take any length. */
+export const SIZE_PRESETS: Record<PrinterId, number[]> = { pm290: [30, 48], hp6: [], jd166: [297, 279, 148] };
 
 export function pageSize(design: Design, page: Page): Size {
-  const h = design.printer === "pm290" ? page.heightMm ?? design.size.heightMm : design.size.heightMm;
+  const h = design.printer !== "hp6" ? page.heightMm ?? design.size.heightMm : design.size.heightMm;
   return { w: design.size.widthMm, h };
 }
 
@@ -81,9 +81,9 @@ export function moveLayer(design: Design, pageIndex: number, id: string, step: 1
   });
 }
 
-/** Change the label length (PM290). Pages with their own length keep their own. */
+/** Change the label/page length (PM290 and JD-166). Pages with their own length keep their own. */
 export function setLength(design: Design, pageIndex: number, heightMm: number): Design {
-  const h = clampLength(heightMm);
+  const h = clampLength(heightMm, design.printer);
   if (design.pages[pageIndex]?.heightMm !== undefined) return mapPage(design, pageIndex, (page) => ({ ...page, heightMm: h }));
   return { ...design, size: { ...design.size, heightMm: h } };
 }

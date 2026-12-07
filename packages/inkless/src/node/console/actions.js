@@ -1,7 +1,6 @@
 // @ts-check
 // What the console server does with a real printer: print a design, check the link.
-import { getPrinter, printers } from "../../core/printers/index.js";
-import { runSession } from "../../core/session.js";
+import { getPrinter, printers, runSession } from "../../core/index.js";
 import { printPages, renderPages } from "../design.js";
 import { openTransport as realTransport, pairedDevices as realPairedDevices } from "../transports/index.js";
 

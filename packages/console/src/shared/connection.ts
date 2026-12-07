@@ -5,7 +5,7 @@
 //   - browser: the public website. Prints over Web Serial Bluetooth; no agent.
 // OWNER: console builder. The shape of these types is the contract; the site and
 // the CLI server rely on it.
-import type { Design, Format } from "inkless";
+import type { Design, Format, PrinterId } from "inkless";
 
 export type ChatMessage = { id: string; from: "agent" | "human" | "system"; text: string; at: number };
 
@@ -14,7 +14,7 @@ export type SessionStatus = "editing" | "approved" | "printing" | "printed" | "e
 export type ConnectionState = {
   kind: "agent" | "browser";
   /** printer link: browser = Web Serial port state; agent = host helper state */
-  printer: { id: "pm290" | "hp6"; status: "disconnected" | "connecting" | "connected" | "printing" | "error"; message?: string };
+  printer: { id: PrinterId; status: "disconnected" | "connecting" | "connected" | "printing" | "error"; message?: string };
   /** agent sessions only */
   session?: { rev: number; status: SessionStatus; messages: ChatMessage[]; agentName?: string; /** the event stream is open */ live?: boolean };
   /** browser only: false when Web Serial is missing (Safari, Firefox) */
@@ -22,7 +22,7 @@ export type ConnectionState = {
 };
 
 export type PairedPrinters = {
-  supported: { id: "pm290" | "hp6"; name: string; address: string }[];
+  supported: { id: PrinterId; name: string; address: string }[];
   other: { name: string; address: string }[];
   viaBridge?: boolean;
   message?: string;
@@ -33,7 +33,7 @@ export interface Connection {
   getState(): ConnectionState;
   subscribe(listener: (state: ConnectionState) => void): () => void;
   /** Browser: asks for the paired printer (Web Serial port picker). Agent: asks the host to check it. */
-  connect(printerId: "pm290" | "hp6"): Promise<void>;
+  connect(printerId: PrinterId): Promise<void>;
   disconnect(): Promise<void>;
   /** Ask the host (or local inkless bridge) which Bluetooth printers are paired right now. */
   listPrinters?(): Promise<PairedPrinters>;

@@ -7,9 +7,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, extname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { normalizeDesign } from "../../core/design/schema.js";
-import { listFormats } from "../../core/formats/index.js";
-import { PRINTER_CATALOG } from "../../core/printers/catalog.js";
+import { PRINTER_CATALOG, listFormats, normalizeDesign } from "../../core/index.js";
 import { formatsDir as defaultFormatsDir, saveFormat, savedFormats } from "../formats.js";
 import { infoFile, stateDir } from "./paths.js";
 

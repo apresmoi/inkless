@@ -2,8 +2,8 @@
 // label as a format of your own.
 import { useState } from "react";
 import { formatFromDesign, refillDesign, type Design, type Format } from "inkless";
-import { errorText } from "../shared/errors";
-import { Section } from "../ui/controls";
+import { errorText } from "../shared";
+import { Section } from "../ui";
 
 export function FormatPanel({
   design, onChange, onBrowse, onSave,

@@ -2,9 +2,9 @@
 // renderer, filtered by printer and shape. The website's Formats page uses it too.
 import { useMemo, useState, type ReactNode } from "react";
 import { FORM_FACTORS, fillFormat, type FormFactor, type Format, type PrinterId } from "inkless";
-import { useRenderedPage } from "../shared/hooks";
-import { PRINTER_NAMES } from "../state/design";
-import { Bits } from "../ui/Bits";
+import { useRenderedPage } from "../shared";
+import { PRINTER_NAMES } from "../state";
+import { Bits } from "../ui";
 
 const SHAPES: Record<FormFactor, string> = { square: "Square", wide: "Wide", tall: "Tall", round: "Round", tape: "Tape", sheet: "Sheet" };
 const THUMB = { w: 196, h: 150 };
@@ -37,7 +37,7 @@ export function FormatGallery({
       <div className="gallery-bar">
         {header}
         <div className="chips" role="radiogroup" aria-label="Printer">
-          {(["all", "pm290", "hp6"] as const).map((p) => (
+          {(["all", "pm290", "hp6", "jd166"] as const).map((p) => (
             <button key={p} type="button" role="radio" aria-checked={printer === p} className={printer === p ? "on" : undefined} onClick={() => setPrinter(p)}>
               {p === "all" ? "All printers" : PRINTER_NAMES[p]}
             </button>

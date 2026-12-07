@@ -1,6 +1,6 @@
 // Chat with the agent that opened the console, and the approve button.
 import { useEffect, useRef, useState } from "react";
-import type { ConnectionState } from "../shared/connection";
+import type { ConnectionState } from "../shared";
 
 export function AgentPanel({
   state, onSend, onApprove, onSave,

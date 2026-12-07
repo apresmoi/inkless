@@ -4,9 +4,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { buildModel, loadBuilder } from "inkless/blueprint";
 import type { BuildDoc as InklessBuildDoc, Mesh } from "inkless";
-import { buildShareUrl, readBuildFromUrl, writeBuildToUrl } from "../shared/buildUrl";
-import { errorText } from "../shared/errors";
-import { startValueHistory, valueHistoryReducer } from "../state/history";
+import { errorText } from "../shared";
 import {
   STARTER_BUILD,
   addShape,
@@ -28,13 +26,15 @@ import {
   moveShapeOrder,
   patchShape,
   removeShapes,
+  startValueHistory,
   toggleHidden,
   ungroupShape,
+  valueHistoryReducer,
   type ModelBuildDoc,
   type ModelShape,
   type ShapeToolKind,
-} from "../state/modelTree";
-import type { GhostTransform, GizmoMode } from "../scene/ModelView";
+} from "../state";
+import { buildShareUrl, readBuildFromUrl, writeBuildToUrl, type GhostTransform, type GizmoMode } from "../scene";
 import type { SelectMode } from "./SceneTree";
 
 function isTextTarget(target: EventTarget | null): boolean {

@@ -3,7 +3,7 @@
 import { parseArgs } from "node:util";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, extname, resolve } from "node:path";
-import { fillFormat } from "../../core/formats/index.js";
+import { fillFormat } from "../../core/index.js";
 import { previewPng } from "../artwork.js";
 import { designFor } from "../design.js";
 import { findFormat } from "../formats.js";
@@ -23,7 +23,7 @@ const OPTIONS = /** @type {const} */ ({
   feed: { type: "string" },
   address: { type: "string" },
   name: { type: "string" },
-  ble: { type: "boolean", default: false },
+  ble: { type: "boolean" },
   method: { type: "string" },
   fill: { type: "string" },
   height: { type: "string" },

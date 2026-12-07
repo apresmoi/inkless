@@ -1,13 +1,9 @@
 // @ts-check
 // Designs on the Node side: reading them, printing every page, previews.
-import { formatPageList } from "../core/pages.js";
 import { readFile, stat } from "node:fs/promises";
 import { dirname, resolve, extname } from "node:path";
 import { loadImage } from "@napi-rs/canvas";
-import { normalizeDesign } from "../core/design/schema.js";
-import { renderDesign, designFromArtwork } from "../core/design/render.js";
-import { getPrinter } from "../core/printers/index.js";
-import { runSession } from "../core/session.js";
+import { designFromArtwork, formatPageList, getPrinter, normalizeDesign, renderDesign, runSession } from "../core/index.js";
 import { isImage, readStdin } from "./artwork.js";
 import { kit } from "./kit.js";
 
@@ -47,7 +43,7 @@ export async function readDesignFile(input) {
 /**
  * A design file, an image file, "-" (stdin) or text, as a design.
  * @param {string} input
- * @param {{ printer?: "pm290" | "hp6", filter?: object, invert?: boolean, sizeMm?: { width: number, height: number }, widthMm?: number }} [options]
+ * @param {{ printer?: "pm290" | "hp6" | "jd166", filter?: object, invert?: boolean, sizeMm?: { width: number, height: number }, widthMm?: number }} [options]
  *   filter and invert shape plain artwork only; a design file is used as written.
  */
 export async function designFor(input, { printer, filter, invert, sizeMm, widthMm } = {}) {
@@ -87,7 +83,7 @@ export const renderPages = (design) => renderDesign(normalizeDesign(design), kit
  * 0-based), so only those need printing again.
  * @param {{ only?: number[] } & Record<string, any>} options
  */
-export async function printPages(design, pages, { openTransport, address, name, ble = false, density, onStatus, log = () => {}, only }) {
+export async function printPages(design, pages, { openTransport, address, name, ble, density, onStatus, log = () => {}, only }) {
   const printer = getPrinter(design.printer);
   const order = only ?? pages.map((_, i) => i);
   for (const i of order) {

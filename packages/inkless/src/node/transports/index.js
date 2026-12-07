@@ -5,7 +5,10 @@ import { openWindowsTransport, windowsDevices } from "./windows.js";
 
 /** Open a byte transport to the printer on this platform. */
 export function openTransport(options) {
-  if (process.platform === "darwin") return openMacTransport(options);
+  if (process.platform === "darwin") {
+    const ble = options?.ble ?? (Boolean(options?.printer?.connect?.preferBleOnMac) && !options?.address);
+    return openMacTransport({ ...options, ble });
+  }
   if (options?.ble) throw new Error("--ble is only supported on macOS; drop --ble for Classic SPP");
   if (process.platform === "linux") return openLinuxTransport(options);
   if (process.platform === "win32") return openWindowsTransport(options);

@@ -2,7 +2,7 @@
 // HP6-C 12 mm label maker: framed binary packets over Classic SPP.
 // Frames are `64 cmd seq len16le payload 00 00 00 00 9b`; replies carry a real
 // checksum and a `34 12` magic before the terminator. See RESEARCH.md.
-import { packRows } from "../bits.js";
+import { packRows } from "../primitives/index.js";
 
 export const ROW_BYTES = 12;
 export const WIDTH_DOTS = ROW_BYTES * 8; // 96 dots across the tape

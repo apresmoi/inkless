@@ -1,6 +1,6 @@
 // @ts-check
 // Grayscale image -> 1-bit according to an ImageFilter. OWNER: design builder.
-import { adjustGray, dither } from "../bits.js";
+import { adjustGray, dither } from "../primitives/index.js";
 
 /** Grow 1-bits so a one-dot line becomes `thickness` dots wide (square, separable). */
 function thicken(bits, width, height, thickness) {

@@ -1,7 +1,7 @@
 // Left rail for the 3D Model Studio: shape creation palette and hierarchical
 // Photoshop/Blender-style grouped layers tree with multi-select and visibility.
 import type { CSSProperties, MouseEvent } from "react";
-import { Icon, Section } from "../ui/controls";
+import { Icon, Section } from "../ui";
 import {
   KIND_NAMES,
   SHAPE_TOOL_KINDS,
@@ -12,7 +12,7 @@ import {
   type ModelBuildDoc,
   type ModelShape,
   type ShapeToolKind,
-} from "../state/modelTree";
+} from "../state";
 
 export type SelectMode = "single" | "toggle" | "range";
 

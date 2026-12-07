@@ -1,14 +1,13 @@
 // Label designer: add things on the left, edit on the mat, settings on the right.
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import type { Design, PrinterId } from "inkless";
-import type { History, HistoryAction } from "../state/history";
 import {
   ELEMENT_ICONS, SIZE_PRESETS, addElement, addPage, elementDetail, elementName, moveLayer, newElement, pageSize,
-  alignElements, moveElements, removeElements, removePage, retarget, setLength, updateElement, type AddKind, type Edge,
-} from "../state/design";
-import { useCompact } from "../shared/hooks";
-import { imageAspect, readFileAsDataUrl } from "../shared/kit";
-import { Icon, NumField, Section, Seg } from "../ui/controls";
+  alignElements, moveElements, removeElements, removePage, retarget, setLength, updateElement,
+  type AddKind, type Edge, type History, type HistoryAction,
+} from "../state";
+import { imageAspect, readFileAsDataUrl, useCompact } from "../shared";
+import { Icon, NumField, Section, Seg } from "../ui";
 import { LabelCanvas, type Mark } from "./LabelCanvas";
 import { BurnControl, Properties } from "./Properties";
 
@@ -156,8 +155,11 @@ export function LabelDesigner({
       </div>
     </Section>
   );
+  const presetLabel = (h: number) => (design.printer === "jd166"
+    ? ({ 297: "A4", 279: "Letter", 148: "A5" }[h] ?? `${size.w}×${h}`)
+    : `${size.w}×${h}`);
   const labelSize = (
-    <Section title="Label size">
+    <Section title={design.printer === "jd166" ? "Page size" : "Label size"}>
       {design.printer === "hp6" ? (
         <Seg label="Label size" value={0} onChange={() => {}} options={[{ value: 0, label: "36×12 (fixed)" }]} />
       ) : (
@@ -166,9 +168,9 @@ export function LabelDesigner({
             label="Label size"
             value={preset}
             onChange={(h) => set(setLength(design, pageIndex, h || size.h))}
-            options={[...presets.map((h) => ({ value: h, label: `48×${h}` })), { value: 0, label: "Free" }]}
+            options={[...presets.map((h) => ({ value: h, label: presetLabel(h) })), { value: 0, label: "Free" }]}
           />
-          {preset === 0 && <NumField label="Length" unit="mm" step={1} min={5} max={500} value={size.h} onChange={(h) => set(setLength(design, pageIndex, h), "length")} />}
+          {preset === 0 && <NumField label="Length" unit="mm" step={1} min={design.printer === "jd166" ? 10 : 5} max={500} value={size.h} onChange={(h) => set(setLength(design, pageIndex, h), "length")} />}
         </>
       )}
     </Section>

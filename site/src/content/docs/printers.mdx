@@ -6,7 +6,7 @@ description: The printers inkless prints on, what they look like, their paper re
 import { withBase } from "../../lib/base.js";
 import { ADAPT_PRINTER_ISSUE_URL, AMAZON_DISCLOSURE, PRINTER_CATALOG, amazonLink } from "../../lib/amazon.js";
 
-Both printers use Classic Bluetooth and need no app or account. Pair the printer in your Bluetooth settings and close its phone app first.
+All three printers work over Bluetooth with no vendor app or account. Pair Classic Bluetooth printers in your system settings (JD-166 also works over Bluetooth Low Energy on macOS with zero pairing) and close the phone app first.
 
 <div class="not-content" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin: 1.5rem 0;">
   {PRINTER_CATALOG.map((p) => (
@@ -27,15 +27,15 @@ Both printers use Classic Bluetooth and need no app or account. Pair the printer
   ))}
 </div>
 
-| | PM290 | HP6-C |
-| --- | --- | --- |
-| Paper | 54 mm sticker roll | 12 × 40 mm thermal tape |
-| Print area | 48 mm wide, 5 to 500 mm long | 36 × 12 mm |
-| Dots | 384 wide, 8 per mm | 288 × 96 |
-| Terminal (macOS, Windows, Linux) | Prints | Prints |
-| Browser | Prints through `npx inkless console` | Prints through `npx inkless console` |
-| Printer on Amazon | <a href={amazonLink(PRINTER_CATALOG[0].amazon.printer)} rel="sponsored noopener nofollow">Buy PM290</a> | <a href={amazonLink(PRINTER_CATALOG[1].amazon.printer)} rel="sponsored noopener nofollow">Buy HP6-C</a> |
-| Paper refills | <a href={amazonLink(PRINTER_CATALOG[0].amazon.refills[0])} rel="sponsored noopener nofollow">54 mm sticker rolls</a> | <a href={amazonLink(PRINTER_CATALOG[1].amazon.refills[0])} rel="sponsored noopener nofollow">12 mm tape refills</a> |
+| | PM290 | HP6-C | JD-166 |
+| --- | --- | --- | --- |
+| Paper | 54 mm sticker roll | 12 × 40 mm thermal tape | 210 mm A4 / US Letter sheets or rolls |
+| Print area | 48 mm wide, 5 to 500 mm long | 36 × 12 mm | 208 mm wide (A4 208 × 297 mm, or 10 to 500 mm) |
+| Dots | 384 wide, 8 per mm | 288 × 96 | 1664 wide, 8 per mm |
+| Terminal (macOS, Windows, Linux) | Prints | Prints | Prints (pairing-free BLE on macOS, or SPP) |
+| Browser | Prints through `npx inkless console` | Prints through `npx inkless console` | Prints through `npx inkless console` |
+| Printer on Amazon | <a href={amazonLink(PRINTER_CATALOG[0].amazon.printer)} rel="sponsored noopener nofollow">Buy PM290</a> | <a href={amazonLink(PRINTER_CATALOG[1].amazon.printer)} rel="sponsored noopener nofollow">Buy HP6-C</a> | <a href={amazonLink(PRINTER_CATALOG[2].amazon.printer)} rel="sponsored noopener nofollow">Buy JD-166</a> |
+| Paper refills | <a href={amazonLink(PRINTER_CATALOG[0].amazon.refills[0])} rel="sponsored noopener nofollow">54 mm sticker rolls</a> | <a href={amazonLink(PRINTER_CATALOG[1].amazon.refills[0])} rel="sponsored noopener nofollow">12 mm tape refills</a> | <a href={amazonLink(PRINTER_CATALOG[2].amazon.refills[0])} rel="sponsored noopener nofollow">A4 thermal paper</a> |
 
 Sellers sell these printers under different brand names; check the model before you buy. {AMAZON_DISCLOSURE}
 
@@ -55,6 +55,18 @@ npx inkless print art.png --printer hp6 --address <MAC>
 ```
 
 Pick it by address. It forgets its pairing whenever the phone app connects, so your computer may show it as not paired while it still answers.
+
+## JD-166
+
+A slim portable A4 thermal printer from JADENS (also compatible with PeriPage A40 / PD-A4 page framing). It prints 208 mm wide (1664 dots at 203 dpi, 1 mm margin on each side of 210 mm A4 paper) using compressed `1F 00` raster blocks.
+
+```sh
+npx inkless check --printer jd166
+npx inkless print --format a4-checklist
+npx inkless blueprint --demo duck --printer jd166 --out duck-a4.json
+```
+
+On macOS it connects automatically over Bluetooth Low Energy (`FF00`/`FF02`/`FF01`/`FF03`) with no pairing required. It also supports Classic Bluetooth SPP (RFCOMM channel 1) once paired.
 
 ## Adapt your printer
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULTS, decodeBlueprint, encodeBlueprint } from "../src/blueprint/urlState";
+import { DEFAULTS, decodeBlueprint, encodeBlueprint } from "../src/blueprint";
 
 describe("blueprint settings in the address", () => {
   it("leaves defaults out entirely", () => {

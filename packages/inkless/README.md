@@ -15,6 +15,7 @@ coding agent. No ink, no vendor app, no account.
 | --- | --- |
 | **PM290** (also sold as Labelnize, TYPONOS) | 48 mm print on 54 mm sticker rolls, any length |
 | **HP6-C** | 36 x 12 mm labels on 12 mm tape |
+| **JD-166** (JADENS, PD-A4, PeriPage A40) | 208 mm print on A4 / US Letter sheets or rolls |
 
 macOS, Windows and Linux, Node 22 or newer. Pair the printer in your Bluetooth settings and close its
 phone app first. On macOS a small background app holds the Bluetooth link and asks for
@@ -27,7 +28,7 @@ npx inkless preview photo.jpg            # the exact black-and-white result as a
 npx inkless check                        # the printer answers; nothing prints
 npx inkless print photo.jpg              # prints, then waits until the printer says done
 npx inkless print "Hello\nworld" --size 48x20
-npx inkless formats                      # 15 ready-made label formats
+npx inkless formats                      # 17 ready-made label and A4 formats
 npx inkless print --format parts-bin --set name="M4 NUTS" --set bin=12
 npx inkless blueprint duck.glb --method unfold --size 120 --out duck.json
 npx inkless console                      # the label designer on a local page
@@ -38,6 +39,8 @@ npx inkless help                         # every command and option
   [design file](https://inkless.sh/reference/design-format/) (JSON, one page per label).
 - `--printer hp6 --address <MAC>` targets the HP6-C. It forgets its pairing whenever its
   phone app connects, so select it by address (`npx inkless printers` lists them).
+- `--printer jd166` targets the JADENS JD-166 portable A4 printer (auto-uses pairing-free
+  BLE on macOS, or Classic SPP once paired).
 - `--style floyd|atkinson|ordered|threshold` picks how a photo's grays become dots.
 - Nothing is retried on its own; a print succeeds only when the printer reports it finished.
 

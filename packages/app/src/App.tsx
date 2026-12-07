@@ -96,7 +96,7 @@ export function App() {
           <div className="device-picker-card">
             <h2>Choose your printer</h2>
             <p className="device-picker-hint">
-              Pick the paired Bluetooth device for {picker.printerId === "hp6" ? "HP6-C" : "PM290"}.
+              Pick the paired Bluetooth device for {picker.printerId === "hp6" ? "HP6-C" : picker.printerId === "jd166" ? "JD-166" : "PM290"}.
             </p>
             <div className="device-picker-list">
               {picker.devices.map((device) => (

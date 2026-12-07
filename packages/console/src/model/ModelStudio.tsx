@@ -3,17 +3,17 @@
 // and Ctrl+Z undo/redo. Sends finished models directly to Blueprint.
 import { useCallback, useMemo, useState } from "react";
 import type { Mesh, PrinterId, Vec3 } from "inkless";
-import { useCompact } from "../shared/hooks";
-import { isGroup, type ModelBuildDoc } from "../state/modelTree";
-import { ModelView, type GizmoMode, type SnapMm } from "../scene/ModelView";
-import { Seg } from "../ui/controls";
+import { useCompact } from "../shared";
+import { isGroup, type ModelBuildDoc } from "../state";
+import { ModelView, type GizmoMode, type SnapMm } from "../scene";
+import { Seg } from "../ui";
 import { BlueprintMinimap } from "./BlueprintMinimap";
 import { ShapeToolbar, ViewportHead, computeStickerGuide, type Pm290StickerSize } from "./ModelViewportHud";
 import { SceneTree } from "./SceneTree";
 import { ShapeInspector } from "./ShapeInspector";
 import { useModelSession } from "./useModelSession";
 
-export { STARTER_BUILD } from "../state/modelTree";
+export { STARTER_BUILD } from "../state";
 
 export type BuiltModel = { name: string; mesh: Mesh; sizeMm: number[]; doc: ModelBuildDoc };
 

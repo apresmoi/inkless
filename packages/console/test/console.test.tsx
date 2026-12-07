@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { EXAMPLE_DESIGN, type Design } from "inkless";
 import { InklessConsole } from "../src";
-import type { Connection, ConnectionState } from "../src/shared/connection";
-import { createStore } from "../src/connections/store";
+import type { Connection, ConnectionState } from "../src/shared";
+import { createStore } from "../src/connections";
 
 // jsdom has no canvas: the renderer is the design builder's and tested there.
 vi.mock("inkless", async (load) => {

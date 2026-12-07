@@ -2,14 +2,9 @@
 // printer's real size. Same pipeline as `inkless print photo.jpg`.
 import { useMemo, useRef, useState, type DragEvent } from "react";
 import { designFromArtwork, type Design, type Element, type ImageFilter, type PrinterId } from "inkless";
-import type { ConnectionState } from "../shared/connection";
-import { useElementSize, useRenderedPage } from "../shared/hooks";
-import { imageAspect, readFileAsDataUrl } from "../shared/kit";
-import { Bits, gridSize } from "../ui/Bits";
-import { Section, Seg } from "../ui/controls";
-import { FilterControls } from "../ui/FilterControls";
-import { PrintBar } from "../ui/PrintBar";
-import { PRINTER_NAMES } from "../state/design";
+import { imageAspect, readFileAsDataUrl, useElementSize, useRenderedPage, type ConnectionState } from "../shared";
+import { Bits, FilterControls, PrintBar, Section, Seg, gridSize } from "../ui";
+import { PRINTER_NAMES } from "../state";
 
 type Source = { src: string; name: string; aspect: number };
 
@@ -68,9 +63,12 @@ export function ImageStudio({
           <button type="button" className="btn small" onClick={() => { const src = samplePicture(); if (src) load(src, "sample"); }}>Try a sample</button>
           {error && <p className="warn">{error}</p>}
         </Section>
-        <Section title="Label size">
+        <Section title={printer === "jd166" ? "Page size" : "Label size"}>
           {printer === "hp6" ? (
             <Seg label="Label size" value={0} onChange={() => {}} options={[{ value: 0, label: "36×12 (fixed)" }]} />
+          ) : printer === "jd166" ? (
+            <Seg label="Page size" value={length} onChange={setLength}
+              options={[{ value: 0, label: "Follow picture" }, { value: 297, label: "A4" }, { value: 279, label: "Letter" }, { value: 148, label: "A5" }]} />
           ) : (
             <Seg label="Label size" value={length} onChange={setLength}
               options={[{ value: 0, label: "Follow picture" }, { value: 30, label: "48×30" }, { value: 48, label: "48×48" }]} />

@@ -4,7 +4,7 @@
 // Units are millimetres, origin top-left of the label as it reads. 8 dots/mm.
 
 /**
- * @typedef {"pm290" | "hp6"} PrinterId
+ * @typedef {"pm290" | "hp6" | "jd166"} PrinterId
  *
  * @typedef {object} ImageFilter  How an image becomes black and white.
  * @property {"dither" | "threshold" | "edges" | "outline" | "halftone"} mode
@@ -71,6 +71,7 @@ export const PT_TO_MM = 0.3528;
 export const PRINTER_SIZES = {
   pm290: { widthMm: 48, minHeightMm: 5, maxHeightMm: 500, defaultHeightMm: 30 },
   hp6: { widthMm: 36, heightMm: 12 },
+  jd166: { widthMm: 208, minHeightMm: 10, maxHeightMm: 500, defaultHeightMm: 297 },
 };
 
 let counter = 0;
@@ -79,12 +80,13 @@ export const newId = (prefix = "el") => `${prefix}-${Date.now().toString(36)}-${
 /** Fill defaults and fix the size for the printer. Throws on anything unusable. */
 export function normalizeDesign(input) {
   if (!input || typeof input !== "object") throw new Error("design: not an object");
-  const printer = input.printer === "hp6" ? "hp6" : "pm290";
+  const printer = input.printer === "hp6" ? "hp6" : input.printer === "jd166" ? "jd166" : "pm290";
+  const spec = PRINTER_SIZES[printer];
   const size = printer === "hp6"
     ? { widthMm: 36, heightMm: 12 }
     : {
-        widthMm: Math.min(48, Math.max(5, Number(input.size?.widthMm) || 48)),
-        heightMm: Math.min(500, Math.max(5, Number(input.size?.heightMm) || PRINTER_SIZES.pm290.defaultHeightMm)),
+        widthMm: Math.min(spec.widthMm, Math.max(spec.minHeightMm, Number(input.size?.widthMm) || spec.widthMm)),
+        heightMm: Math.min(spec.maxHeightMm, Math.max(spec.minHeightMm, Number(input.size?.heightMm) || spec.defaultHeightMm)),
       };
   const pages = Array.isArray(input.pages) && input.pages.length ? input.pages : [{ id: "page-1", elements: [] }];
   return {
@@ -110,7 +112,7 @@ export function emptyDesign(printer = "pm290") {
 
 /** Page size in dots. */
 export function pageDots(design, page) {
-  const heightMm = design.printer === "pm290" ? page.heightMm ?? design.size.heightMm : design.size.heightMm;
+  const heightMm = design.printer !== "hp6" ? page.heightMm ?? design.size.heightMm : design.size.heightMm;
   return { width: Math.round(design.size.widthMm * DOTS_PER_MM), height: Math.round(heightMm * DOTS_PER_MM) };
 }
 

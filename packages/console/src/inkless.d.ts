@@ -3,7 +3,7 @@
 declare module "inkless" {
   export function parsePageList(spec: string, count: number): number[];
   export function formatPageList(indexes: number[]): string;
-  export type PrinterId = "pm290" | "hp6";
+  export type PrinterId = "pm290" | "hp6" | "jd166";
   export type AmazonItem = { asin?: string; query?: string; host?: string; label: string; detail?: string };
   export type PrinterCatalogEntry = {
     id: PrinterId;
@@ -25,7 +25,7 @@ declare module "inkless" {
   export const AMAZON_DISCLOSURE: string;
   export const ADAPT_PRINTER_ISSUE_URL: string;
   export const ADAPT_PRINTER_PROMPT: string;
-  export const PRINTER_ASINS: Record<PrinterId, string>;
+  export const PRINTER_ASINS: Partial<Record<PrinterId, string>>;
   export const PRINTER_CATALOG: PrinterCatalogEntry[];
   export function amazonProduct(asin: string, host?: string): string;
   export function amazonSearch(query: string, host?: string): string;
@@ -88,7 +88,7 @@ declare module "inkless" {
   export function refillDesign(design: Design, values: Record<string, string>): Design;
   export function formatFromDesign(design: Design, meta: { name: string; id?: string; description?: string; formFactor?: FormFactor; fields?: FormatField[] }): Format;
   export function validateFormat(format: unknown): Format;
-  export function clampLength(mm: number): number;
+  export function clampLength(mm: number, printer?: PrinterId): number;
   export function retargetDesign(design: Design, printer: PrinterId): { design: Design; notes: string[] };
   export const SITE_URL: string;
   export function encodeShare(design: Design): Promise<string>;
@@ -106,6 +106,7 @@ declare module "inkless" {
   export const PRINTER_SIZES: {
     pm290: { widthMm: number; minHeightMm: number; maxHeightMm: number; defaultHeightMm: number };
     hp6: { widthMm: number; heightMm: number };
+    jd166: { widthMm: number; minHeightMm: number; maxHeightMm: number; defaultHeightMm: number };
   };
   export const EXAMPLE_DESIGN: Design;
   export function newId(prefix?: string): string;
@@ -137,7 +138,7 @@ declare module "inkless" {
 
   export type Mesh = { positions: Float32Array };
   export type BlueprintMethod = "slotted" | "stacked" | "radial" | "unfold" | "panels";
-  export type LabelId = "roll" | "48x48" | "48x30" | "hp6";
+  export type LabelId = "roll" | "48x48" | "48x30" | "hp6" | "a4";
   export type BlueprintSettings = {
     method: BlueprintMethod;
     fill: "outline" | "solid" | "ribs";

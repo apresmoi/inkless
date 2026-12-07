@@ -1,10 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
+import { inflateSync } from "node:zlib";
 import {
-  buildTsplJob, unpackRows, decodePbm, encodePbm, packRows, dither, countInk,
-  pm290, hp6, Pm290Replies, Hp6Replies, rasterRows, buildHp6Job, runSession,
+  buildTsplJob, unpackRows, decodePbm, encodePbm, packRows, dither, countInk, deflateWindow10,
+  pm290, hp6, jd166, Pm290Replies, Hp6Replies, Jd166Replies, rasterRows, buildHp6Job, buildJd166Job, runSession,
 } from "../src/core/index.js";
 
 const fixtures = new URL("../../../test/fixtures/", import.meta.url);
@@ -116,6 +117,85 @@ test("HP6-C replies: serial handshake, printing then idle completes", () => {
   assert.equal(broken.handshake, false, "a frame without its terminator is skipped");
 });
 
+test("deflateWindow10 round-trips with strict zlib windowBits=10 and Adler-32", () => {
+  const cases = [
+    new Uint8Array(0),
+    new Uint8Array([1, 2, 3, 4, 5]),
+    new Uint8Array(208 * 200),
+    new Uint8Array(208 * 160).fill(0xff),
+    Uint8Array.from({ length: 208 * 400 }, (_, i) => ((i / 208) | 0) % 7 === 0 ? 0xaa : (i % 208 === 0 ? 0x80 : 0)),
+    new Uint8Array(randomBytes(80000)),
+  ];
+  for (const input of cases) {
+    const payload = deflateWindow10(input);
+    // Zlib header for windowBits=10: CMF=0x28, FLG=0x15 ((0x2815 % 31) === 0)
+    const wrapped = new Uint8Array(2 + payload.length);
+    wrapped[0] = 0x28;
+    wrapped[1] = 0x15;
+    wrapped.set(payload, 2);
+    sameBytes(new Uint8Array(inflateSync(wrapped, { windowBits: 10 })), input, `len=${input.length}`);
+  }
+});
+
+test("JD-166 jobs match CPrinterPeriPage framing and decompress cleanly with windowBits=10", () => {
+  const height = 32;
+  const bits = new Uint8Array(160 * height).fill(1); // narrower than 1664: should be centred
+  const job = jd166.buildJob({ bits, width: 160, height, density: 4, feedMm: 12 });
+  // Prelude: start (10 ff fe 01), media roll (10 ff 10 03 01), init (1b 40 00), density 4 (10 ff 10 00 04), align center (1b 61 01)
+  assert.deepEqual([...job.subarray(0, 20)], [
+    0x10, 0xff, 0xfe, 0x01,
+    0x10, 0xff, 0x10, 0x03, 0x01,
+    0x1b, 0x40, 0x00,
+    0x10, 0xff, 0x10, 0x00, 0x04,
+    0x1b, 0x61, 0x01,
+  ]);
+  // 1F 00 header: width=208 (0x00d0), height=32 (0x0020)
+  assert.deepEqual([...job.subarray(20, 26)], [0x1f, 0x00, 0x00, 0xd0, 0x00, 0x20]);
+  const payloadLen = ((job[26] << 24) | (job[27] << 16) | (job[28] << 8) | job[29]) >>> 0;
+  const payload = job.subarray(30, 30 + payloadLen);
+  const tail = [...job.subarray(30 + payloadLen)];
+  assert.deepEqual(tail, [0x1b, 0x4a, 96, 0x10, 0x50, 0x10, 0xff, 0xfe, 0x45]);
+  // Inflate payload with windowBits=10 and verify centred artwork
+  const wrapped = new Uint8Array(2 + payload.length);
+  wrapped[0] = 0x28;
+  wrapped[1] = 0x15;
+  wrapped.set(payload, 2);
+  const raw = new Uint8Array(inflateSync(wrapped, { windowBits: 10 }));
+  assert.equal(raw.length, 208 * height);
+  const unpacked = unpackRows(raw, 1664, height);
+  assert.equal(countInk(unpacked), 160 * height);
+  assert.equal(unpacked[0], 0);
+  assert.equal(unpacked[Math.floor((1664 - 160) / 2)], 1);
+
+  // Folded paper uses media 0x00 and 1D 0C form feed instead of 10 50 cut line
+  const foldJob = buildJd166Job({ packed: new Uint8Array(208 * 8), height: 8, media: "fold" });
+  assert.equal(foldJob[8], 0x00);
+  assert.deepEqual([...foldJob.subarray(foldJob.length - 6)], [0x1d, 0x0c, 0x10, 0xff, 0xfe, 0x45]);
+});
+
+test("JD-166 replies: device-info handshake, 2-byte status frames, completion on 0xAA", () => {
+  const info = new TextEncoder().encode("JD-166_77E0|98:52:11:00:77:E0|21:19:85:00:77:E0|V2.0.2|D4352B382601061|100|20");
+  const r = new Jd166Replies();
+  r.feed([0xaa]); // stale before arm
+  assert.equal(r.done, false);
+  r.feed(info.subarray(0, 30));
+  assert.equal(r.handshake, false);
+  r.feed(info.subarray(30));
+  assert.equal(r.handshake, true);
+  assert.equal(r.info?.firmware, "V2.0.2");
+  assert.equal(r.info?.battery, 100);
+  r.arm();
+  r.feed([0x4f, 0x4b]); // OK density ack
+  r.feed([0xfb, 0x00]); // printing
+  r.feed([0xfb, 0xaa]); // 0xAA inside a 2-byte FB status frame must NOT complete
+  assert.equal(r.done, false);
+  r.feed([0xff, 0x01]);
+  assert.equal(r.error, "out of paper");
+  assert.equal(r.done, false);
+  r.feed([0xaa]);
+  assert.equal(r.done, true);
+});
+
 /** A pretend printer on the far end of a transport. */
 function fakeTransport(printer, { complete = true } = {}) {
   let listener = () => {};
@@ -129,18 +209,24 @@ function fakeTransport(printer, { complete = true } = {}) {
       const reply = (b) => setTimeout(() => listener(Uint8Array.from(b)), 1);
       if (bytes[0] === 0x43) reply([...new TextEncoder().encode("CONFIG "), 0, 0, 1, 0, 0, 6, 2, 0, 0, 0, 0x0d, 0x0a]);
       if (bytes[0] === 0x64 && bytes[1] === 0x12) reply([0x64, 0xf2, 1, 1, 0, 0x41, 0, 0, 0x34, 0x12, 0x9b]);
+      if (bytes[0] === 0x10 && bytes[1] === 0xff && bytes[2] === 0x70) {
+        reply(new TextEncoder().encode("JD-166_77E0|98:52:11:00:77:E0|21:19:85:00:77:E0|V2.0.2|D4352B382601061|100|20"));
+      }
       const all = sent.reduce((n, b) => n + b.length, 0);
       if (complete && printer.id === "pm290" && bytes.at(-1) === 0x0a && all > 100) reply([0x63, 0x00]);
       if (complete && printer.id === "hp6" && all > 100 && [0x01, 0x20, 0x03, 0, 0, 0, 0, 0x9b].every((b, i) => bytes[bytes.length - 8 + i] === b)) {
         reply([0x64, 0xff, 1, 3, 0, 0, 0, 0x08, 0, 0, 0x34, 0x12, 0x9b]);
         reply([0x64, 0xff, 2, 3, 0, 0, 0, 0x00, 0, 0, 0x34, 0x12, 0x9b]);
       }
+      if (complete && printer.id === "jd166" && bytes.length >= 4 && [0x10, 0xff, 0xfe, 0x45].every((b, i) => bytes[bytes.length - 4 + i] === b)) {
+        reply([0x4f, 0x4b, 0xfb, 0x00, 0xaa]);
+      }
     },
   };
 }
 
 test("session: handshake only sends nothing else", async () => {
-  for (const printer of [pm290, hp6]) {
+  for (const printer of [pm290, hp6, jd166]) {
     const t = fakeTransport(printer);
     const result = await runSession({ transport: t, printer });
     assert.deepEqual(result, { handshake: true, bytesWritten: 0, completed: false });
@@ -149,7 +235,7 @@ test("session: handshake only sends nothing else", async () => {
 });
 
 test("session: prints in MTU-sized chunks and waits for completion", async () => {
-  for (const printer of [pm290, hp6]) {
+  for (const printer of [pm290, hp6, jd166]) {
     const bits = new Uint8Array(96 * 40).fill(1);
     const job = printer.buildJob({ bits, width: 96, height: 40 });
     const t = fakeTransport(printer);
@@ -179,7 +265,7 @@ test("dither styles keep size, and PBM round-trips", () => {
 });
 
 test("label lists: 1-based ranges in, 0-based indexes out, and back", async () => {
-  const { parsePageList, formatPageList } = await import("../src/core/pages.js");
+  const { parsePageList, formatPageList } = await import("../src/core/index.js");
   assert.deepEqual(parsePageList("4-5", 6), [3, 4]);
   assert.deepEqual(parsePageList("5, 1,2-3,2", 6), [0, 1, 2, 4]);
   assert.equal(formatPageList([0, 1, 2, 4, 6, 7]), "1-3,5,7-8");

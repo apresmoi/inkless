@@ -1,4 +1,4 @@
-import type { ConnectionState } from "../shared/connection";
+import type { ConnectionState } from "../shared";
 
 /** The connection state as an immutable snapshot that listeners get on every change. */
 export function createStore(initial: ConnectionState) {

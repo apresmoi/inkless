@@ -1,8 +1,7 @@
 // The right panel: settings of the selected element, or of the label itself.
 import type { Design, Element, ImageFilter, TextElement } from "inkless";
-import { FilterControls } from "../ui/FilterControls";
-import { NumField, Row, Section, Seg, Slider, Toggle } from "../ui/controls";
-import { updateElement } from "../state/design";
+import { FilterControls, NumField, Row, Section, Seg, Slider, Toggle } from "../ui";
+import { updateElement } from "../state";
 
 const FONTS: { value: NonNullable<TextElement["font"]>; label: string }[] = [
   { value: "sans", label: "Sans" },
@@ -114,7 +113,7 @@ function LabelSettings({ design, onChange }: { design: Design; onChange: (design
   );
 }
 
-/** How hard the head burns: PM290 takes 1 to 15, the HP6-C three steps. */
+/** How hard the head burns: PM290 takes 1 to 15; HP6-C and JD-166 take three steps. */
 export function BurnControl({ design, onChange }: { design: Design; onChange: (design: Design, key?: string) => void }) {
   const set = (density: number) => onChange({ ...design, density }, "density");
   if (design.printer === "hp6") {
@@ -122,6 +121,14 @@ export function BurnControl({ design, onChange }: { design: Design; onChange: (d
       <Section title="Print">
         <Seg label="Burn" value={design.density ?? 9} onChange={set}
           options={[{ value: 5, label: "Light" }, { value: 9, label: "Normal" }, { value: 13, label: "Dark" }]} />
+      </Section>
+    );
+  }
+  if (design.printer === "jd166") {
+    return (
+      <Section title="Print">
+        <Seg label="Burn" value={design.density ?? 2} onChange={set}
+          options={[{ value: 1, label: "Light" }, { value: 2, label: "Normal" }, { value: 4, label: "Dark" }]} />
       </Section>
     );
   }

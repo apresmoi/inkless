@@ -1,13 +1,13 @@
 // @ts-check
 // Label formats: reusable layouts with {{key}} placeholders that agents and
 // people fill in, adapt to a printer, tweak, and save as new formats.
-import { normalizeDesign } from "../design/schema.js";
+import { normalizeDesign } from "../design/index.js";
 import { retargetDesign } from "./fit.js";
 import { BUILT_IN } from "./library.js";
 
 /**
- * @typedef {import("../design/schema.js").Design} Design
- * @typedef {import("../design/schema.js").PrinterId} PrinterId
+ * @typedef {import("../design/index.js").Design} Design
+ * @typedef {import("../design/index.js").PrinterId} PrinterId
  * @typedef {{ key: string, label: string, example: string }} FormatField
  * @typedef {"square" | "wide" | "tall" | "round" | "tape" | "sheet"} FormFactor
  * @typedef {object} Format
@@ -27,7 +27,8 @@ import { BUILT_IN } from "./library.js";
  */
 
 export const FORM_FACTORS = /** @type {FormFactor[]} */ (["square", "wide", "tall", "round", "tape", "sheet"]);
-const PRINTERS = ["pm290", "hp6"];
+const PRINTERS = ["pm290", "hp6", "jd166"];
+const PRINTER_LABEL = { pm290: "PM290", hp6: "HP6-C", jd166: "JD-166" };
 const PLACEHOLDER = /\{\{\s*([a-z][a-z0-9_]*)\s*\}\}/gi;
 const CONTENT = { text: "text", qr: "value", barcode: "value" };
 
@@ -52,7 +53,7 @@ export const placeholders = (design) => [...new Set(elementsOf(design).flatMap((
 
 /** Does a label of this size suit a printer without shrinking it into something unreadable? */
 export function fitsPrinter(size, printer) {
-  if (printer === "pm290") return true;
+  if (printer === "pm290" || printer === "jd166") return true;
   const aspect = size.widthMm / size.heightMm;
   return aspect >= 2.4 && aspect <= 3.75;
 }
@@ -76,7 +77,7 @@ export function validateFormat(input) {
     fail(error.message);
   }
   const printers = Array.isArray(f.printers) && f.printers.length ? f.printers : [design.printer];
-  if (printers.some((p) => !PRINTERS.includes(p))) fail(`printers are ${PRINTERS.join(" and ")}`);
+  if (printers.some((p) => !PRINTERS.includes(p))) fail(`printers are ${PRINTERS.join(", ")}`);
   if (printers[0] !== design.printer) fail(`its first printer must be the design's (${design.printer})`);
   const fields = Array.isArray(f.fields) ? f.fields : [];
   const keys = fields.map((field) => field?.key);
@@ -123,7 +124,7 @@ export function fillFormat(format, values = {}, { printer } = {}) {
   const stray = Object.keys(values).find((k) => !keys.includes(k));
   if (stray) throw new Error(`${format.name} has no field "${stray}"; its fields are ${keys.join(", ")}`);
   if (printer && !format.printers.includes(printer)) {
-    throw new Error(`${format.name} does not fit the ${printer === "hp6" ? "HP6-C" : "PM290"}; it fits ${format.printers.join(", ")}`);
+    throw new Error(`${format.name} does not fit the ${PRINTER_LABEL[printer] ?? printer}; it fits ${format.printers.join(", ")}`);
   }
   const all = Object.fromEntries(format.fields.map((f) => [f.key, values[f.key] ?? f.example]));
   const design = structuredClone(format.design);
@@ -208,3 +209,4 @@ export function formatFromDesign(design, meta) {
 }
 
 export { retargetDesign, clampLength } from "./fit.js";
+export { encodeShare, decodeShare, shareLink, readShareHash, designFromJson, askLinks, SITE_URL } from "./share.js";

@@ -2,27 +2,19 @@
 // connection (the CLI's agent server or Web Serial in the browser).
 import { lazy, Suspense, useEffect, useReducer, useRef, useState } from "react";
 import { EXAMPLE_DESIGN, askLinks, decodeShare, designFromArtwork, designFromJson, shareLink, encodeShare, fillFormat, getFormat, listFormats, normalizeDesign, readShareHash, renderDesign, type BuildDoc, type Design, type Element, type Format, type PrinterId, formatPageList, parsePageList } from "inkless";
-import type { IncomingModel } from "./blueprint/BlueprintTool";
-import type { BuiltModel } from "./model/ModelStudio";
-import type { Connection } from "./shared/connection";
-import { errorText } from "./shared/errors";
-import { useConnectionState } from "./shared/hooks";
-import { browserKit, savePng } from "./shared/kit";
-import { historyReducer, startHistory, type History, type HistoryAction } from "./state/history";
-import { addElement, fitElement, pageSize, retarget } from "./state/design";
-import { LabelDesigner, type Mark } from "./label/LabelDesigner";
-import { ImageStudio } from "./image/ImageStudio";
-import { AgentPanel } from "./ui/AgentPanel";
-import { PrintBar } from "./ui/PrintBar";
-import { TopBar, type Tool } from "./ui/TopBar";
-import { FormatGallery } from "./formats/FormatGallery";
-import { FormatPanel } from "./formats/FormatPanel";
-import { agentNote } from "./formats/handoff";
+import type { IncomingModel } from "./blueprint";
+import type { BuiltModel } from "./model";
+import { browserKit, errorText, savePng, useConnectionState, type Connection } from "./shared";
+import { addElement, fitElement, historyReducer, pageSize, retarget, startHistory, type History, type HistoryAction } from "./state";
+import { LabelDesigner, type Mark } from "./label";
+import { ImageStudio } from "./image";
+import { AgentPanel, PrintBar, TopBar, type Tool } from "./ui";
+import { FormatGallery, FormatPanel, agentNote } from "./formats";
 
-export type { Tool } from "./ui/TopBar";
+export type { Tool } from "./ui";
 // three.js and the CSG engine only load when someone opens the model or blueprint tools.
-const ModelStudio = lazy(() => import("./model/ModelStudio").then((m) => ({ default: m.ModelStudio })));
-const BlueprintTool = lazy(() => import("./blueprint/BlueprintTool").then((m) => ({ default: m.BlueprintTool })));
+const ModelStudio = lazy(() => import("./model").then((m) => ({ default: m.ModelStudio })));
+const BlueprintTool = lazy(() => import("./blueprint").then((m) => ({ default: m.BlueprintTool })));
 
 export type ConsoleProps = {
   connection: Connection;
@@ -136,7 +128,7 @@ export function InklessConsole({ connection, initialTool = "label", initialDesig
   useEffect(() => {
     if (connection.kind !== "browser" || typeof location === "undefined") return;
     const asked = readShareHash(location.hash);
-    const printer = asked.printer === "hp6" || asked.printer === "pm290" ? asked.printer : undefined;
+    const printer = asked.printer === "hp6" || asked.printer === "pm290" || asked.printer === "jd166" ? asked.printer : undefined;
     if (asked.design) {
       attempt(async () => openLabels(normalizeDesign(await decodeShare(asked.design!))));
     } else if (asked.json) {

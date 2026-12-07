@@ -3,7 +3,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { DEMO_MODELS, LABELS, MODEL_TYPES, buildModel, demoModel, encodeBuild, loadBuilder, loadModel, makeBlueprint, normalizeBuild } from "../../core/blueprint/index.js";
-import { SITE_URL } from "../../core/formats/share.js";
+import { SITE_URL, printers } from "../../core/index.js";
 import { readStdin } from "../artwork.js";
 import { openBrowser, showDesign } from "../console/client.js";
 import { renderPages } from "../design.js";
@@ -21,7 +21,7 @@ export async function runBlueprint(input, values, log) {
   if (!["slotted", "stacked", "radial", "unfold", "panels"].includes(method)) fail("--method is slotted, stacked, radial, unfold or panels");
   if (!["outline", "solid", "ribs"].includes(fill)) fail("--fill is outline, solid or ribs");
   if (values.size && values.height) fail("use --size or --height, not both");
-  const label = values.label ?? (values.printer === "hp6" ? "hp6" : "roll");
+  const label = values.label ?? (values.printer === "hp6" ? "hp6" : values.printer === "jd166" ? "a4" : "roll");
   if (!LABELS[label]) fail(`--label is ${Object.keys(LABELS).join(", ")}`);
   if (values.printer && values.printer !== LABELS[label].printer) fail(`--label ${label} is for the ${LABELS[label].printer} printer`);
   const sizeMm = intOption(values.size ?? values.height, values.size ? "size" : "height", 10, 2000) ?? (mesh.sizeMm ? Math.max(...mesh.sizeMm) : 120);
@@ -50,8 +50,8 @@ export async function runModel(input, values, log) {
     fail(`${source} is not valid JSON: ${error.message}`);
   }
   if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.shapes)) fail(`${source} needs a "shapes" array`);
-  if (values.printer && !["pm290", "hp6"].includes(values.printer)) fail("--printer is pm290 or hp6");
-  const label = values.label ?? (values.printer === "hp6" ? "hp6" : "roll");
+  if (values.printer && !printers[values.printer]) fail(`--printer is ${Object.keys(printers).join(", ")}`);
+  const label = values.label ?? (values.printer === "hp6" ? "hp6" : values.printer === "jd166" ? "a4" : "roll");
   if (!LABELS[label]) fail(`--label is ${Object.keys(LABELS).join(", ")}`);
   if (values.printer && values.printer !== LABELS[label].printer) fail(`--label ${label} is for the ${LABELS[label].printer} printer`);
 

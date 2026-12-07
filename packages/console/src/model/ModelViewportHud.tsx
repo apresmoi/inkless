@@ -3,9 +3,9 @@
 // gizmo mode, grid snap, ghost/layer actions).
 import { LABELS as BLUEPRINT_LABELS } from "inkless/blueprint";
 import type { LabelId, PrinterId } from "inkless";
-import type { ModelShape } from "../state/modelTree";
-import type { GizmoMode, SnapMm, StickerBox } from "../scene/ModelView";
-import { Icon } from "../ui/controls";
+import type { ModelShape } from "../state";
+import type { GizmoMode, SnapMm, StickerBox } from "../scene";
+import { Icon } from "../ui";
 
 export type Pm290StickerSize = "48x48" | "48x30" | "roll";
 
@@ -23,7 +23,7 @@ export function computeStickerGuide(
   builtSizeMm: number[] | null,
   showCage: boolean,
 ): StickerGuideInfo {
-  const label: LabelId = printer === "hp6" ? "hp6" : pm290Label;
+  const label: LabelId = printer === "hp6" ? "hp6" : printer === "jd166" ? "a4" : pm290Label;
   const spec = BLUEPRINT_LABELS[label];
   const target = label === "roll"
     ? { widthMm: spec.width, depthMm: 120, heightMm: spec.width, fullLabel: `${spec.width} mm roll`, shortLabel: `${spec.width} mm roll`, openDepth: true }
@@ -120,7 +120,7 @@ export function ViewportHead({
             <option value="roll">Roll</option>
           </select>
         ) : (
-          <span className="chip vp-size">36 x 12 mm</span>
+          <span className="chip vp-size">{printer === "jd166" ? "208 x 297 mm" : "36 x 12 mm"}</span>
         )}
         {!compact && (
           <>

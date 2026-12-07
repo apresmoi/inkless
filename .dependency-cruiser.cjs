@@ -31,6 +31,40 @@ module.exports = {
       to: { dependencyTypes: ["core"] },
     },
     {
+      name: "inkless-core-primitives-is-foundation",
+      severity: "error",
+      comment: "core/primitives is the lowest layer of core and must not depend on other core domains or core/index.js.",
+      from: { path: "^packages/inkless/src/core/primitives/" },
+      to: { path: "^packages/inkless/src/core/(?!primitives/)" },
+    },
+    {
+      name: "inkless-core-no-deep-cross-domain-imports",
+      severity: "error",
+      comment: "Cross-domain imports inside packages/inkless/src/core must enter through each domain's index.js facade.",
+      from: { path: "^packages/inkless/src/core/(?:(primitives|printers|design|formats|blueprint)/|index\\.js$)" },
+      to: {
+        path: "^packages/inkless/src/core/(primitives|printers|design|formats|blueprint)/(?!index\\.js$).+\\.js$",
+        pathNot: "^packages/inkless/src/core/$1/",
+      },
+    },
+    {
+      name: "inkless-core-no-self-barrel",
+      severity: "error",
+      comment: "Sibling files inside a core domain folder must import each other directly, not via their own index.js.",
+      from: { path: "^packages/inkless/src/core/(primitives|printers|design|formats|blueprint)/(?!index\\.js$).+\\.js$" },
+      to: { path: "^packages/inkless/src/core/$1/index\\.js$" },
+    },
+    {
+      name: "inkless-node-uses-core-facades",
+      severity: "error",
+      comment: "packages/inkless/src/node must import core only through core/index.js or core/blueprint/index.js.",
+      from: { path: "^packages/inkless/src/node/" },
+      to: {
+        path: "^packages/inkless/src/core/",
+        pathNot: "^packages/inkless/src/core/(index|blueprint/index)\\.js$",
+      },
+    },
+    {
       name: "inkless-formats-no-console",
       severity: "error",
       comment: "node/formats.js must depend on node/paths.js, not node/console/.",
@@ -60,6 +94,13 @@ module.exports = {
       comment: "console/src/shared is the lowest layer and cannot import state, scene, ui, connections, features, or shell.",
       from: { path: "^packages/console/src/shared/" },
       to: { path: "^packages/console/src/(?!shared/)" },
+    },
+    {
+      name: "console-shared-no-blueprint",
+      severity: "error",
+      comment: "console/src/shared must never import inkless/blueprint so 3D code stays out of the base bundle.",
+      from: { path: "^packages/console/src/shared/" },
+      to: { path: "^packages/inkless/src/core/blueprint/" },
     },
     {
       name: "console-state-only-depends-on-shared",
@@ -117,11 +158,21 @@ module.exports = {
       to: { path: "^packages/console/src/[^/]+\\.(ts|tsx)$" },
     },
     {
-      name: "console-shell-uses-label-entry",
+      name: "console-no-deep-cross-folder-imports",
       severity: "error",
-      comment: "InklessConsole should import the label tool through LabelDesigner.tsx, not internal child components.",
-      from: { path: "^packages/console/src/InklessConsole\\.tsx$" },
-      to: { path: "^packages/console/src/label/(LabelCanvas|Properties)\\.tsx$" },
+      comment: "Cross-folder imports inside packages/console/src must enter through each folder's index.ts facade.",
+      from: { path: "^packages/console/src/(?:(shared|state|scene|ui|connections|formats|label|image|model|blueprint)/|[^/]+\\.tsx?$)" },
+      to: {
+        path: "^packages/console/src/(shared|state|scene|ui|connections|formats|label|image|model|blueprint)/(?!index\\.ts$).+\\.tsx?$",
+        pathNot: "^packages/console/src/$1/",
+      },
+    },
+    {
+      name: "console-no-self-barrel",
+      severity: "error",
+      comment: "Sibling files inside a console folder must import each other directly, not via their own index.ts.",
+      from: { path: "^packages/console/src/(shared|state|scene|ui|connections|formats|label|image|model|blueprint)/(?!index\\.ts$).+\\.tsx?$" },
+      to: { path: "^packages/console/src/$1/index\\.ts$" },
     },
     {
       name: "workspaces-use-public-exports",

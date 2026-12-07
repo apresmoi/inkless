@@ -179,7 +179,8 @@ test("GET /api/printers returns the catalog and paired Bluetooth devices", async
   const actions = printerActions({
     pairedDevices: async () => [
       { name: "PM290-9910", address: "11:22:33:44:55:66" },
-      { name: "JADENS-A4", address: "AA:BB:CC:DD:EE:FF" },
+      { name: "JD-166_77E0", address: "98:52:11:00:77:E0" },
+      { name: "Office Headphones", address: "AA:BB:CC:DD:EE:FF" },
     ],
   });
   const { server, api } = await boot(actions);
@@ -187,9 +188,9 @@ test("GET /api/printers returns the catalog and paired Bluetooth devices", async
     const res = await api("GET", "/api/printers");
     assert.equal(res.status, 200);
     assert.equal(res.body.ok, true);
-    assert.equal(res.body.catalog.length, 2);
-    assert.equal(res.body.paired.supported[0].id, "pm290");
-    assert.equal(res.body.paired.other[0].name, "JADENS-A4");
+    assert.equal(res.body.catalog.length, 3);
+    assert.deepEqual(res.body.paired.supported.map((d) => d.id), ["pm290", "jd166"]);
+    assert.equal(res.body.paired.other[0].name, "Office Headphones");
   } finally {
     await server.close();
   }

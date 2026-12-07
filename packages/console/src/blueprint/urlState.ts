@@ -2,9 +2,9 @@
 // that differ from the defaults, one letter per setting, "_" between them.
 //   ?b=mu_s150_p1.5_dr  ->  unfold, 150 mm, 1.2 -> 1.5 mm pen, the rocket demo
 import type { BlueprintSettings, BuildDoc, LabelId } from "inkless";
-import { setBuildParam } from "../shared/buildUrl";
+import { setBuildParam } from "../scene";
 
-export { readBuildFromUrl } from "../shared/buildUrl";
+export { readBuildFromUrl } from "../scene";
 
 export type BlueprintState = BlueprintSettings & { demo: string };
 
@@ -20,7 +20,7 @@ const CODES: [Key, string, Record<string, string>?][] = [
   ["method", "m", { slotted: "s", stacked: "k", radial: "r", unfold: "u", panels: "p" }],
   ["fill", "f", { outline: "o", solid: "s", ribs: "r" }],
   ["sizeBy", "b", { largest: "l", height: "h" }],
-  ["label", "l", { roll: "r", "48x48": "q", "48x30": "w", hp6: "h" } satisfies Record<LabelId, string>],
+  ["label", "l", { roll: "r", "48x48": "q", "48x30": "w", hp6: "h", a4: "a" } satisfies Record<LabelId, string>],
   ["demo", "d", { duck: "d", rocket: "r", chair: "c", dino: "n", vase: "v" }],
   ["join", "j", { edge: "e", cut: "c" }],
   ["sizeMm", "s"], ["penMm", "p"], ["slicesX", "x"], ["slicesY", "y"], ["layers", "n"],

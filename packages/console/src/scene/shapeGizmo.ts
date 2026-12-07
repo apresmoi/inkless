@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import type { Vec3 } from "inkless";
-import type { ModelShape } from "../state/modelTree";
+import type { ModelShape } from "../state";
 import { buildGhostObject, disposeGroup, mirrorCombos } from "./shapeGeometry";
 
 const ZERO: Vec3 = [0, 0, 0];

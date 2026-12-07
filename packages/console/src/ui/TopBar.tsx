@@ -2,8 +2,7 @@
 // connection button, and responsive mobile overflow menu.
 import { useEffect, useRef, useState } from "react";
 import type { Design, PrinterId } from "inkless";
-import type { ConnectionState, PairedPrinters } from "../shared/connection";
-import { useCompact } from "../shared/hooks";
+import { useCompact, type ConnectionState, type PairedPrinters } from "../shared";
 import { Logo } from "./controls";
 import { PrinterPicker } from "./PrinterPicker";
 

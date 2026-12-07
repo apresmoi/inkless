@@ -59,7 +59,7 @@ const structured = {
   offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
   license: "https://opensource.org/licenses/MIT",
   codeRepository: github,
-  keywords: "label printer, sticker printer, thermal printer, Bluetooth, AI agent, Claude, ChatGPT, Codex, 3D pen, PM290, HP6-C",
+  keywords: "label printer, sticker printer, thermal printer, A4 thermal printer, Bluetooth, AI agent, Claude, ChatGPT, Codex, 3D pen, PM290, HP6-C, JD-166",
 };
 
 // What "Copy for your agent" puts on the clipboard: enough for any assistant to find the skill.
@@ -83,7 +83,7 @@ const commands = [
     <SiteHeader />
     <main>
       <section class="hero wrap">
-        <p class="pill"><span></span>Open source · PM290 and HP6-C · no account</p>
+        <p class="pill"><span></span>Open source · PM290, HP6-C and JD-166 · no account</p>
         <h1>Print stickers and labels on cheap Bluetooth thermal printers.</h1>
         <p class="lede">No ink, no vendor app. Design a label in your browser, print it from your terminal, or let your coding agent make it with you.</p>
         <div class="cta">
@@ -240,7 +240,7 @@ const commands = [
       <section class="section wrap" id="printers" aria-labelledby="printers-title">
         <p class="kicker">Printers</p>
         <h2 id="printers-title">Supported printers.</h2>
-        <p class="section__lede">Each one was worked out from its own app and checked byte for byte. Both talk over Classic Bluetooth.</p>
+        <p class="section__lede">Each one was worked out from its own app or driver and checked byte for byte over Bluetooth.</p>
         <div class="printers">
           {printers.map((printer) => (
             <article class="printer">
@@ -271,7 +271,7 @@ const commands = [
             </div>
           </article>
         </div>
-        <p class="printers__note">Sellers sell these printers under different brand names; check the model (PM290 or HP6-C) before you buy. {AMAZON_DISCLOSURE}</p>
+        <p class="printers__note">Sellers sell these printers under different brand names; check the model (PM290, HP6-C or JD-166) before you buy. {AMAZON_DISCLOSURE}</p>
       </section>
 
       <section class="section wrap quick" id="quick-start" aria-labelledby="quick-title">
@@ -414,7 +414,7 @@ const commands = [
   .modeler__layers small { margin-top: 6px; text-align: center; font: 600 12px var(--sans); color: var(--accent-ink); background: var(--accent); padding: 7px 10px; border-radius: 8px; }
 
   /* Printers */
-  .printers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 44px; }
+  .printers { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-top: 44px; }
   .printer { display: flex; flex-direction: column; padding: 16px 16px 22px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); }
   .printer h3 { margin-top: 18px; font: 600 24px/1.1 var(--sans); letter-spacing: -0.02em; }
   .printer > p { color: var(--ink-soft); font-size: 15px; margin-top: 8px; }

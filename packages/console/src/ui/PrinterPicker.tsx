@@ -11,10 +11,10 @@ import {
   getPrinterCatalog,
   type PrinterId,
 } from "inkless";
-import type { ConnectionState, PairedPrinters } from "../shared/connection";
-import { errorText } from "../shared/errors";
+import { errorText, type ConnectionState, type PairedPrinters } from "../shared";
 import pm290Img from "../assets/printers/pm290.jpg";
 import hp6Img from "../assets/printers/hp6.jpg";
+import jd166Img from "../assets/printers/jd166.jpg";
 
 function assetUrl(asset: string | { src: string }): string {
   return typeof asset === "string" ? asset : asset.src;
@@ -23,6 +23,7 @@ function assetUrl(asset: string | { src: string }): string {
 export const PRINTER_IMAGES: Record<PrinterId, string> = {
   pm290: assetUrl(pm290Img as string | { src: string }),
   hp6: assetUrl(hp6Img as string | { src: string }),
+  jd166: assetUrl(jd166Img as string | { src: string }),
 };
 
 export function PrinterPicker({
@@ -49,7 +50,11 @@ export function PrinterPicker({
   const rootRef = useRef<HTMLDivElement>(null);
 
   const current = getPrinterCatalog(value);
-  const length = value === "pm290" ? ` · ${heightMm} mm long` : "";
+  const length = value === "pm290"
+    ? ` · ${heightMm} mm long`
+    : value === "jd166"
+      ? ` · ${heightMm === 297 ? "A4" : heightMm === 279 ? "Letter" : `${heightMm} mm`}`
+      : "";
   const status = state.printer.status;
   const activeMatches = state.printer.id === value;
 
