@@ -1,6 +1,6 @@
 {
   "name": "inkless",
-  "version": "0.1.11",
+  "version": "0.1.12",
   "description": "Print stickers and labels on cheap Bluetooth thermal printers (PM290, HP6-C) from your terminal or coding agent. Label designer console, ready-made formats and 3D pen blueprints.",
   "keywords": [
     "thermal printer",
