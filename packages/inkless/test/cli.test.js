@@ -123,7 +123,7 @@ test("the blueprint command needs a model and turns a demo into a design", async
   await assert.rejects(cli("blueprint"), /needs a model file/);
   const out = join(dir, "bp.json");
   const { stdout } = await cli("blueprint", "--demo", "rocket", "--out", out, "--preview", join(dir, "png"));
-  assert.match(stdout, /pieces on \d+ labels/);
+  assert.match(stdout, /pieces on \d+ labels?/);
   assert.equal(JSON.parse(await readFile(out, "utf8")).version, 1);
 });
 
@@ -192,7 +192,7 @@ test("the model command reads stdin with '-' and writes normalized JSON with --o
     ],
   });
   const { stdout } = await cliWithStdin(input, "model", "-", "--out", out);
-  assert.match(stdout, /^40 x 20 x 15 mm: 1 shape \(1 group\), ~\d+ labels \(roll\)/);
+  assert.match(stdout, /^40 x 20 x 15 mm: 1 shape \(1 group\), ~\d+ labels? \(roll\)/);
   assert.match(stdout, /saved to /);
   const saved = JSON.parse(await readFile(out, "utf8"));
   assert.equal(saved.shapes.length, 1);
@@ -247,5 +247,5 @@ test("JD-166 exports a compressed 1F 00 job and lays out A4 blueprints", async (
 
   const bpPath = join(dir, "duck-a4.json");
   const bp = await cli("blueprint", "--demo", "duck", "--printer", "jd166", "--out", bpPath);
-  assert.match(bp.stdout, /4 pieces on 4 labels \(a4\)/);
+  assert.match(bp.stdout, /4 pieces on 1 label \(a4\)/);
 });

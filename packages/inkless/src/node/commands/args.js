@@ -28,6 +28,7 @@ const OPTIONS = /** @type {const} */ ({
   fill: { type: "string" },
   height: { type: "string" },
   label: { type: "string" },
+  margin: { type: "string" },
   demo: { type: "string" },
   preview: { type: "string" },
   console: { type: "boolean", default: false },

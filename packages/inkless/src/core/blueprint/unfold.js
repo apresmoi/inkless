@@ -15,6 +15,7 @@ const GRID_CELLS = 48; // samples along the largest side before simplifying
 const ROLL_NET_MM = 100; // nets on the roll stay this short
 const FACE_SHARE = 0.12, AUTO_MIN = 60, AUTO_MAX = 300; // automatic face count: each face about this share of a label
 const ANGLES = Array.from({ length: 36 }, (_, i) => (i * Math.PI) / 36);
+const COS = ANGLES.map(Math.cos), SIN = ANGLES.map(Math.sin);
 const FLAT = Math.cos((2 * Math.PI) / 180); // folds flatter than 2 degrees are not drawn
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -41,9 +42,40 @@ function autoFaces({ verts, faces }, labelMm2) {
 
 /** @param {Input} input @returns {MethodResult} */
 export function unfold({ solids, s }) {
-  const [areaW, areaH0] = labelArea(s.label), areaH = s.label === "roll" ? ROLL_NET_MM : areaH0;
+  const [areaW, areaH0] = labelArea(s.label, s.marginMm), areaH = s.label === "roll" ? ROLL_NET_MM : areaH0;
   const surface = remesh(solids, GRID_CELLS);
   return nets(simplify(surface, s.faces || autoFaces(surface, areaW * areaH)), { areaW, areaH });
+}
+
+/** A max-heap of face edges by length, newest first among equals. */
+function edgeQueue() {
+  const heap = /** @type {{ f: number, e: number, l: number, n: number }[]} */ ([]);
+  let added = 0;
+  const above = (a, b) => heap[a].l > heap[b].l || (heap[a].l === heap[b].l && heap[a].n > heap[b].n);
+  const swap = (a, b) => { [heap[a], heap[b]] = [heap[b], heap[a]]; };
+  return {
+    size: () => heap.length,
+    push(f, e, l) {
+      heap.push({ f, e, l, n: added++ });
+      for (let i = heap.length - 1; i > 0 && above(i, (i - 1) >> 1); i = (i - 1) >> 1) swap(i, (i - 1) >> 1);
+    },
+    pop() {
+      const top = heap[0], last = /** @type {typeof top} */ (heap.pop());
+      if (heap.length) {
+        heap[0] = last;
+        for (let i = 0; ;) {
+          const l = 2 * i + 1, r = l + 1;
+          let m = i;
+          if (l < heap.length && above(l, m)) m = l;
+          if (r < heap.length && above(r, m)) m = r;
+          if (m === i) break;
+          swap(i, m);
+          i = m;
+        }
+      }
+      return top;
+    },
+  };
 }
 
 /**
@@ -74,6 +106,7 @@ export function nets({ verts, faces }, { areaW, areaH, foldable = () => true, ki
     sides.set(key, [...(sides.get(key) ?? []), { f: fi, e }]);
   }));
   const edgeLength = (f, e) => len(sub(verts[faces[f][(e + 1) % 3]], verts[faces[f][e]]));
+  const cell = (2 * faces.reduce((sum, _, f) => sum + edgeLength(f, 0) + edgeLength(f, 1) + edgeLength(f, 2), 0)) / (3 * faces.length || 1) || 1;
 
   // Grow nets. flat[f] is face f laid flat, its corners in the face's own order.
   const net = new Int32Array(F).fill(-1), flat = /** @type {Point[][]} */ ([]), joined = new Set();
@@ -87,10 +120,26 @@ export function nets({ verts, faces }, { areaW, areaH, foldable = () => true, ki
     net[seed] = id;
     const [a, b, c] = faces[seed].map((v) => verts[v]), ab = sub(b, a), l = len(ab), x = dot(sub(c, a), ab) / l;
     flat[seed] = [[0, 0], [l, 0], [x, len(sub(sub(c, a), ab.map((v) => (v * x) / l)))]];
+    // Faces laid so far, bucketed by grid cell, so a new face is only checked against its neighbours.
+    const cells = new Map();
+    const cellsOf = (tri, visit) => {
+      const xs = tri.map((p) => Math.floor(p[0] / cell)), ys = tri.map((p) => Math.floor(p[1] / cell));
+      for (let i = Math.min(...xs); i <= Math.max(...xs); i++) for (let j = Math.min(...ys); j <= Math.max(...ys); j++) visit(`${i},${j}`);
+    };
+    const place = (f) => cellsOf(flat[f], (k) => { const list = cells.get(k); if (list) list.push(f); else cells.set(k, [f]); });
+    const clashes = (tri) => {
+      const seen = new Set();
+      let hit = false;
+      cellsOf(tri, (k) => {
+        if (!hit) for (const m of cells.get(k) ?? []) if (!seen.has(m)) { seen.add(m); if (overlaps(flat[m], tri)) { hit = true; break; } }
+      });
+      return hit;
+    };
+    place(seed);
     // Extents of the net turned to each angle, to know whether it still fits a label.
     const extents = ANGLES.map(() => [Infinity, -Infinity, Infinity, -Infinity]);
-    const grow = (ext, pts) => ANGLES.map((t, i) => {
-      const e = [...ext[i]], cos = Math.cos(t), sin = Math.sin(t);
+    const grow = (ext, pts) => ANGLES.map((_, i) => {
+      const e = [...ext[i]], cos = COS[i], sin = SIN[i];
       for (const [px, py] of pts) {
         const u = px * cos - py * sin, w = px * sin + py * cos;
         e[0] = Math.min(e[0], u); e[1] = Math.max(e[1], u); e[2] = Math.min(e[2], w); e[3] = Math.max(e[3], w);
@@ -99,11 +148,11 @@ export function nets({ verts, faces }, { areaW, areaH, foldable = () => true, ki
     });
     let ext = grow(extents, flat[seed]);
     const fits = (e) => !bounded || e.some(([u0, u1, w0, w1]) => u1 - u0 <= areaW && w1 - w0 <= areaH);
-    const open = [0, 1, 2].map((e) => ({ f: seed, e }));
-    while (open.length) {
-      // Fold across the longest edge first, so the edges left to weld are short.
-      open.sort((p, q) => edgeLength(p.f, p.e) - edgeLength(q.f, q.e));
-      const { f, e } = /** @type {{ f: number, e: number }} */ (open.pop());
+    // Fold across the longest edge first, so the edges left to weld are short; ties go to the newest edge.
+    const open = edgeQueue();
+    for (let e = 0; e < 3; e++) open.push(seed, e, edgeLength(seed, e));
+    while (open.size()) {
+      const { f, e } = open.pop();
       const across = sides.get(edgeKey(faces[f][e], faces[f][(e + 1) % 3]));
       if (across.length !== 2) continue;
       const { f: g, e: ge } = across[0].f === f ? across[1] : across[0];
@@ -116,22 +165,29 @@ export function nets({ verts, faces }, { areaW, areaH, foldable = () => true, ki
       const pr = [pa[0] + d[0] * t + (d[1] / dl) * h, pa[1] + d[1] * t - (d[0] / dl) * h];
       const tri = [];
       tri[ge] = pb; tri[(ge + 1) % 3] = pa; tri[third] = pr;
-      const next = grow(ext, [pr]);
-      if (!fits(next) || members.some((m) => overlaps(flat[m], tri))) continue;
+      const next = bounded ? grow(ext, [pr]) : ext; // unbounded pieces need no size check
+      if (!fits(next) || clashes(tri)) continue;
       flat[g] = tri;
+      place(g);
       net[g] = id;
       members.push(g);
       joined.add(edgeKey(faces[f][e], faces[f][(e + 1) % 3]));
       ext = next;
-      open.push({ f: g, e: (ge + 1) % 3 }, { f: g, e: third });
+      open.push(g, (ge + 1) % 3, edgeLength(g, (ge + 1) % 3));
+      open.push(g, third, edgeLength(g, third));
     }
     // Turn the net to the angle where its box is smallest and still fits, including exact boundary edge angles so flat rectangles never skew.
+    if (!bounded) ext = grow(extents, members.flatMap((m) => flat[m])); // unbounded nets skipped the running extents
     const candidates = ANGLES.map((angle, i) => ({ angle, e: ext[i] }));
     if (panel) {
-      const seen = new Set(), pts = members.flatMap((m) => flat[m]);
+      // The longest outline edges' own angles (a few are enough: a curved strip has hundreds).
+      const seen = new Set(), pts = members.flatMap((m) => flat[m]), edges = [];
       for (const m of members) for (let e = 0; e < 3; e++) {
-        if (joined.has(edgeKey(faces[m][e], faces[m][(e + 1) % 3]))) continue;
-        const p = flat[m][e], q = flat[m][(e + 1) % 3];
+        if (!joined.has(edgeKey(faces[m][e], faces[m][(e + 1) % 3]))) edges.push([flat[m][e], flat[m][(e + 1) % 3]]);
+      }
+      edges.sort(([p1, q1], [p2, q2]) => Math.hypot(q2[0] - p2[0], q2[1] - p2[1]) - Math.hypot(q1[0] - p1[0], q1[1] - p1[1]));
+      for (const [p, q] of edges) {
+        if (seen.size >= 8) break;
         const a = ((-Math.atan2(q[1] - p[1], q[0] - p[0])) % (Math.PI / 2) + Math.PI / 2) % (Math.PI / 2);
         const bucket = Math.round(a * 1000);
         if (seen.has(bucket)) continue;

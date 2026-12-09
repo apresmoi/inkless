@@ -176,9 +176,9 @@ describe("blueprint tool", () => {
       return found;
     });
     const first = strips[0];
-    const second = strips.find((s) => s.title.split(" ")[0] !== first.title.split(" ")[0])!;
-    const firstId = first.title.split(" ")[0];
-    const secondId = second.title.split(" ")[0];
+    const second = strips.find((s) => s.title.split(/[ ,]/)[0] !== first.title.split(/[ ,]/)[0])!;
+    const firstId = first.title.split(/[ ,]/)[0];
+    const secondId = second.title.split(/[ ,]/)[0];
 
     fireEvent.click(first);
     expect(first.className).toContain("sel");

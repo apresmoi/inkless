@@ -63,6 +63,7 @@ Blueprint:
   --label roll|48x48|48x30|hp6|a4
                              paper to print on: PM290 roll or fixed labels, HP6-C 36x12 mm,
                              or JD-166 A4 208x297 mm (default matches --printer)
+  --margin <mm>              clear paper around the pieces (default 10 on A4, 1.5 on labels)
   --demo duck|rocket|chair|dino|vase   use a built-in model instead of a file
   --out <design.json>        where to save the labels (default blueprint.json)
   --preview <dir>            also save a PNG of every label there

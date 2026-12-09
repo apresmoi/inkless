@@ -31,6 +31,7 @@ export { decodeBuild, encodeBuild } from "./codec.js";
  * @property {number} penMm        pen line width, default 1.2
  * @property {LabelId} [label]     default roll, hp6 for hp6, or a4 for jd166
  * @property {"pm290" | "hp6" | "jd166"} [printer]  only picks the label when label is not set
+ * @property {number} [marginMm]  clear paper around the pieces on each label; default 10 on A4, 1.5 on the rest
  * @property {"edge" | "cut"} [join]  how labels of a split piece meet: edge (default) butts the paper edges, counting
  *   the blank paper as part of the piece, with match lines across; cut trims along a dashed line. Edge needs the roll.
  * @property {number} [slicesX]  slotted: pieces across X (default 2)
@@ -72,6 +73,8 @@ const DEFAULTS = {
   slicesX: 2, slicesY: 2, layers: 8, fins: 6, rings: 2, faces: 0, ribSpacingMm: 8, join: "edge",
 };
 const METHODS = { slotted, stacked, radial, unfold, panels };
+/** The margin asked for, kept small enough that a label still has room. */
+const marginFor = (L, mm) => (Number.isFinite(Number(mm)) && mm !== null && mm !== "" ? Math.min(Math.max(0, Number(mm)), Math.min(L.width, L.height ?? L.maxHeight) / 4) : L.margin);
 const count = (n, fallback, max = 40) => Math.min(max, Math.max(1, Math.round(Number(n) || fallback)));
 
 /** @param {Mesh} mesh @param {BlueprintSettings} settings @returns {Blueprint} */
@@ -85,6 +88,7 @@ export function makeBlueprint(mesh, settings) {
   Object.assign(s, {
     label, printer: LABELS[label].printer, sizeBy: s.sizeBy === "height" ? "height" : "largest",
     slicesX: count(s.slicesX, 2), slicesY: count(s.slicesY, 2), layers: count(s.layers, 8),
+    marginMm: marginFor(LABELS[label], settings.marginMm),
     fins: Math.max(2, count(s.fins, 6, 24)), rings: count(s.rings, 2, 12), faces: s.faces ? Math.max(8, count(s.faces, 60, 400)) : 0,
   });
   delete s.heightMm;

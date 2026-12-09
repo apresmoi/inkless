@@ -248,15 +248,27 @@ export function buildGhostObject(shape: ModelShape, style: GhostStyle = {}): THR
   return ghostVisual(geo, fill, wire, opacity);
 }
 
+// Materials are freed a moment late. three.js drops a compiled shader when the
+// last material using it is disposed, so freeing the old materials before the
+// replacements draw made every edit recompile every shader (the editor's lag).
+let doomed: THREE.Material[] = [];
+let sweep: ReturnType<typeof setTimeout> | null = null;
 function disposeMaterial(mat: THREE.Material | THREE.Material[] | undefined) {
   if (!mat) return;
   if (Array.isArray(mat)) {
     mat.forEach(disposeMaterial);
     return;
   }
-  const textured = mat as THREE.Material & { map?: THREE.Texture | null };
-  textured.map?.dispose();
-  mat.dispose();
+  doomed.push(mat);
+  sweep ??= setTimeout(() => {
+    const now = doomed;
+    doomed = [];
+    sweep = null;
+    for (const m of now) {
+      (m as THREE.Material & { map?: THREE.Texture | null }).map?.dispose();
+      m.dispose();
+    }
+  }, 0);
 }
 
 /** Dispose all geometries, materials, and textures in a Three.js group, then clear it. */

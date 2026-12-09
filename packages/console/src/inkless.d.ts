@@ -58,7 +58,7 @@ declare module "inkless" {
   export type Guides = { gridMm?: number; showGrid?: boolean; snap?: boolean; marginMm?: number };
   export type Element = TextElement | ImageElement | ShapeElement | QrElement | BarcodeElement | PathElement;
 
-  export type Page = { id: string; name?: string; heightMm?: number; elements: Element[] };
+  export type Page = { id: string; name?: string; heightMm?: number; parts?: { id: string; x: number; y: number; w: number; h: number }[]; elements: Element[] };
   export type Design = {
     version: 1;
     title?: string;
@@ -156,6 +156,8 @@ declare module "inkless" {
     /** unfold: 0 or unset picks enough faces to fit the labels */
     faces?: number;
     ribSpacingMm?: number;
+    /** clear paper around the pieces on each label; default 10 on A4, 1.5 on the rest */
+    marginMm?: number;
     /** how labels of a split piece meet: butt the paper edges (default) or cut on a dashed line */
     join?: "edge" | "cut";
   };
@@ -176,7 +178,7 @@ declare module "inkless" {
   };
   /** mesh: the model scaled into the parts' frame (mm, centred on X and Y, standing on z = 0, Z up); sizeMm: width, depth, height */
   export type Blueprint = { parts: Part[]; design: Design; assembly: { step: number; text: string; parts: string[] }[]; mesh: Mesh; sizeMm: number[] };
-  export const BLUEPRINT_LABELS: Record<LabelId, { printer: PrinterId; width: number; height?: number; maxHeight?: number; edges?: number[] }>;
+  export const BLUEPRINT_LABELS: Record<LabelId, { printer: PrinterId; width: number; margin: number; height?: number; maxHeight?: number; edges?: number[] }>;
   export const MODEL_TYPES: readonly string[];
   export const DEMO_MODELS: readonly ["duck", "rocket", "chair", "dino", "vase"];
   export function parseStl(bytes: Uint8Array | ArrayBuffer | string): Mesh;

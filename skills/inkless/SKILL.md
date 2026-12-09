@@ -254,8 +254,9 @@ It cuts the model into numbered flat pieces and prints the assembly steps:
 `stacked` (level layers), `radial` (fins around the centre slotted into level
 rings) or `unfold` (a simpler model unfolded into papercraft nets; edges with
 the same number are welded together). `--size` is the real largest side in mm,
-`--height` the real height instead. `--label` picks the labels: `roll` (one
-label per piece, as long as needed), `48x48`, `48x30`, or `hp6` (36x12). Pieces
+`--height` the real height instead. `--label` picks the labels: `roll` (as
+long as needed), `48x48`, `48x30`, `hp6` (36x12) or `a4` (JD-166). Pieces are
+packed: any label with room left takes more pieces. Pieces
 bigger than a label are split over several with alignment marks, so a bigger
 model on small labels needs more labels; check the count in the output. Fill is
 `outline`, `solid` or `ribs`. Output is an ordinary design, so preview,

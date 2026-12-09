@@ -1,7 +1,7 @@
 // Live Blueprint preview in the corner of the 3D Model viewport: debounces
 // cutting the current mesh into panels and shows a fanned stack of the first
 // three labels with total count and split indicator.
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { makeBlueprint } from "inkless/blueprint";
 import { DOTS_PER_MM, type Blueprint, type LabelId, type Mesh } from "inkless";
 import { useRenderedDesign } from "../shared";
@@ -56,7 +56,9 @@ export function BlueprintMinimap({
     };
   }, [mesh, sizeMm, label, hidden]);
 
-  const { result: pages } = useRenderedDesign(blueprint?.design ?? null);
+  // Only the three labels on the stack are drawn; rendering every label made each edit slow.
+  const shown = useMemo(() => (blueprint ? { ...blueprint.design, pages: blueprint.design.pages.slice(0, 3) } : null), [blueprint]);
+  const { result: pages } = useRenderedDesign(shown);
 
   if (!mesh || !sizeMm || hidden || !blueprint) return null;
 

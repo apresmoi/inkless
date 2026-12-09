@@ -108,7 +108,7 @@ test("panels: thin plates, stepped trays, and thin-walled caps drop edge strips 
   });
   const bpTray = makeBlueprint(tray, { method: "panels", sizeMm: 44.5, penMm: 1.2, label: "roll" });
   assert.deepEqual(bpTray.parts.map((p) => p.id), ["P1", "P2"]);
-  assert.equal(bpTray.design.pages.length, 2, "both base and rotated-cutout rim align flat without splitting");
+  assert.deepEqual(bpTray.design.pages.flatMap((p) => p.parts.map((x) => x.id)).sort(), ["P1", "P2"], "both base and rotated-cutout rim align flat without splitting");
   assert.ok(Math.abs(area(bpTray.parts[0].polygons[0])) > Math.abs(area(bpTray.parts[1].polygons[0])), "solid base is P1");
 
   // Thin-walled hollow cap with a top slot -> 5 outer panels (top deck with slot + 4 skirts), paired seams, no frame.

@@ -30,8 +30,22 @@ const METHODS: { value: BlueprintMethod; label: string; about: string }[] = [
 const LABEL_NAMES: Record<LabelId, string> = { roll: "Roll", "48x48": "48 x 48", "48x30": "48 x 30", hp6: "36 x 12", a4: "A4 (208 x 297)" };
 const accept = MODEL_TYPES.map((t) => `.${t}`).join(",");
 
-/** The piece a label belongs to: page ids are the piece id, or "A1-2" for its second tile. */
-export const pagePart = (page: Page, ids: string[]) => ids.find((id) => page.id === id || page.id.startsWith(`${id}-`)) ?? null;
+/**
+ * The piece at a spot on a label (mm from its top-left), or its first piece.
+ * Packed labels list their pieces; older designs name the piece in the page id ("A1", or "A1-2" for a tile).
+ */
+export const pagePart = (page: Page, ids: string[], at?: [number, number]) => {
+  const parts = page.parts ?? [];
+  const hit = at && parts.find((p) => at[0] >= p.x && at[0] <= p.x + p.w && at[1] >= p.y && at[1] <= p.y + p.h);
+  return hit?.id ?? parts[0]?.id ?? ids.find((id) => page.id === id || page.id.startsWith(`${id}-`)) ?? null;
+};
+/** Every piece on a label. */
+const pageParts = (page: Page, ids: string[]) => (page.parts?.length ? page.parts.map((p) => p.id) : [pagePart(page, ids)].filter((id): id is string => id !== null));
+/** Where the pointer is on a label, in mm. */
+const pointerMm = (event: { clientX: number; clientY: number; currentTarget: HTMLElement }, pxPerMm: number): [number, number] => {
+  const box = (event.currentTarget.querySelector("canvas") ?? event.currentTarget).getBoundingClientRect();
+  return [(event.clientX - box.left) / pxPerMm, (event.clientY - box.top) / pxPerMm];
+};
 
 export function BlueprintTool({
   printer, state, incoming = null, onPrint, leftoverFor, onSave, onEdit, onOpenModel,
@@ -222,18 +236,20 @@ export function BlueprintTool({
       <div className="mat grid sheets" ref={sheetsRef} style={{ backgroundSize: gridSize(scale) }} onClick={() => setSelected(null)}>
         {error && <p className="empty-card warn">{error}</p>}
         {design && pages?.length === design.pages.length && design.pages.map((page, i) => {
-          const part = pagePart(page, ids);
+          const part = pagePart(page, ids), here = pageParts(page, ids);
+          const on = (id: string | null) => id !== null && here.includes(id);
           return (
             <button
               type="button"
               key={page.id}
-              className={`strip paper${part && part === selected ? " sel" : ""}${part && part === hovered && part !== selected ? " hov" : ""}`}
+              className={`strip paper${on(selected) ? " sel" : ""}${on(hovered) && hovered !== selected ? " hov" : ""}`}
               style={{ transform: `rotate(${TILTS[i % TILTS.length]}deg)` }}
-              onClick={(event) => { event.stopPropagation(); setSelected(part); }}
-              onMouseEnter={() => setHovered(part)}
-              onMouseLeave={() => setHovered((cur) => (cur === part ? null : cur))}
+              onClick={(event) => { event.stopPropagation(); setSelected(event.detail ? pagePart(page, ids, pointerMm(event, scale)) : part); }}
+              onMouseEnter={(event) => setHovered(pagePart(page, ids, pointerMm(event, scale)))}
+              onMouseMove={(event) => { const id = pagePart(page, ids, pointerMm(event, scale)); setHovered((cur) => (cur === id ? cur : id)); }}
+              onMouseLeave={() => setHovered((cur) => (on(cur) ? null : cur))}
               onFocus={() => setHovered(part)}
-              onBlur={() => setHovered((cur) => (cur === part ? null : cur))}
+              onBlur={() => setHovered((cur) => (on(cur) ? null : cur))}
               title={page.name}
             >
               <Bits page={pages[i]} pxPerMm={scale} />
@@ -278,13 +294,15 @@ export function BlueprintTool({
     </Section>
   );
   const labelsSection = (
-    <Section title="Labels" info={`${label === "roll" ? "Each piece gets a label as long as it needs; a piece wider than the roll" : `A piece bigger than one ${LABEL_NAMES[label]} mm label`} is split over several. Butt edges: lay the labels paper edge to paper edge and line up the match lines; the blank paper between the prints counts as part of the piece, so there is nothing to cut. Cut line: trim each label on its dashed line and meet the triangles.`}>
-      <Seg label="Labels" value={label} onChange={(next) => set({ label: next })}
+    <Section title="Labels" info={`Pieces share a label wherever there is room. ${label === "roll" ? "A roll label grows as long as it needs; a piece wider than the roll" : `A piece bigger than one ${LABEL_NAMES[label]} mm label`} is split over several. Butt edges: lay the labels paper edge to paper edge and line up the match lines; the blank paper between the prints counts as part of the piece, so there is nothing to cut. Cut line: trim each label on its dashed line and meet the triangles.`}>
+      <Seg label="Labels" value={label} onChange={(next) => set({ label: next, marginMm: undefined })}
         options={(Object.keys(BLUEPRINT_LABELS) as LabelId[]).map((id) => ({ value: id, label: LABEL_NAMES[id], disabled: BLUEPRINT_LABELS[id].printer !== printer }))} />
       {BLUEPRINT_LABELS[label].edges && (
         <Seg label="Join split labels" value={settings.join ?? "edge"} onChange={(join) => set({ join })}
           options={[{ value: "edge", label: "Butt edges" }, { value: "cut", label: "Cut line" }]} />
       )}
+      <Slider label="Margin" value={settings.marginMm ?? BLUEPRINT_LABELS[label].margin} min={0} max={label === "a4" ? 30 : label === "hp6" ? 3 : 6} step={0.5}
+        onChange={(marginMm) => set({ marginMm })} unit="mm" />
     </Section>
   );
   const cutSection = (

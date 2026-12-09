@@ -25,10 +25,12 @@ export async function runBlueprint(input, values, log) {
   if (!LABELS[label]) fail(`--label is ${Object.keys(LABELS).join(", ")}`);
   if (values.printer && values.printer !== LABELS[label].printer) fail(`--label ${label} is for the ${LABELS[label].printer} printer`);
   const sizeMm = intOption(values.size ?? values.height, values.size ? "size" : "height", 10, 2000) ?? (mesh.sizeMm ? Math.max(...mesh.sizeMm) : 120);
-  const blueprint = makeBlueprint(mesh, { method, fill, sizeMm, sizeBy: values.height ? "height" : "largest", penMm: 1.2, label });
+  const marginMm = values.margin === undefined ? undefined : Number(values.margin);
+  if (marginMm !== undefined && !(marginMm >= 0 && marginMm <= 50)) fail("--margin needs mm from 0 to 50");
+  const blueprint = makeBlueprint(mesh, { method, fill, sizeMm, sizeBy: values.height ? "height" : "largest", penMm: 1.2, label, marginMm });
   const out = await save(values.out ?? "blueprint.json", JSON.stringify(blueprint.design, null, 2));
   const [w, d, h] = blueprint.sizeMm.map(Math.round);
-  log(`${w} x ${d} x ${h} mm: ${blueprint.parts.length} pieces on ${blueprint.design.pages.length} labels (${label}), saved to ${out}`);
+  log(`${w} x ${d} x ${h} mm: ${blueprint.parts.length} pieces on ${blueprint.design.pages.length} label${blueprint.design.pages.length === 1 ? "" : "s"} (${label}), saved to ${out}`);
   blueprint.assembly.forEach((s) => log(`${s.step}. ${s.text}${s.parts.length ? ` (${s.parts.join(", ")})` : ""}`));
   if (values.preview) {
     const pages = await renderPages(blueprint.design);

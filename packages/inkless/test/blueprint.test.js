@@ -93,6 +93,18 @@ function assertFits(design) {
   }
 }
 
+/** Packed pieces never touch: their boxes keep clear of each other. */
+function assertPacked(design) {
+  for (const page of design.pages) {
+    const boxes = page.parts;
+    assert.ok(boxes.length >= 1, `${page.id}: lists its pieces`);
+    boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => {
+      const apart = a.x + a.w <= b.x + 1e-6 || b.x + b.w <= a.x + 1e-6 || a.y + a.h <= b.y + 1e-6 || b.y + b.h <= a.y + 1e-6;
+      assert.ok(apart, `${page.id}: ${a.id} overlaps ${b.id}`);
+    }));
+  }
+}
+
 /** Slots are cut out of the piece and end inside it. */
 function assertSlots(part) {
   for (const { from, to, w } of part.slots) {
@@ -277,7 +289,8 @@ test("a big duck tiles over 48 x 48 labels, a small one fits whole pieces", () =
       assert.ok(design.pages.every((p) => p.heightMm === undefined), `${method}: every label is 48 mm`);
       assertFits(design);
     }
-    assert.equal(small.design.pages.length, small.parts.length, `${method}: 40 mm duck, one label per piece`);
+    assert.ok(small.design.pages.length <= small.parts.length, `${method}: 40 mm duck, at most one label per piece`);
+    assertPacked(small.design);
     assert.ok(!small.design.pages.some((p) => p.elements.some((e) => e.id.endsWith("-marks"))), `${method}: no cut marks`);
     if (method !== "unfold") assert.ok(big.design.pages.length > big.parts.length, `${method}: 200 mm duck pieces span several labels`);
     assert.ok(big.design.pages.length > small.design.pages.length, `${method}: more labels when bigger`);
@@ -286,14 +299,43 @@ test("a big duck tiles over 48 x 48 labels, a small one fits whole pieces", () =
 
 test("a piece wider than one label is tiled with alignment marks", () => {
   const { design, assembly } = makeBlueprint(cube(), { method: "stacked", fill: "outline", sizeMm: 100, penMm: 1.2, layers: 1, join: "cut" });
-  assert.deepEqual(design.pages.map((p) => p.name), ["C1 1/3", "C1 2/3", "C1 3/3"], "100 mm across 45 mm wide labels");
-  assert.ok(design.pages.every((p) => p.elements.some((e) => e.id.endsWith("-marks"))));
-  assert.equal(design.pages.filter((p) => p.elements.some((e) => e.id.endsWith("-name"))).length, 1, "name printed once");
+  assert.deepEqual(design.pages.map((p) => p.name), ["C1 1/3, C1 2/3, C1 3/3"], "100 mm across 45 mm wide tiles, packed down one roll label");
+  const els = design.pages.flatMap((p) => p.elements);
+  assert.equal(els.filter((e) => e.id.endsWith("-marks")).length, 3);
+  assert.equal(els.filter((e) => e.id.endsWith("-name")).length, 1, "name printed once");
+  assertPacked(design);
   assert.match(assembly[0].text, /line them up at the triangles/);
   assertFits(design);
   const hp6 = makeBlueprint(cube(), { method: "stacked", fill: "outline", sizeMm: 60, penMm: 1.2, layers: 1, printer: "hp6", join: "cut" }).design;
   assert.equal(hp6.pages.length, 2 * 9, "60 x 60 mm on 33 x 6.8 mm label areas");
   assertFits(hp6);
+});
+
+test("small pieces share a label wherever there is room, on every label size", () => {
+  for (const label of Object.keys(LABELS)) {
+    const small = label === "hp6" ? { method: "stacked", sizeMm: 10, penMm: 0.6 } : { method: "slotted", sizeMm: label === "a4" ? 100 : 40, penMm: 1.2, slicesX: 4, slicesY: 4 };
+    const bp = makeBlueprint(demoModel("chair"), { fill: "outline", ...small, label });
+    assert.ok(bp.design.pages.length < bp.parts.length, `${label}: ${bp.parts.length} pieces on ${bp.design.pages.length} labels`);
+    assertFits(bp.design);
+    assertPacked(bp.design);
+    const placed = bp.design.pages.flatMap((p) => p.parts.map((x) => x.id)).sort();
+    assert.deepEqual(placed, bp.parts.map((p) => p.id).sort(), `${label}: every piece once`);
+  }
+  const a4 = makeBlueprint(demoModel("chair"), { method: "slotted", fill: "outline", sizeMm: 100, penMm: 1.2, slicesX: 4, slicesY: 4, label: "a4" });
+  assert.equal(a4.design.pages.length, 1, "eight chair sections fit one A4 page");
+});
+
+test("A4 keeps a 10 mm margin by default, and the margin is a setting", () => {
+  const inside = (design, m) => design.pages.every((p) => p.elements.every((e) => e.x >= m - 1e-6 && e.y >= m - 1e-6
+    && e.x + e.w <= design.size.widthMm - m + 1e-6 && e.y + e.h <= (p.heightMm ?? design.size.heightMm) - m + 1e-6));
+  const opts = { method: "slotted", fill: "outline", sizeMm: 100, penMm: 1.2, slicesX: 4, slicesY: 4, label: "a4" };
+  const a4 = makeBlueprint(demoModel("chair"), opts);
+  assert.equal(a4.design.blueprint.marginMm, 10);
+  assert.ok(inside(a4.design, 10), "nothing within 10 mm of the edge");
+  const wide = makeBlueprint(demoModel("chair"), { ...opts, marginMm: 25 });
+  assert.ok(inside(wide.design, 25), "a 25 mm margin is kept");
+  assert.equal(makeBlueprint(demoModel("chair"), { ...opts, label: "roll" }).design.blueprint.marginMm, 1.5);
+  assert.equal(makeBlueprint(demoModel("chair"), { ...opts, marginMm: 500 }).design.blueprint.marginMm, 52, "capped so the label keeps room");
 });
 
 test("butted labels print to their touching edges, count the blank paper as piece, and match lines run across", () => {
